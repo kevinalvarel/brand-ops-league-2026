@@ -5,14 +5,23 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
+function resolveSafeRedirect(path?: string): string {
+  if (!path || !path.startsWith("/") || path.startsWith("//")) {
+    return "/dashboard";
+  }
+  return path;
+}
+
 export function GuestEntryButton({
   label = "Masuk Mode Tamu (Data Sintetis)",
   variant = "default",
   className,
+  redirectTo,
 }: {
   label?: string;
   variant?: "default" | "outline" | "secondary";
   className?: string;
+  redirectTo?: string;
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -30,7 +39,7 @@ export function GuestEntryButton({
         setError(data?.error ?? "Gagal memulai mode tamu. Coba lagi.");
         return;
       }
-      router.push("/dashboard");
+      router.push(resolveSafeRedirect(redirectTo));
       router.refresh();
     } catch {
       setError("Koneksi ke server terputus. Periksa server lalu coba lagi.");
@@ -59,4 +68,3 @@ export function GuestEntryButton({
     </div>
   );
 }
-
