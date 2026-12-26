@@ -19,6 +19,16 @@ export function getServerEnv() {
     oauthEncryptionKey,
     appUrl,
     isProduction: process.env.NODE_ENV === "production",
+    upstashRedisRestUrl: process.env.UPSTASH_REDIS_REST_URL?.trim() || null,
+    upstashRedisRestToken: process.env.UPSTASH_REDIS_REST_TOKEN?.trim() || null,
+    linkedinClientId: process.env.LINKEDIN_CLIENT_ID?.trim() || null,
+    linkedinClientSecret: process.env.LINKEDIN_CLIENT_SECRET?.trim() || null,
+    metaAppId: process.env.META_APP_ID?.trim() || null,
+    metaAppSecret: process.env.META_APP_SECRET?.trim() || null,
+    googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || null,
+    googleClientSecret: process.env.GOOGLE_CLIENT_SECRET?.trim() || null,
+    whatsappWebhookVerifyToken:
+      process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() || null,
+    emailWebhookSecret: process.env.EMAIL_WEBHOOK_SECRET?.trim() || null,
   };
 }
-

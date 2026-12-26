@@ -20,6 +20,7 @@ import {
   getCurrentSession,
   verifyBrandOwnershipInDb,
 } from "@/lib/auth/session";
+import { evaluateWhatsappReplyPolicy } from "@/lib/guardrails/policy";
 import { approvalDecisionSchema } from "@/lib/validations/approvals";
 import { computeOverallClaimStatus } from "@/lib/validations/content";
 
@@ -112,7 +113,8 @@ export async function POST(
     );
   }
 
-  const { decision, editedBody, editedSubject, reason } = parsed.data;
+  const { decision, editedBody, editedSubject, templateName, reason } =
+    parsed.data;
   const payload = (approval.payloadJson ?? {}) as Record<string, unknown>;
   const now = new Date();
   const startedAt = Date.now();
@@ -307,6 +309,24 @@ export async function POST(
             "Opt-out Lock aktif: kontak ini telah memilih opt-out sehingga balasan diblokir.",
           status: 409,
         };
+      }
+
+      if (conv.channel === "whatsapp") {
+        const waPolicy = evaluateWhatsappReplyPolicy({
+          lastInboundAt: conv.lastInboundAt,
+          templateName:
+            templateName ??
+            (typeof payload.templateName === "string"
+              ? payload.templateName
+              : null),
+          now,
+        });
+        if (!waPolicy.allowed) {
+          return {
+            error: waPolicy.reason ?? "Jendela 24 jam WhatsApp Business sudah berakhir.",
+            status: 409,
+          };
+        }
       }
 
       const finalBody =

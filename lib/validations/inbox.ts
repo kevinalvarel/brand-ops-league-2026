@@ -21,6 +21,12 @@ export const inboxDecisionSchema = z
       .optional(),
     optOut: z.boolean().optional(),
     automationEnabled: z.boolean().optional(),
+    templateName: z
+      .string()
+      .trim()
+      .min(2, "Nama template minimal 2 karakter.")
+      .max(100, "Nama template maksimal 100 karakter.")
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (data.action === "approve_and_send" && !data.approvalId) {

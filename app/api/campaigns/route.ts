@@ -15,6 +15,7 @@ import {
   verifyBrandOwnershipInDb,
 } from "@/lib/auth/session";
 import { getCampaignsData } from "@/lib/campaigns/queries";
+import { checkGuestQuota, rateLimitResponse } from "@/lib/rate-limit";
 import {
   buildDeterministicCampaignPlan,
   campaignBriefSchema,
@@ -83,6 +84,16 @@ export async function POST(request: Request) {
       { error: "Brand tidak dapat diakses." },
       { status: 403 }
     );
+  }
+
+  if (session.isGuest) {
+    const quota = await checkGuestQuota(session.sessionId, "campaign_plan");
+    if (!quota.allowed) {
+      return rateLimitResponse(
+        quota,
+        "Kuota harian pembuatan rencana kampanye sesi tamu telah tercapai."
+      );
+    }
   }
 
   const db = getDbTx();

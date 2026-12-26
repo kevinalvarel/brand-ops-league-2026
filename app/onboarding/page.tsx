@@ -3,7 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { BrandOpsLogo } from "@/components/features/brandops-logo";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { OnboardingWizard } from "@/components/features/onboarding-wizard";
 import { Button } from "@/components/ui/button";
@@ -17,7 +16,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDb } from "@/db";
 import { brandFacts } from "@/db/schema";
-import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
+import { getActiveBrand, getCurrentSession } from "@/lib/auth/session";
 import {
   COMPANY_INDUSTRY_VALUES,
   COMPANY_SIZE_VALUES,
@@ -79,52 +78,12 @@ async function OnboardingContent({
   searchParamsPromise: Promise<{ edit?: string }>;
 }) {
   const [session, searchParams] = await Promise.all([
-    getOptionalSession(),
+    getCurrentSession(),
     searchParamsPromise,
   ]);
 
   if (!session) {
-    return (
-      <div className="bg-background text-foreground flex min-h-svh flex-col">
-        <header className="border-border flex h-16 items-center justify-between border-b px-4 sm:px-8">
-          <Link className="flex items-center" href="/">
-            <BrandOpsLogo className="h-7 w-auto" priority />
-          </Link>
-        </header>
-        <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-4 py-12">
-          <Card className="w-full">
-            <CardHeader>
-              <CardTitle>Mulai Pengisian Data Perusahaan</CardTitle>
-              <CardDescription>
-                Masuk dengan akun Anda, buat akun baru, atau gunakan mode tamu
-                untuk mengisi data perusahaan ke Brand Hub.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <GuestEntryButton className="min-h-11 w-full" />
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button
-                  className="min-h-11 flex-1"
-                  nativeButton={false}
-                  render={<Link href="/login?next=/onboarding" />}
-                  variant="outline"
-                >
-                  Masuk Akun
-                </Button>
-                <Button
-                  className="min-h-11 flex-1"
-                  nativeButton={false}
-                  render={<Link href="/register" />}
-                  variant="outline"
-                >
-                  Buat Akun Baru
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </main>
-      </div>
-    );
+    redirect("/login?next=/onboarding");
   }
 
   const activeBrand = getActiveBrand(session);

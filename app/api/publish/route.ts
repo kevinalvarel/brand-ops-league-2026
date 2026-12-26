@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 import { getDbTx } from "@/db";
@@ -8,6 +8,7 @@ import {
   brands,
   contentDrafts,
   executionTraces,
+  oauthTokens,
   publishJobs,
 } from "@/db/schema";
 import {
@@ -15,7 +16,15 @@ import {
   getCurrentSession,
   verifyBrandOwnershipInDb,
 } from "@/lib/auth/session";
+import { decryptToken } from "@/lib/crypto";
+import { getServerEnv } from "@/lib/env";
+import {
+  evaluateClaimLock,
+  evaluateCrisisLock,
+} from "@/lib/guardrails/policy";
+import { publishToLinkedIn } from "@/lib/publisher/linkedin-client";
 import { getPublisherData } from "@/lib/publisher/queries";
+import { checkGuestQuota, rateLimitResponse } from "@/lib/rate-limit";
 import {
   buildPublishIdempotencyKey,
   publishDraftSchema,
@@ -31,7 +40,7 @@ export async function POST(request: Request) {
   if (!activeBrand) {
     return NextResponse.json(
       { error: "Brand aktif tidak ditemukan." },
-      { status: 404 }
+      { status: 404 },
     );
   }
 
@@ -41,7 +50,7 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json(
       { error: "Body JSON tidak valid." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -52,7 +61,7 @@ export async function POST(request: Request) {
         error: "Validasi publikasi gagal.",
         fieldErrors: parsed.error.flatten().fieldErrors,
       },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -60,8 +69,18 @@ export async function POST(request: Request) {
   if (!hasAccess) {
     return NextResponse.json(
       { error: "Brand tidak dapat diakses." },
-      { status: 403 }
+      { status: 403 },
     );
+  }
+
+  if (session.isGuest) {
+    const quota = await checkGuestQuota(session.sessionId, "publish");
+    if (!quota.allowed) {
+      return rateLimitResponse(
+        quota,
+        "Kuota harian publikasi sesi tamu telah tercapai.",
+      );
+    }
   }
 
   const db = getDbTx();
@@ -81,8 +100,8 @@ export async function POST(request: Request) {
       .where(
         and(
           eq(contentDrafts.id, parsed.data.draftId),
-          eq(contentDrafts.brandId, activeBrand.id)
-        )
+          eq(contentDrafts.brandId, activeBrand.id),
+        ),
       )
       .limit(1),
   ]);
@@ -90,27 +109,23 @@ export async function POST(request: Request) {
   if (!brandRow || !draft) {
     return NextResponse.json(
       { error: "Draf tidak ditemukan." },
-      { status: 404 }
+      { status: 404 },
     );
   }
 
-  if (brandRow.automationPaused) {
+  const crisisDecision = evaluateCrisisLock(brandRow.automationPaused);
+  if (!crisisDecision.allowed) {
     return NextResponse.json(
-      {
-        error:
-          "Crisis Lock aktif: Tombol Krisis sedang menahan seluruh publikasi dan penjadwalan.",
-      },
-      { status: 409 }
+      { error: crisisDecision.reason },
+      { status: 409 },
     );
   }
 
-  if (draft.claimStatus !== "bersumber") {
+  const claimDecision = evaluateClaimLock(draft.claimStatus);
+  if (!claimDecision.allowed) {
     return NextResponse.json(
-      {
-        error:
-          "Claim Lock aktif: draf masih memiliki klaim kedaluwarsa atau tanpa sumber. Perbaiki di Content Studio Cek Klaim terlebih dahulu.",
-      },
-      { status: 409 }
+      { error: claimDecision.reason },
+      { status: 409 },
     );
   }
 
@@ -128,48 +143,101 @@ export async function POST(request: Request) {
   ) {
     return NextResponse.json(
       { error: "Pilih tanggal dan waktu jadwal yang valid." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
-  const outcome = await db.transaction(async (tx) => {
-    const [existingJob] = await tx
-      .select()
-      .from(publishJobs)
-      .where(eq(publishJobs.idempotencyKey, idempotencyKey))
-      .limit(1);
+  const [existingPublishedJob] = await db
+    .select({ id: publishJobs.id, status: publishJobs.status })
+    .from(publishJobs)
+    .where(eq(publishJobs.idempotencyKey, idempotencyKey))
+    .limit(1);
 
-    if (existingJob?.status === "published") {
-      return { deduplicated: true };
-    }
+  if (existingPublishedJob?.status === "published") {
+    const data = await getPublisherData(activeBrand.id);
+    return NextResponse.json({ deduplicated: true, ...data });
+  }
 
-    // Ensure draft has a coded attribution link for /r/[code] tracking
-    const [existingAttr] = await tx
-      .select({ id: attributionLinks.id })
-      .from(attributionLinks)
-      .where(
-        and(
-          eq(attributionLinks.brandId, activeBrand.id),
-          eq(attributionLinks.draftId, draft.id)
-        )
-      )
-      .limit(1);
+  // Ensure draft has a coded attribution link for /r/[code] tracking
+  let [attrRow] = await db
+    .select({ id: attributionLinks.id, code: attributionLinks.code })
+    .from(attributionLinks)
+    .where(
+      and(
+        eq(attributionLinks.brandId, activeBrand.id),
+        eq(attributionLinks.draftId, draft.id),
+      ),
+    )
+    .limit(1);
 
-    if (!existingAttr) {
-      await tx.insert(attributionLinks).values({
+  if (!attrRow) {
+    [attrRow] = await db
+      .insert(attributionLinks)
+      .values({
         brandId: activeBrand.id,
         draftId: draft.id,
         code: `${draft.channel.slice(0, 2)}-${randomBytes(3).toString("hex")}`,
         targetUrl: brandRow.websiteUrl ?? "https://contoh.brandops.invalid",
         clicks: 0,
-      });
-    }
+      })
+      .returning({ id: attributionLinks.id, code: attributionLinks.code });
+  }
 
-    const jobStatus = parsed.data.mode === "now" ? "published" : "queued";
-    const externalPostId =
-      parsed.data.mode === "now"
-        ? `sim-post-${randomBytes(4).toString("hex")}`
-        : null;
+  let jobStatus: "queued" | "published" | "failed" =
+    parsed.data.mode === "now" ? "published" : "queued";
+  let externalPostId: string | null =
+    parsed.data.mode === "now"
+      ? `sim-post-${randomBytes(4).toString("hex")}`
+      : null;
+  let errorMessage: string | null = null;
+  let publishMode: "demo_simulation" | "linkedin_live" | "scheduled" =
+    parsed.data.mode === "schedule" ? "scheduled" : "demo_simulation";
+
+  if (parsed.data.mode === "now" && draft.channel === "linkedin") {
+    const [realLinkedinToken] = await db
+      .select({
+        encryptedAccessToken: oauthTokens.encryptedAccessToken,
+      })
+      .from(oauthTokens)
+      .where(
+        and(
+          eq(oauthTokens.brandId, activeBrand.id),
+          eq(oauthTokens.provider, "linkedin"),
+          isNull(oauthTokens.revokedAt),
+        ),
+      )
+      .orderBy(desc(oauthTokens.createdAt))
+      .limit(1);
+
+    if (realLinkedinToken?.encryptedAccessToken) {
+      publishMode = "linkedin_live";
+      const accessToken = decryptToken(realLinkedinToken.encryptedAccessToken);
+      const { appUrl } = getServerEnv();
+      const attributionUrl = `${appUrl.replace(/\/+$/, "")}/r/${attrRow.code}`;
+      const liveResult = await publishToLinkedIn({
+        accessToken,
+        caption: draft.caption,
+        attributionUrl,
+      });
+
+      if (liveResult.ok) {
+        jobStatus = "published";
+        externalPostId = liveResult.externalPostId ?? null;
+      } else {
+        jobStatus = "failed";
+        externalPostId = null;
+        errorMessage =
+          liveResult.errorMessage ?? "Publikasi ke LinkedIn gagal.";
+      }
+    }
+  }
+
+  await db.transaction(async (tx) => {
+    const [existingJob] = await tx
+      .select()
+      .from(publishJobs)
+      .where(eq(publishJobs.idempotencyKey, idempotencyKey))
+      .limit(1);
 
     if (existingJob) {
       await tx
@@ -177,7 +245,7 @@ export async function POST(request: Request) {
         .set({
           status: jobStatus,
           externalPostId: existingJob.externalPostId ?? externalPostId,
-          errorMessage: null,
+          errorMessage,
           updatedAt: now,
         })
         .where(eq(publishJobs.id, existingJob.id));
@@ -189,14 +257,19 @@ export async function POST(request: Request) {
         status: jobStatus,
         retryCount: 0,
         externalPostId,
-        errorMessage: null,
+        errorMessage,
       });
     }
 
     await tx
       .update(contentDrafts)
       .set({
-        status: parsed.data.mode === "now" ? "published" : "scheduled",
+        status:
+          jobStatus === "published"
+            ? "published"
+            : parsed.data.mode === "schedule"
+              ? "scheduled"
+              : draft.status,
         scheduledAt:
           parsed.data.mode === "schedule" ? scheduledDate : draft.scheduledAt,
         updatedAt: now,
@@ -209,24 +282,34 @@ export async function POST(request: Request) {
       toolName: "publish_post",
       inputJson: {
         draftId: draft.id,
+        channel: draft.channel,
         mode: parsed.data.mode,
         idempotencyKey,
       },
       outputJson: {
         status: jobStatus,
         externalPostId,
-        mode: "demo_simulation",
+        errorMessage,
+        mode: publishMode,
       },
       latencyMs: Date.now() - startedAt,
     });
-
-    return { deduplicated: false };
   });
 
   const data = await getPublisherData(activeBrand.id);
+  if (jobStatus === "failed") {
+    return NextResponse.json(
+      {
+        error: errorMessage ?? "Publikasi ke kanal gagal.",
+        deduplicated: false,
+        ...data,
+      },
+      { status: 502 },
+    );
+  }
+
   return NextResponse.json({
-    deduplicated: outcome.deduplicated,
+    deduplicated: false,
     ...data,
   });
 }
-

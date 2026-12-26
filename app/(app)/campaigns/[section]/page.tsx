@@ -43,6 +43,7 @@ async function CampaignsSectionContent({
       <CampaignsWorkspace
         automationPaused={false}
         brandName={null}
+        connectedOAuthChannels={[]}
         defaultChannels={["linkedin", "whatsapp"]}
         defaultIndustry=""
         factsCount={0}
@@ -59,6 +60,7 @@ async function CampaignsSectionContent({
     <CampaignsWorkspace
       automationPaused={activeBrand.automationPaused}
       brandName={activeBrand.name}
+      connectedOAuthChannels={data.connectedOAuthChannels}
       defaultChannels={activeBrand.primaryChannels}
       defaultIndustry={
         activeBrand.industry ? getIndustryLabel(activeBrand.industry) : ""

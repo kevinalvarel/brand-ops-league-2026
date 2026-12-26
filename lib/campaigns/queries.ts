@@ -1,6 +1,6 @@
 import "server-only";
 
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import {
@@ -8,6 +8,7 @@ import {
   brandFacts,
   campaigns,
   contentDrafts,
+  oauthTokens,
 } from "@/db/schema";
 import {
   type CampaignPlanJson,
@@ -26,13 +27,19 @@ export interface CampaignItem {
   updatedAt: string;
 }
 
+export interface ConnectedOAuthChannel {
+  provider: string;
+  simulated: boolean;
+}
+
 export async function getCampaignsData(brandId: string): Promise<{
   campaigns: CampaignItem[];
   factsCount: number;
+  connectedOAuthChannels: ConnectedOAuthChannel[];
 }> {
   const db = getDb();
 
-  const [campaignRows, draftCounts, factRows, approvalRows] =
+  const [campaignRows, draftCounts, factRows, approvalRows, activeTokenRows] =
     await Promise.all([
       db
         .select()
@@ -59,6 +66,17 @@ export async function getCampaignsData(brandId: string): Promise<{
         .select()
         .from(approvalRequests)
         .where(eq(approvalRequests.brandId, brandId)),
+      db
+        .select({
+          provider: oauthTokens.provider,
+        })
+        .from(oauthTokens)
+        .where(
+          and(
+            eq(oauthTokens.brandId, brandId),
+            isNull(oauthTokens.revokedAt)
+          )
+        ),
     ]);
 
   const draftCountMap = new Map(
@@ -84,8 +102,21 @@ export async function getCampaignsData(brandId: string): Promise<{
     }
   }
 
+  const connectedOAuthChannels: ConnectedOAuthChannel[] = activeTokenRows.map(
+    (row) => {
+      const simulated = row.provider.endsWith("_demo");
+      return {
+        provider: simulated
+          ? row.provider.slice(0, -"_demo".length)
+          : row.provider,
+        simulated,
+      };
+    }
+  );
+
   return {
     factsCount: factRows.length,
+    connectedOAuthChannels,
     campaigns: campaignRows.map((row) => {
       const plan = normalizeCampaignPlanJson(row.planJson);
       return {

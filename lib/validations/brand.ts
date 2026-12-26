@@ -21,18 +21,23 @@ export const revokeOAuthTokenSchema = z.object({
 });
 
 export const OAUTH_PROVIDERS = [
-  { value: "linkedin", label: "LinkedIn" },
-  { value: "instagram", label: "Instagram" },
+  { value: "linkedin", label: "LinkedIn OAuth" },
+  { value: "instagram", label: "Instagram Graph" },
+  { value: "google", label: "Google OAuth" },
+  {
+    value: "whatsapp",
+    label: "Meta OAuth (WhatsApp Business Platform resmi)",
+  },
   { value: "x", label: "X (Twitter)" },
-  { value: "whatsapp", label: "WhatsApp Business" },
   { value: "email", label: "Email Provider" },
 ] as const;
 
 export const OAUTH_PROVIDER_VALUES = [
   "linkedin",
   "instagram",
-  "x",
+  "google",
   "whatsapp",
+  "x",
   "email",
 ] as const;
 

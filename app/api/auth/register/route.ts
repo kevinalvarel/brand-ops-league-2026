@@ -5,9 +5,27 @@ import { getDbTx } from "@/db";
 import { brands, users } from "@/db/schema";
 import { hashPassword } from "@/lib/auth/password";
 import { createUserSession } from "@/lib/auth/session";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/rate-limit";
 import { registerSchema } from "@/lib/validations/auth";
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const rate = await checkRateLimit({
+    key: `auth:register:${ip}`,
+    limit: 10,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!rate.allowed) {
+    return rateLimitResponse(
+      rate,
+      "Terlalu banyak percobaan pendaftaran. Coba lagi nanti."
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

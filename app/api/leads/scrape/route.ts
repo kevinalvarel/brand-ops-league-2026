@@ -14,6 +14,11 @@ import { getLeadsForBrand } from "@/lib/leads/queries";
 import { safeScrapePublicUrl } from "@/lib/leads/safe-scraper";
 import { scoreLeadCandidate } from "@/lib/leads/scoring";
 import {
+  checkGuestQuota,
+  checkRateLimit,
+  rateLimitResponse,
+} from "@/lib/rate-limit";
+import {
   parseTargetUrlsInput,
   scrapeLeadsSchema,
 } from "@/lib/validations/leads";
@@ -59,6 +64,28 @@ export async function POST(request: Request) {
       { error: "Brand tidak dapat diakses." },
       { status: 403 }
     );
+  }
+
+  const brandRate = await checkRateLimit({
+    key: `leads:scrape:${activeBrand.id}`,
+    limit: 5,
+    windowMs: 5 * 60 * 1000,
+  });
+  if (!brandRate.allowed) {
+    return rateLimitResponse(
+      brandRate,
+      "Batas permintaan ekstrak situs tercapai. Tunggu sebentar sebelum mencoba lagi."
+    );
+  }
+
+  if (session.isGuest) {
+    const quota = await checkGuestQuota(session.sessionId, "scrape");
+    if (!quota.allowed) {
+      return rateLimitResponse(
+        quota,
+        "Kuota harian ekstrak situs untuk sesi tamu telah tercapai."
+      );
+    }
   }
 
   const { validUrls, invalidEntries } = parseTargetUrlsInput(

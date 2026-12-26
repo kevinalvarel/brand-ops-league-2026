@@ -1,11 +1,10 @@
 import { z } from "zod";
 
 export const CONTENT_CHANNELS = [
-  { value: "linkedin", label: "LinkedIn" },
-  { value: "instagram", label: "Instagram" },
-  { value: "x", label: "X (Twitter)" },
-  { value: "whatsapp", label: "WhatsApp Business" },
-  { value: "email", label: "Email" },
+  { value: "linkedin", label: "LinkedIn (OAuth)" },
+  { value: "instagram", label: "Instagram Graph" },
+  { value: "email", label: "Email (Google OAuth)" },
+  { value: "whatsapp", label: "WhatsApp Business (Meta OAuth)" },
 ] as const;
 
 export const CONTENT_CHANNEL_VALUES = [
@@ -240,6 +239,9 @@ export function highlightCaptionSegments(
 }
 
 export function getChannelDisplayLabel(channel: string): string {
+  if (channel === "x") {
+    return "X (Twitter)";
+  }
   return (
     CONTENT_CHANNELS.find((item) => item.value === channel)?.label ?? channel
   );

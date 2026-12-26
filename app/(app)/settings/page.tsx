@@ -14,8 +14,19 @@ function SettingsSkeleton() {
   );
 }
 
-async function SettingsContent() {
-  const session = await getOptionalSession();
+async function SettingsContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<{
+    oauth?: string;
+    oauth_error?: string;
+    provider?: string;
+  }>;
+}) {
+  const [session, searchParams] = await Promise.all([
+    getOptionalSession(),
+    searchParamsPromise,
+  ]);
   const activeBrand = getActiveBrand(session);
 
   return (
@@ -23,15 +34,28 @@ async function SettingsContent() {
       activeBrand={activeBrand}
       hasSession={Boolean(session)}
       isGuest={session?.isGuest ?? false}
+      oauthNotice={{
+        status: searchParams.oauth ?? null,
+        error: searchParams.oauth_error ?? null,
+        provider: searchParams.provider ?? null,
+      }}
       userEmail={session?.user?.email ?? null}
     />
   );
 }
 
-export default function SettingsPage() {
+export default function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    oauth?: string;
+    oauth_error?: string;
+    provider?: string;
+  }>;
+}) {
   return (
     <Suspense fallback={<SettingsSkeleton />}>
-      <SettingsContent />
+      <SettingsContent searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

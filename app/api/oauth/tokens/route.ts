@@ -4,15 +4,19 @@ import { NextResponse } from "next/server";
 
 import { getDb, getDbTx } from "@/db";
 import { executionTraces, oauthTokens } from "@/db/schema";
-import { getCurrentSession } from "@/lib/auth/session";
+import {
+  getCurrentSession,
+  verifyBrandOwnershipInDb,
+} from "@/lib/auth/session";
 import { encryptToken } from "@/lib/crypto";
 import { connectOAuthTokenSchema } from "@/lib/validations/brand";
 
 const PROVIDER_SCOPES: Record<string, string[]> = {
   linkedin: ["w_member_social", "r_liteprofile"],
   instagram: ["instagram_basic", "instagram_content_publish"],
+  google: ["openid", "email", "profile"],
+  whatsapp: ["whatsapp_business_messaging", "whatsapp_business_management"],
   x: ["tweet.read", "tweet.write"],
-  whatsapp: ["whatsapp_business_messaging"],
   email: ["mail.send"],
 };
 
@@ -24,6 +28,17 @@ export async function GET() {
 
   if (!session.activeBrandId) {
     return NextResponse.json({ tokens: [] });
+  }
+
+  const hasAccess = await verifyBrandOwnershipInDb(
+    session,
+    session.activeBrandId
+  );
+  if (!hasAccess) {
+    return NextResponse.json(
+      { error: "Brand tidak dapat diakses." },
+      { status: 403 }
+    );
   }
 
   const rows = await getDb()
@@ -66,6 +81,17 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Tidak ada brand aktif." },
       { status: 400 }
+    );
+  }
+
+  const hasAccess = await verifyBrandOwnershipInDb(
+    session,
+    session.activeBrandId
+  );
+  if (!hasAccess) {
+    return NextResponse.json(
+      { error: "Brand tidak dapat diakses." },
+      { status: 403 }
     );
   }
 

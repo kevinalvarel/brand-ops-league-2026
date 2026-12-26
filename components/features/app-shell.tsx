@@ -23,7 +23,7 @@ import {
   SidebarSwitcher,
 } from "@/components/notra-ui/navigations/app-sidebar/components/sidebar-switcher";
 import {
-  BRANDOPS_NAV_GROUPS,
+  BRANDOPS_NAV_SECTIONS,
   resolveActiveNavHref,
   resolvePageTitle,
 } from "@/components/notra-ui/navigations/app-sidebar/constants/brandops-nav";
@@ -34,16 +34,21 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarProvider,
   SidebarRail,
+  SidebarSeparator,
   SidebarTrigger,
   useSidebar,
 } from "@/components/notra-ui/navigations/sidebar/components/sidebar";
 import { Badge } from "@/components/ui/badge";
 import type { SessionContext } from "@/lib/auth/types";
+import { cn } from "@/lib/utils";
 import { CrisisControl } from "./crisis-control";
+import { ExecutionTraceDrawer } from "./execution-trace-drawer";
 
 function MobileTrigger() {
   const { isMobile } = useSidebar();
@@ -78,7 +83,7 @@ export function AppShell({
   const brands = session.brands.map((brand) =>
     pendingCrisis && pendingCrisis.brandId === brand.id
       ? { ...brand, automationPaused: pendingCrisis.paused }
-      : brand
+      : brand,
   );
 
   const activeBrand = brands.find((b) => b.id === activeBrandId) ?? brands[0];
@@ -184,7 +189,7 @@ export function AppShell({
               href="/dashboard"
             >
               <Image
-                alt=""
+                alt="Brand Ops Logo"
                 className="h-7 w-auto group-data-[collapsible=icon]:hidden dark:hidden"
                 height={256}
                 priority
@@ -217,13 +222,37 @@ export function AppShell({
           </SidebarHeaderRow>
         </SidebarHeader>
         <SidebarContent ref={scrollRef}>
-          <SidebarGroup>
-            <SidebarNav
-              activeHref={activeNavHref}
-              groups={BRANDOPS_NAV_GROUPS}
-              linkRender={linkRender}
-            />
-          </SidebarGroup>
+          <nav aria-label="Navigasi utama" className="flex flex-col">
+            {BRANDOPS_NAV_SECTIONS.map((section, index) => (
+              <div key={section.id}>
+                {index > 0 ? (
+                  <SidebarSeparator className="my-1 hidden group-data-[collapsible=icon]:block" />
+                ) : null}
+                <SidebarGroup
+                  aria-labelledby={`sidebar-group-${section.id}`}
+                  className={cn(
+                    "px-2 pb-1 group-data-[collapsible=icon]:py-1",
+                    index === 0 ? "pt-1" : "pt-3",
+                  )}
+                >
+                  <SidebarGroupLabel
+                    className="text-muted-foreground h-6 px-2 text-[11px] font-medium uppercase tracking-wider group-data-[collapsible=icon]:-mt-6"
+                    id={`sidebar-group-${section.id}`}
+                  >
+                    {section.label}
+                  </SidebarGroupLabel>
+                  <SidebarGroupContent>
+                    <SidebarNav
+                      activeHref={activeNavHref}
+                      className="gap-0.5 [&_[data-slot=sidebar-menu-button]]:min-h-11 [&_[data-slot=sidebar-menu-button]]:rounded-lg [&_[data-slot=sidebar-menu-button][data-active]]:bg-foreground/8 [&_[data-slot=sidebar-menu-button][data-active]]:font-medium [&_[data-slot=sidebar-menu-button][data-active]]:text-foreground md:[&_[data-slot=sidebar-menu-button]]:min-h-8 dark:[&_[data-slot=sidebar-menu-button][data-active]]:bg-sidebar-accent"
+                      groups={section.items}
+                      linkRender={linkRender}
+                    />
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              </div>
+            ))}
+          </nav>
         </SidebarContent>
         <div className="relative shrink-0">
           {hasMore ? (
@@ -329,6 +358,10 @@ export function AppShell({
                   ? "Otomatisasi Ditahan"
                   : "Otomatisasi Aktif"}
               </Badge>
+              <ExecutionTraceDrawer
+                brandId={activeBrand.id}
+                brandName={activeBrand.name}
+              />
               <CrisisControl
                 brandId={activeBrand.id}
                 brandName={activeBrand.name}
@@ -355,7 +388,7 @@ export function AppShell({
             </span>
           </div>
         ) : null}
-        <main className="min-h-0 flex-1 overflow-auto">{children}</main>
+        <main className="min-h-0 flex-1 w-full overflow-auto">{children}</main>
       </SidebarInset>
     </SidebarProvider>
   );

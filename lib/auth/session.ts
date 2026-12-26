@@ -7,9 +7,10 @@ import { cookies } from "next/headers";
 import { getDb, getDbTx } from "@/db";
 import { brands, sessions, users } from "@/db/schema";
 import { seedSyntheticBrand } from "@/db/synthetic-seed";
+import { SESSION_COOKIE_NAME } from "./constants";
 import type { AccessibleBrand, SessionContext } from "./types";
 
-export const SESSION_COOKIE_NAME = "brandops_session";
+export { SESSION_COOKIE_NAME };
 
 const USER_SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 const GUEST_SESSION_TTL_MS = 1000 * 60 * 60 * 24;

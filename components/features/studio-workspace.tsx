@@ -158,6 +158,12 @@ export function StudioWorkspace({
     toDatetimeLocalValue(initialDrafts[0]?.scheduledAt ?? null)
   );
   const [mediaBrief, setMediaBrief] = useState("");
+  const [mediaJobProgress, setMediaJobProgress] = useState<{
+    jobId: string;
+    status: string;
+    progress: number;
+    message: string;
+  } | null>(null);
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<StudioDraftItem | null>(
@@ -404,6 +410,29 @@ export function StudioWorkspace({
     }
   }
 
+  async function handlePollMediaJob(draftId: string) {
+    setBusyAction("media_poll");
+    try {
+      const response = await fetch(`/api/content/${draftId}/media-job`, {
+        cache: "no-store",
+      });
+      const data = (await response.json().catch(() => null)) as {
+        job?: {
+          jobId: string;
+          status: string;
+          progress: number;
+          message: string;
+        } | null;
+      } | null;
+
+      if (response.ok && data?.job) {
+        setMediaJobProgress(data.job);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function handleQueueMediaJob() {
     if (!activeDraft) {
       return;
@@ -420,6 +449,12 @@ export function StudioWorkspace({
       const data = (await response.json().catch(() => null)) as {
         error?: string;
         jobId?: string;
+        job?: {
+          jobId: string;
+          status: string;
+          progress: number;
+          message: string;
+        };
         draft?: StudioDraftItem | null;
       } | null;
 
@@ -430,6 +465,9 @@ export function StudioWorkspace({
 
       replaceDraft(data.draft);
       setMediaBrief("");
+      if (data.job) {
+        setMediaJobProgress(data.job);
+      }
       setNotice(
         `Job aset gambar dicatat (${data.jobId}). Eksekusi generatif via Redis worker /agent terhubung pada Fase 2.`
       );
@@ -1073,11 +1111,27 @@ export function StudioWorkspace({
                       <h4 className="text-sm font-semibold">
                         Antrean Aset Gambar
                       </h4>
-                      <Badge variant="outline">
-                        {activeDraft.mediaJobId
-                          ? `queued · ${activeDraft.mediaJobId}`
-                          : "Belum ada job gambar"}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        {activeDraft.mediaJobId ? (
+                          <Button
+                            className="min-h-9 sm:min-h-7"
+                            disabled={busyAction !== null}
+                            onClick={() => void handlePollMediaJob(activeDraft.id)}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            {busyAction === "media_poll"
+                              ? "Memeriksa..."
+                              : "Periksa Status"}
+                          </Button>
+                        ) : null}
+                        <Badge variant="outline">
+                          {activeDraft.mediaJobId
+                            ? `${mediaJobProgress?.jobId === activeDraft.mediaJobId ? `${mediaJobProgress.status} (${mediaJobProgress.progress}%)` : "queued"} · ${activeDraft.mediaJobId}`
+                            : "Belum ada job gambar"}
+                        </Badge>
+                      </div>
                     </div>
 
                     <div className="border-border bg-muted/30 flex aspect-video max-w-md flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-4 text-center">
@@ -1088,7 +1142,9 @@ export function StudioWorkspace({
                       />
                       <p className="text-xs font-medium">
                         {activeDraft.mediaJobId
-                          ? `Job ${activeDraft.mediaJobId} masuk antrean simulasi`
+                          ? mediaJobProgress?.jobId === activeDraft.mediaJobId
+                            ? mediaJobProgress.message
+                            : `Job ${activeDraft.mediaJobId} masuk antrean simulasi`
                           : "Pratinjau Media Belum Tersedia"}
                       </p>
                       <p className="text-muted-foreground max-w-xs text-[11px] leading-relaxed">

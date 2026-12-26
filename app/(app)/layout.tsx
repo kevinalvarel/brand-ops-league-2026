@@ -3,17 +3,7 @@ import { Suspense } from "react";
 
 import { AppShell } from "@/components/features/app-shell";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getOptionalSession, needsOnboarding } from "@/lib/auth/session";
-import type { SessionContext } from "@/lib/auth/types";
-
-const FALLBACK_GUEST_SESSION: SessionContext = {
-  sessionId: "preview",
-  isGuest: true,
-  expiresAt: "",
-  user: null,
-  brands: [],
-  activeBrandId: null,
-};
+import { getCurrentSession, needsOnboarding } from "@/lib/auth/session";
 
 function AppShellFallback() {
   return (
@@ -27,26 +17,20 @@ function AppShellFallback() {
   );
 }
 
-async function WorkspaceShell({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const session = await getOptionalSession();
-  if (session && needsOnboarding(session)) {
+async function WorkspaceShell({ children }: { children: React.ReactNode }) {
+  const session = await getCurrentSession();
+  if (!session) {
+    redirect("/login");
+  }
+
+  if (needsOnboarding(session)) {
     redirect("/onboarding");
   }
 
-  return (
-    <AppShell session={session ?? FALLBACK_GUEST_SESSION}>{children}</AppShell>
-  );
+  return <AppShell session={session}>{children}</AppShell>;
 }
 
-export default function AppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <Suspense fallback={<AppShellFallback />}>
       <WorkspaceShell>{children}</WorkspaceShell>

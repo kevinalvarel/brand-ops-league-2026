@@ -37,11 +37,17 @@ export function SettingsWorkspace({
   isGuest,
   userEmail,
   activeBrand,
+  oauthNotice,
 }: {
   hasSession: boolean;
   isGuest: boolean;
   userEmail: string | null;
   activeBrand: AccessibleBrand | null;
+  oauthNotice?: {
+    status: string | null;
+    error: string | null;
+    provider: string | null;
+  };
 }) {
   const router = useRouter();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -147,7 +153,7 @@ export function SettingsWorkspace({
       </Card>
 
       {/* Centralized OAuth Connect & Revoke Vault */}
-      <OAuthVaultCard brandId={activeBrand.id} />
+      <OAuthVaultCard brandId={activeBrand.id} oauthNotice={oauthNotice} />
 
       {/* Centralized Data Deletion (UU PDP) */}
       <Card className="border-destructive/30">

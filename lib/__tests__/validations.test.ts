@@ -89,6 +89,14 @@ describe("Zod validations", () => {
         refreshToken: "",
       }).success
     ).toBe(false);
+    expect(
+      connectOAuthTokenSchema.safeParse({
+        provider: "google",
+        accountLabel: "Akun Google Resmi",
+        accessToken: "",
+        refreshToken: "",
+      }).success
+    ).toBe(true);
   });
 });
 

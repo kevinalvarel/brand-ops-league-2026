@@ -2,14 +2,14 @@
 
 > **Acuan Produk:** [PRD.md](./PRD.md) · **Arsitektur Detail:** [ARCHITECTURE.md](./ARCHITECTURE.md)  
 > **Stack Utama:**
-> - **Root Monorepo (Next.js 16 + TypeScript + Tailwind CSS 4 + shadcn/ui Base UI + React Hook Form + Zod + Drizzle ORM):** Frontend UI + Core Backend Services (Route Handlers / Server Actions, Auth & Mode Tamu, CRUD Brand Hub, OAuth Vault, Guardrail Persetujuan, Webhook, Publisher, Tautan Atribusi).
-> - **`/agent` (Python + FastAPI + Pydantic + Redis Worker):** Service khusus AI Agent Orchestrator, Tool Runtime, Cek Klaim, Klasifikasi Inbox, Safe Scraper, dan Job Queue Media/Scheduler.
-> - **Data & Infra:** Neon Serverless PostgreSQL (shared DB), Redis, Gemini API, Vercel + Railway/Render.
+> - **Root Monorepo (Next.js 16 + TypeScript + Tailwind CSS 4 + shadcn/ui Base UI + React Hook Form + Zod + Drizzle ORM):** Frontend UI + Core Backend Services (Route Handlers, Auth & Mode Tamu, CRUD Brand Hub, OAuth Vault, Guardrail Persetujuan, Webhook, Publisher, Tautan Atribusi) + **AI Agents (pemanggilan Gemini API langsung di server Next.js)**.
+> - **`/scraper` (Python + FastAPI + Pydantic v2):** Layanan ringan khusus **Safe Web Scraping** (`robots.txt`, DNS anti-SSRF, ekstraksi HTML/kontak publik) untuk Lead Finder dan impor URL Brand Hub.
+> - **Data & Infra Serverless:** Neon Serverless PostgreSQL, Upstash Redis Serverless (REST API), Gemini API, Vercel (Next.js) + Railway/Render (Python `/scraper`).
 >
 > **Strategi Pengerjaan (3 Fase Utama):**
 > - **Fase 0:** Penuntasan seluruh UI / Frontend untuk semua halaman yang ada.
 > - **Fase 1:** Pengurusan seluruh logic Backend, autentikasi, database, guardrail server-side, dan integrasi core.
-> - **Fase 2:** Pembuatan layanan AI Agents & Worker (`/agent`), integrasi end-to-end, benchmark PRD, dan deployment.
+> - **Fase 2:** Integrasi **AI Agents langsung di Next.js (Gemini API)**, layanan **Python Safe Scraper (`/scraper`)**, benchmark PRD, dan deployment.
 
 ---
 
@@ -17,35 +17,43 @@
 
 ```text
 brand-ops/ (Monorepo)
-├── app/                     # Next.js App Router (UI + API Route Handlers)
-│   ├── api/                 # Core Services (Auth, Onboarding, Brand Hub, Approvals, OAuth, Webhooks, Publish, /r/[code])
+├── app/                     # Next.js App Router (UI + Core API + AI Agents)
+│   ├── api/                 # Auth, Onboarding, Brand Hub, Campaigns, Content, Approvals, OAuth, Webhooks, Publish, Leads, Inbox, Analytics, Traces
 │   ├── (auth)/              # Halaman Login & Register
 │   ├── onboarding/          # Wizard Onboarding Data Perusahaan
-│   └── (app)/               # Halaman UI Workspace (Dashboard, Brand Hub, Kampanye, Studio, Approvals, Publisher, Leads, Inbox, Analytics)
+│   ├── r/[code]/            # Redirect atribusi klik
+│   └── (app)/               # Workspace UI (Dashboard, Brand Hub, Kampanye, Studio, Approvals, Publisher, Leads, Inbox, Analytics, Pengaturan)
 ├── db/                      # Skema Drizzle ORM, migrasi SQL, dan seeder data sintetis
-├── lib/                     # Shared TS: DB client/ORM, validasi Zod, Guardrail server-side, Auth, OAuth crypto, Agent HTTP client
-├── components/              # Komponen UI (shadcn Base UI, Notra UI, fitur modul, Crisis Button, Trace drawer)
-├── agent/                   # Python FastAPI + Pydantic + Redis Worker (khusus AI Agent - Fase 2)
+├── lib/
+│   ├── agents/              # AI Agents Next.js: Gemini client, planner, claim-checker, inbox classifier, lead scorer, analyst, tracer (Fase 2)
+│   ├── guardrails/          # Engine guardrail server-side (Crisis, Claim, Opt-out, WA 24h, Publish backoff)
+│   ├── validations/         # Skema Zod bersama (form client, API server, structured output LLM)
+│   ├── oauth/               # OAuth 2.0 flow & anti-CSRF state
+│   ├── publisher/           # Adapter publikasi kanal nyata (LinkedIn P0)
+│   ├── webhooks/            # Verifikasi HMAC-SHA256 WhatsApp & Email
+│   ├── rate-limit.ts        # Upstash Redis REST rate limiter & kuota tamu (+ fallback in-memory)
+│   ├── scraper-client.ts    # Typed HTTP client dari Next.js ke Python /scraper (Fase 2)
+│   └── crypto.ts            # Enkripsi AES-256-GCM token OAuth
+├── components/              # Komponen UI (shadcn Base UI, Notra UI, fitur modul, CrisisControl, ExecutionTraceDrawer)
+├── scraper/                 # Python FastAPI + Pydantic v2 khusus Safe Web Scraping (Fase 2)
 │   ├── app/
-│   │   ├── orchestrator/    # Planner & tool runner + execution tracer
-│   │   ├── tools/           # plan_campaign, check_claims, generate_asset, find_leads, score_lead, classifier
-│   │   ├── scraper/         # Safe scraper (robots.txt + anti-SSRF + rate limit)
-│   │   └── workers/         # Redis worker (generate gambar/video, scheduled publish, retry)
+│   │   ├── main.py          # FastAPI entrypoint + X-Internal-Secret
+│   │   ├── ssrf.py          # DNS anti-SSRF & blokir IP privat/metadata
+│   │   ├── robots.py        # Kepatuhan robots.txt
+│   │   └── extractor.py     # Ekstraksi kontak publik & ringkasan halaman perusahaan
 │   └── pyproject.toml
-├── docs/                    # PRD.md, roadmap.md, ARCHITECTURE.md, plan/
-└── docker-compose.yml       # Local dev: PostgreSQL + Redis + Agent service
+└── docs/                    # PRD.md, roadmap.md, ARCHITECTURE.md, plan/
 ```
 
 ### Prinsip Pemisahan Tanggung Jawab
-- **Next.js (Frontend + Core Services):** Semua UI halaman, CRUD, autentikasi, mode tamu, enkripsi token OAuth, penegakan *guardrail* persetujuan di server, webhook receiver (Email/WhatsApp), penerbitan konten dengan *idempotency key*, dan *redirect* tautan berkode `/r/[code]`.
-- **`/agent` (Python FastAPI + Worker):** Semua proses yang berat di AI/NLP, orkestrasi multi-tool Gemini API, ekstraksi & verifikasi klaim (`check_claims`), klasifikasi 3 tingkat pesan masuk, *safe scraping* lanjut, dan eksekusi *background job* (generate gambar & jadwal unggah via Redis).
-- **Komunikasi Internal:** Next.js memanggil `/agent` lewat internal REST API ber-token (`AGENT_INTERNAL_SECRET`) atau menaruh job ke Redis. Semua *execution trace* ditulis ke PostgreSQL yang sama agar langsung tampil di UI.
+- **Next.js (Frontend + Core Services + AI Agents):** Seluruh UI halaman, CRUD, autentikasi, mode tamu, enkripsi token OAuth, penegakan *guardrail* persetujuan di server, webhook receiver (Email/WhatsApp), penerbitan konten dengan *idempotency key*, *redirect* tautan berkode `/r/[code]`, **serta seluruh orkestrasi AI Agent & pemanggilan Gemini API langsung** (`plan_campaign`, `check_claims`, klasifikasi 3 tingkat Inbox, `score_lead`, `generate_asset`, `analyze_performance`, *execution trace*).
+- **`/scraper` (Python FastAPI khusus Scraping):** Khusus pengambilan & ekstraksi halaman web publik secara aman (`robots.txt`, DNS anti-SSRF, batas ukuran/timeout, parsing HTML kontak & profil perusahaan). Bersifat *stateless*, tidak terhubung langsung ke PostgreSQL, dan hanya dipanggil dari server Next.js via `X-Internal-Secret`.
 
 ---
 
 ## 2. Desain Data Inti (PostgreSQL)
 
-Semua tabel operasional wajib memiliki `brand_id` untuk isolasi data per brand dan mendukung penghapusan penuh (UU PDP). Skema dan migrasi dikelola terpusat melalui Drizzle ORM di root monorepo (`db/schema/`), lalu dibaca juga oleh `/agent`.
+Semua tabel operasional wajib memiliki `brand_id` untuk isolasi data per brand dan mendukung penghapusan penuh (UU PDP). Skema dan migrasi dikelola terpusat melalui Drizzle ORM di root monorepo (`db/schema/`).
 
 | Tabel | Kolom Kunci | Peran Teknis |
 | --- | --- | --- |
@@ -69,12 +77,12 @@ Semua tabel operasional wajib memiliki `brand_id` untuk isolasi data per brand d
 
 ### Aturan Guardrail Wajib di Server (Bukan Diputuskan LLM)
 1. **Enforcement Persetujuan:** Aksi berisiko (`plan_campaign`, `publish_post`, `send_message` selain tingkat `Aman`) tidak boleh langsung dieksekusi; layer server Next.js wajib membuat record di `approval_requests` dan baru memicu eksekusi setelah status `approved`.
-2. **Crisis Lock:** Jika `brands.automation_paused = true`, baik endpoint Next.js maupun worker di `/agent` (publish terjadwal, *outreach*, *auto-reply*) wajib menolak eksekusi.
+2. **Crisis Lock:** Jika `brands.automation_paused = true`, seluruh eksekusi otomatisasi (publish terjadwal, *outreach*, *auto-reply*) wajib ditolak di server.
 3. **Claim Lock:** `publish_post` dan `send_message` ditolak di server jika masih ada klaim berstatus `tanpa_sumber` atau `kedaluwarsa`.
-4. **Prompt Injection Isolation:** Teks hasil scraping dan pesan masuk selalu dibungkus sebagai data terstruktur (*untrusted input*) di `/agent`, tidak pernah digabung ke instruksi sistem.
+4. **Prompt Injection Isolation:** Teks hasil scraping dari `/scraper` dan pesan masuk selalu dibungkus sebagai data terstruktur (*untrusted input*) saat diproses oleh modul AI Agent di Next.js (`lib/agents/*`), tidak pernah digabung ke instruksi sistem.
 
 ### Daftar Tool P0 vs P1
-- **P0 (Wajib):** `get_brand_facts`, `plan_campaign`, `check_claims`, `generate_asset`, `publish_post`, `find_leads`, `score_lead`, `send_message`, `analyze_performance`, `trace_attribution`, `pause_automation`.
+- **P0 (Wajib):** `get_brand_facts`, `plan_campaign`, `check_claims`, `generate_asset`, `publish_post`, `find_leads` (via Python `/scraper`), `score_lead`, `send_message`, `analyze_performance`, `trace_attribution`, `pause_automation`.
 - **P1 (Opsional jika P0 stabil):** `review_draft`, `propose_brand_rule`, `daily_brief`.
 
 ---
@@ -90,98 +98,98 @@ Fokus utama Fase 0 adalah menuntaskan seluruh antarmuka (layout, komponen `shadc
   - [x] Halaman Login (`app/(auth)/login/page.tsx`) & Register (`app/(auth)/register/page.tsx`).
   - [x] Halaman Onboarding Data Perusahaan 4 langkah memakai Notra UI `Stepper` (`app/onboarding/page.tsx`).
 - **Workspace Shell Global**
-  - [x] Layout Workspace (`app/(app)/layout.tsx` & `AppShell`): sidebar datar 9 modul, Account & Brand Switcher + Logout di footer, header judul dinamis, dan **Tombol Krisis** + banner status krisis.
-  - [ ] Drawer **Execution Trace** global di header untuk menampilkan kronologi pemanggilan tool agen (`tool_name`, `latency_ms`, status approval, payload).
+  - [x] Layout Workspace (`app/(app)/layout.tsx` & `AppShell`): sidebar datar terkelompok 4 bagian, Account & Brand Switcher + Logout di footer, header judul dinamis, dan **Tombol Krisis** + banner status krisis.
+  - [x] Drawer **Execution Trace** global di header untuk menampilkan kronologi pemanggilan tool agen (`tool_name`, `latency_ms`, status approval, payload).
 - **UI Seluruh Halaman Modul**
-  - [x] **Dashboard** (`app/(app)/dashboard/page.tsx`): ringkasan profil perusahaan, fakta Brand Hub, draf konten, prospek, trace terbaru, dan kartu OAuth Token Vault.
-  - [x] **Brand Hub** (`app/(app)/brand-hub/[section]/page.tsx`): tab Profil brand (lihat/sunting/hapus UU PDP), tab FAQ & fakta berversi, serta tab Cek konsistensi + salin teks per kanal.
+  - [x] **Dashboard** (`app/(app)/dashboard/page.tsx`): ringkasan profil perusahaan, fakta Brand Hub, draf konten, prospek, dan trace terbaru.
+  - [x] **Brand Hub** (`app/(app)/brand-hub/[section]/page.tsx`): tab Profil brand, tab FAQ & fakta berversi, serta tab Cek konsistensi + salin teks per kanal.
   - [x] **Inbox** (`app/(app)/inbox/page.tsx` & `[section]`): daftar percakapan masuk dengan badge 3 tingkat (`Aman`, `Sensitif`, `Berisiko`), detail percakapan + jendela 24 jam WA, kartu draf balasan AI beserta rujukan fakta, aksi eskalasi, opt-out, sunting draf, dan simulator pesan masuk.
   - [x] **Lead Finder** (`app/(app)/leads/page.tsx` & `[section]`): tabel responsif prospek + skor ICP, panel detail & draf outreach, tab Impor CSV, dan tab Ekstrak Situs.
-  - [x] **Kampanye** (`app/(app)/campaigns/page.tsx` & `[section]`): form instruksi kampanye, tampilan rencana sub-tugas yang dipecah agen, dan tombol tinjau/setujui rencana.
+  - [x] **Kampanye** (`app/(app)/campaigns/page.tsx` & `[section]`): form instruksi kampanye, pilihan kanal distribusi selaras OAuth, tampilan rencana sub-tugas, dan tombol tinjau/setujui rencana.
   - [x] **Content Studio** (`app/(app)/studio/page.tsx` & `[section]`): kalender konten, editor caption & status antrean pembuatan gambar generatif, serta tampilan **Cek Klaim** (highlight `bersumber`, `kedaluwarsa`, `tanpa_sumber` dan indikator kunci tombol terbit).
   - [x] **Panel Persetujuan** (`app/(app)/approvals/page.tsx`): tab `Menunggu` / `Disetujui` / `Ditolak`, inspeksi draf & *diff* klaim kedaluwarsa, serta tombol Setujui, Sunting & Setujui, atau Tolak.
-  - [x] **Publisher** (`app/(app)/publisher/page.tsx` & `[section]`): pratinjau per platform, daftar jadwal & status unggahan (termasuk alasan gagal dan coba ulang), serta halaman koneksi kanal OAuth.
+  - [x] **Publisher** (`app/(app)/publisher/page.tsx` & `[section]`): pratinjau per platform, daftar jadwal & status unggahan (termasuk alasan gagal dan coba ulang), dan tautan ke Pengaturan OAuth.
   - [x] **Analytics** (`app/(app)/analytics/page.tsx` & `[section]`): funnel **Jejak Konten ke Transaksi** (konten organik -> klik `/r/[code]` -> percakapan -> prospek -> transaksi `open`/`won`/`lost`) dan tampilan saran revisi kampanye beserta dasarnya.
+  - [x] **Pengaturan Terpusat** (`app/(app)/settings/page.tsx`): pengelolaan 4 integrasi OAuth utama (`LinkedIn OAuth`, `Instagram Graph`, `Google OAuth`, `Meta OAuth WhatsApp`) dan penghapusan data permanen UU PDP.
 
-**Target Selesai Fase 0:** Seluruh halaman di `app/` sudah memiliki UI final yang fungsional secara interaksi, responsif di mobile/tablet/desktop, lolos `bun run lint` & `bun run build`, tanpa tersisa halaman placeholder.
+**Target Selesai Fase 0:** Tuntas. Seluruh halaman di `app/` sudah memiliki UI final yang responsif, aksesibel, dan lulus build.
 
 ---
 
 ### Fase 1: Logic Backend, Auth, Database, Guardrail & Core Services (Next.js)
 
-Fokus utama Fase 1 adalah memastikan seluruh logika backend, keamanan, autentikasi, persistensi database, guardrail server-side, dan integrasi eksternal inti berjalan utuh dan teruji di sisi server Next.js (`app/api/*`, `lib/`, `db/`, `proxy.ts`).
+Fokus utama Fase 1 adalah memastikan seluruh logika backend non-LLM, keamanan, autentikasi, persistensi database, guardrail server-side, dan integrasi eksternal inti berjalan utuh dan teruji di sisi server Next.js (`app/api/*`, `lib/`, `db/`, `proxy.ts`).
 
 - **Database, Auth & Proteksi Sesi**
   - [x] Skema PostgreSQL (16 tabel) via Drizzle ORM, migrasi `drizzle-kit`, adapter dual-driver Neon Serverless & PostgreSQL lokal (`db/`), serta seeder data sintetis (`db/synthetic-seed.ts`, `db/seed.ts`).
   - [x] Auth API (`scrypt` + `HttpOnly` cookie): `register`, `login`, `logout`, `me`, `guest` terisolasi, dan `PATCH /api/session/brand`.
-  - [ ] Aktifkan penuh proteksi rute sesi di `proxy.ts` dan verifikasi akses ketat di semua Server Component / Route Handler (mengakhiri mode bypass development).
-  - [ ] Implementasi *rate limiter* dan kuota pemakaian per sesi tamu (Redis / server-side store).
+  - [x] Aktifkan penuh proteksi rute sesi di `proxy.ts` dan verifikasi akses ketat di semua Server Component / Route Handler (mengakhiri mode bypass development).
+  - [x] Implementasi *rate limiter* dan kuota pemakaian per sesi tamu (Upstash Redis Serverless / fallback in-memory).
 - **Core CRUD, Guardrail & Keamanan**
   - [x] Onboarding & Brand Hub API: `/api/onboarding`, CRUD `brands` (termasuk hapus kaskade UU PDP), CRUD `brand_facts` berversi (`version + 1`), dan **Trigger Invalidasi Fakta** otomatis (`draft_fact_links` -> `kedaluwarsa`, `content_drafts` -> `on_hold`, buat `approval_requests`).
   - [x] **Tombol Krisis** (`PATCH /api/brands/[id]/crisis`) dan OAuth Token Vault AES-256-GCM (`lib/crypto.ts`, `/api/oauth/tokens/*`).
   - [x] Core API **Inbox** (`/api/inbox`, `/api/inbox/[id]`, `/api/inbox/simulate`) & **Lead Finder** (`/api/leads`, `/api/leads/import` CSV + deduplikasi, `/api/leads/scrape` anti-SSRF + `robots.txt`, `/api/leads/[id]/outreach`).
   - [x] Core API **Panel Persetujuan Terpusat** (`/api/approvals`, `/api/approvals/[id]/decide`) dengan penegakan *Crisis Lock* dan *Claim Lock* di server.
-  - [ ] Core API **Kampanye & Content Studio** (`/api/campaigns/*`, `/api/content/*`, endpoint polling/SSE status media job).
-  - [ ] Core API **Publisher & OAuth Nyata** (`/api/publish/oauth/*` untuk 1 kanal sosial P0, `POST /api/publish` dengan `idempotency_key` unik & *retry exponential backoff*).
-  - [ ] Core API **Webhook Eksternal** (`/api/webhooks/email`, `/api/webhooks/whatsapp` dengan validasi signature dan penegakan jendela 24 jam `last_inbound_at` + template).
-  - [ ] Core API **Atribusi, Transaksi & Trace** (`GET /r/[code]` catat klik & redirect, `/api/analytics/*` + update status `deals`, dan `GET /api/traces`).
+  - [x] Core API **Kampanye & Content Studio** (`/api/campaigns/*`, `/api/content/*`, endpoint polling/SSE status media job).
+  - [x] Core API **Publisher & OAuth Nyata** (`/api/publish/oauth/*` untuk 1 kanal sosial P0, `POST /api/publish` dengan `idempotency_key` unik & *retry exponential backoff*).
+  - [x] Core API **Webhook Eksternal** (`/api/webhooks/email`, `/api/webhooks/whatsapp` dengan validasi signature dan penegakan jendela 24 jam `last_inbound_at` + template).
+  - [x] Core API **Atribusi, Transaksi & Trace** (`GET /r/[code]` catat klik & redirect, `/api/analytics/*` + update status `deals`, dan `GET /api/traces`).
 - **Pengujian Backend**
-  - [ ] Automated tests (`vitest`) untuk auth, enkripsi OAuth, guardrail persetujuan server-side, invalidasi fakta otomatis, idempotency publish, anti-SSRF, dan penghapusan data UU PDP.
+  - [x] Automated tests (`vitest`) untuk auth, enkripsi OAuth, guardrail persetujuan server-side, invalidasi fakta otomatis, idempotency publish, anti-SSRF, dan penghapusan data UU PDP.
 
-**Target Selesai Fase 1:** Seluruh fitur backend non-LLM, autentikasi penuh, guardrail server-side, webhook, OAuth, dan atribusi `/r/[code]` berjalan stabil dengan cakupan tes terverifikasi.
+**Target Selesai Fase 1:** Tuntas. Seluruh fitur backend non-LLM, autentikasi penuh, guardrail server-side, webhook, OAuth, dan atribusi `/r/[code]` berjalan stabil dengan 58 unit test lulus.
 
 ---
 
-### Fase 2: Pembuatan AI Agents, Redis Worker & Pengujian End-to-End (`/agent`)
+### Fase 2: AI Agents di Next.js (Gemini API), Python Safe Scraper (`/scraper`) & Pengujian End-to-End
 
-Fokus utama Fase 2 adalah membangun layanan agen AI & background worker terpisah di folder `/agent` (Python FastAPI + Pydantic v2 + Redis Worker + Gemini API), menghubungkannya ke Next.js, menguji metrik PRD, dan merilis ke produksi.
+Fokus utama Fase 2 adalah mengaktifkan seluruh **AI Agents langsung di server Next.js** (memanggil Gemini API dengan output JSON tervalidasi Zod + fallback deterministik berlabel bila kuota habis) dan membangun layanan **Python FastAPI khusus untuk scraping (`/scraper`)**, lalu menguji metrik PRD dan merilis ke produksi.
 
-- **Pondasi Service `/agent` & Job Queue**
-  - [ ] Lengkapi `docker-compose.yml` untuk menjalankan `postgres`, `redis`, `agent` (FastAPI), dan `agent-worker` (ARQ/RQ) secara berdampingan.
-  - [ ] Inisialisasi service Python di `/agent`: FastAPI, Pydantic v2, middleware autentikasi `X-Internal-Secret`, koneksi async PostgreSQL (`asyncpg` SSL ke Neon), dan Redis Worker.
-  - [ ] Bangun typed HTTP client di Next.js (`lib/agent-client.ts`) dengan validasi Zod di pengirim dan Pydantic v2 di penerima.
-- **Orchestrator & Tool Agen P0 (Gemini API)**
-  - [ ] **Agent Orchestrator & Execution Tracer:** eksekusi tool terstruktur dengan pencatatan otomatis ke `execution_traces`.
-  - [ ] **`get_brand_facts` & `plan_campaign`:** memecah instruksi kampanye menjadi sub-tugas konten & prospek (target **<= 15 detik**).
-  - [ ] **`check_claims`:** ekstraksi klaim pada draf/balasan, verifikasi terhadap `brand_facts`, dan penulisan `draft_fact_links` (`bersumber`, `kedaluwarsa`, `tanpa_sumber`).
-  - [ ] **`generate_asset` & Scheduled Publish Worker:** generasi kalender/caption (sinkron), gambar generatif (asinkron via Redis worker), serta worker publish terjadwal yang memeriksa ulang `automation_paused` dan `claim_status` tepat sebelum terbit.
-  - [ ] **`find_leads` & `score_lead` (AI-enhanced):** safe scraper Python (`robots.txt`, anti-SSRF DNS, *rate limit* per domain di Redis) + penilaian prospek & alasan terstruktur.
-  - [ ] **Inbox Intent & Risk Classifier (`Aman` / `Sensitif` / `Berisiko`):** klasifikasi 3 tingkat dengan isolasi *prompt injection* (*untrusted input*) + balasan berbasis `brand_facts` (target auto-reply Aman **<= 30 detik**).
-  - [ ] **`trace_attribution` & `analyze_performance`:** evaluasi performa konten organik sampai transaksi & saran revisi rencana kampanye beserta dasarnya.
-  - [ ] Impor fakta awal dari URL situs perusahaan ke Brand Hub.
-- **Pengujian Agen, Benchmark PRD & Deployment**
-  - [ ] Automated tests (`pytest` di `/agent`): anti-SSRF, `robots.txt`, ketahanan *prompt injection*, dan `check_claims`.
-  - [ ] **Benchmark Metrik PRD:** akurasi klasifikasi Inbox **>= 85%** pada 30 sampai 50 pesan uji sintetis, latency `plan_campaign` **<= 15 detik**, auto-reply Aman **<= 30 detik**, dan **100%** klaim/balasan merujuk `brand_fact_id`.
+- **AI Agents Native di Next.js (`lib/agents/*` + Gemini API)**
+  - [ ] **Gemini Client & Execution Tracer (`lib/agents/gemini.ts`):** wrapper pemanggilan Gemini API langsung dari Next.js dengan validasi *structured output* Zod, timeout, batas kuota Upstash Redis, dan pencatatan otomatis ke `execution_traces`.
+  - [ ] **`plan_campaign` (`lib/agents/campaign-planner.ts`):** mengganti/meningkatkan planner deterministik di `/api/campaigns` agar memecah instruksi kampanye menjadi sub-tugas & kerangka konten berbasis `brand_facts` (target **<= 15 detik**, `plannerMode = "agent_gemini"`).
+  - [ ] **`check_claims` (`lib/agents/claim-checker.ts`):** ekstraksi & verifikasi klaim (angka maupun naratif) pada draf/balasan terhadap `brand_facts` di `/api/content/[id]/check-claims`, menulis `draft_fact_links` (`bersumber`, `kedaluwarsa`, `tanpa_sumber`).
+  - [ ] **`generate_asset` (`lib/agents/asset-generator.ts`):** generasi variasi caption (sinkron) dan gambar generatif via Gemini image model + pelacakan status job di Upstash Redis untuk endpoint `GET /api/content/[id]/media-job`.
+  - [ ] **Inbox Intent & Risk Classifier (`lib/agents/inbox-classifier.ts`):** klasifikasi 3 tingkat (`Aman` / `Sensitif` / `Berisiko`) dengan isolasi *prompt injection* (*untrusted input*) + draf balasan berbasis `brand_facts` (target auto-reply Aman **<= 30 detik**).
+  - [ ] **`score_lead` & `analyze_performance` (`lib/agents/lead-scorer.ts`, `lib/agents/analyst.ts`):** penilaian skor kecocokan ICP + alasan terstruktur dari data prospek, serta saran revisi kampanye berbasis data atribusi `/r/[code]` & transaksi (`deals`).
+  - [ ] **Ekstraksi Fakta Awal dari URL:** memproses ringkasan halaman dari `/scraper` menjadi kandidat profil & `brand_facts` saat onboarding/Brand Hub.
+- **Layanan Python Khusus Scraping (`/scraper`)**
+  - [ ] Inisialisasi service Python ringan di `/scraper`: FastAPI, Pydantic v2, middleware `X-Internal-Secret` (stateless, tanpa koneksi DB langsung).
+  - [ ] Implementasi *safe scraper* Python: validasi DNS anti-SSRF, kepatuhan `robots.txt`, ekstraksi HTML/kontak publik terstruktur (`POST /internal/scrape/leads`, `POST /internal/scrape/brand-url`).
+  - [ ] Bangun `lib/scraper-client.ts` di Next.js untuk memanggil `/scraper` (dengan fallback otomatis ke `lib/leads/safe-scraper.ts` bila `SCRAPER_SERVICE_URL` belum diisi).
+- **Pengujian, Benchmark PRD & Deployment**
+  - [ ] Automated tests: `vitest` di Next.js (structured output AI, ketahanan *prompt injection*, `check_claims`) dan `pytest` di `/scraper` (anti-SSRF, `robots.txt`, ekstraksi HTML).
+  - [ ] **Benchmark Metrik PRD:** akurasi klasifikasi Inbox **>= 85%** pada 30 sampai 50 pesan uji sintetis, latensi `plan_campaign` **<= 15 detik**, auto-reply Aman **<= 30 detik**, dan **100%** klaim/balasan merujuk `brand_fact_id`.
   - [ ] Uji penuh alur *end-to-end* (Alur 1 -> Alur 2 -> Alur 3 + skenario demo ubah harga di Brand Hub -> draf ditahan -> disetujui -> terbit -> atribusi prospek).
-  - [ ] Deploy root Next.js ke **Vercel** dan `/agent` + Worker + Redis ke **Railway/Render**, lalu *smoke test* pada URL publik mode tamu.
+  - [ ] Deploy root Next.js (UI + Core + AI Agents) ke **Vercel** dan `/scraper` (Python FastAPI) ke **Railway/Render**, lalu *smoke test* pada URL publik mode tamu.
 
-**Target Selesai Fase 2:** Seluruh siklus konten, publikasi, prospek, percakapan, transaksi, dan evaluasi berjalan utuh bersama layanan `/agent` dan siap demo publik.
+**Target Selesai Fase 2:** Seluruh siklus AI Agents di Next.js + Python `/scraper` berjalan utuh, memenuhi metrik PRD, dan siap demo publik.
 
 ---
 
-## 5. Pemetaan Service: Next.js vs `/agent`
+## 5. Pemetaan Service: Next.js vs Python `/scraper`
 
-| Modul | Ditangani di Next.js (`app/api/*` & UI - Fase 0 & 1) | Ditangani di `/agent` (FastAPI + Worker - Fase 2) |
+| Modul | Ditangani di Next.js (`app/api/*`, `lib/agents/*`, UI) | Ditangani di Python `/scraper` (FastAPI - Fase 2) |
 | --- | --- | --- |
-| **Onboarding & Brand Hub** | Wizard onboarding, CRUD brand & fakta, versioning, trigger invalidasi draf, cek konsistensi UI | Impor & ekstraksi fakta awal dari URL (safe scraper + LLM) |
-| **Kampanye & Agen** | UI instruksi & rencana, simpan status, tampilan *Execution Trace* | `plan_campaign`, orkestrasi tool, penulisan trace |
-| **Persetujuan & Krisis** | Enforcement `approval_requests`, keputusan user, **Tombol Krisis** | Menghormati flag `automation_paused` & status approval sebelum aksi |
-| **Content Studio** | Editor konten, highlight klaim, kunci tombol publish, polling/SSE job | `generate_asset` (teks + worker gambar), `check_claims` |
-| **Publisher** | OAuth flow & token vault, `publish_post` + `idempotency_key`, pratinjau | Worker *scheduled publish* & *retry* terjadwal |
-| **Lead Finder** | Upload CSV, deduplikasi, UI tabel prospek & draf outreach | `find_leads` (safe scraper `robots.txt` + anti-SSRF), `score_lead` |
-| **Inbox Agent** | Webhook Email/WA, cek jendela 24 jam, `send_message`, opt-out, eskalasi | Klasifikasi 3 tingkat risiko + generate balasan berbasis `brand_facts` |
-| **Analytics** | Redirect `/r/[code]`, catat klik/atribusi, status transaksi (`deals`) | `trace_attribution`, `analyze_performance` & saran revisi rencana |
+| **Onboarding & Brand Hub** | Wizard onboarding, CRUD brand & fakta, versioning, trigger invalidasi draf, cek konsistensi, AI ekstraksi kandidat fakta dari teks situs | Ambil & bersihkan konten HTML aman dari URL perusahaan (`POST /internal/scrape/brand-url`) |
+| **Kampanye & Agen** | UI instruksi & rencana, AI `plan_campaign` (Gemini API), simpan status, *Execution Trace* | - |
+| **Persetujuan & Krisis** | Enforcement `approval_requests`, keputusan user, **Tombol Krisis** | - |
+| **Content Studio** | Editor konten, highlight klaim, kunci tombol publish, AI `generate_asset` & `check_claims` (Gemini API), polling/SSE job | - |
+| **Publisher** | OAuth 2.0 flow & token vault, `publish_post` + `idempotency_key` + *exponential backoff*, pratinjau | - |
+| **Lead Finder** | Upload CSV, deduplikasi, UI tabel prospek, AI `score_lead` (Gemini API), draf outreach | *Safe web scraping* URL prospek (`POST /internal/scrape/leads`: `robots.txt`, DNS anti-SSRF, ekstraksi kontak publik) |
+| **Inbox Agent** | Webhook Email/WA (HMAC), cek jendela 24 jam, AI klasifikasi 3 tingkat & balasan berbasis `brand_facts` (Gemini API), opt-out, eskalasi | - |
+| **Analytics** | Redirect `/r/[code]`, catat klik/atribusi, status transaksi (`deals`), AI `analyze_performance` & saran revisi rencana (Gemini API) | - |
 
 ---
 
 ## 6. Roadmap Teknis P1 & Pasca-Rilis
 
 ### P1 (Dikerjakan Hanya Jika Seluruh Fase 0 sampai Fase 2 Stabil)
-- **Content Studio (`/agent` worker):** Pipeline generasi video pendek dengan batas kuota ketat.
-- **Uji Sebelum Terbit (`review_draft` di `/agent`):** Evaluator multi-kriteria (gaya bahasa, klaim berisiko, format kanal, keberatan persona pembeli) sebelum masuk persetujuan.
-- **Agen Belajar dari Koreksi (`propose_brand_rule` di `/agent`):** Analisis diff suntingan/penolakan dari `approval_requests` untuk mengusulkan aturan baru per brand (aktif setelah disetujui di Next.js).
-- **Ringkasan Harian (`daily_brief`):** Job harian agregasi draf menunggu, prospek hangat, pesan belum terjawab, dan sisa kuota model.
-- **Integrasi Tambahan:** Pembaruan profil via API yang mengizinkan, kanal publikasi tambahan, *follow-up* terjadwal Inbox Agent, pencarian prospek lebih luas.
+- **Content Studio (Next.js + Gemini Video):** Pipeline generasi video pendek dengan batas kuota ketat di Upstash Redis.
+- **Uji Sebelum Terbit (`review_draft` di Next.js `lib/agents/`):** Evaluator multi-kriteria (gaya bahasa, klaim berisiko, format kanal, keberatan persona pembeli) sebelum masuk persetujuan.
+- **Agen Belajar dari Koreksi (`propose_brand_rule` di Next.js `lib/agents/`):** Analisis diff suntingan/penolakan dari `approval_requests` untuk mengusulkan aturan baru per brand (aktif setelah disetujui).
+- **Ringkasan Harian (`daily_brief` via Vercel Cron / Next.js Route):** Agregasi harian draf menunggu, prospek hangat, pesan belum terjawab, dan sisa kuota model.
+- **Integrasi Tambahan:** Pembaruan profil via API yang mengizinkan, kanal publikasi tambahan, *follow-up* terjadwal Inbox Agent, dan ekspansi sumber scraping di `/scraper`.
 
 ### Pasca-Rilis (Skala Produk)
 - Sinkronisasi profil lintas semua platform & dukungan penuh seluruh media sosial.

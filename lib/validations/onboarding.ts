@@ -37,11 +37,34 @@ export const COMPANY_SIZE_VALUES = ["1-10", "11-50", "51-200", "200+"] as const;
 export type CompanySizeValue = (typeof COMPANY_SIZE_VALUES)[number];
 
 export const PRIMARY_CHANNELS = [
-  { value: "linkedin", label: "LinkedIn", description: "Konten B2B dan jejaring pengambil keputusan" },
-  { value: "instagram", label: "Instagram", description: "Edukasi visual dan katalog singkat" },
-  { value: "whatsapp", label: "WhatsApp Business", description: "Balas cepat FAQ dan tindak lanjut prospek" },
-  { value: "email", label: "Email Bisnis", description: "Penawaran resmi dan outreach B2B" },
-  { value: "x", label: "X (Twitter)", description: "Pembaruan singkat dan utas industri" },
+  {
+    value: "linkedin",
+    label: "LinkedIn",
+    oauthLabel: "LinkedIn OAuth",
+    oauthProviders: ["linkedin"] as const,
+    description: "Konten B2B dan jejaring pengambil keputusan",
+  },
+  {
+    value: "instagram",
+    label: "Instagram",
+    oauthLabel: "Instagram Graph",
+    oauthProviders: ["instagram"] as const,
+    description: "Edukasi visual dan katalog singkat",
+  },
+  {
+    value: "email",
+    label: "Email (Google)",
+    oauthLabel: "Google OAuth",
+    oauthProviders: ["google", "email"] as const,
+    description: "Penawaran resmi dan outreach B2B lewat akun Google",
+  },
+  {
+    value: "whatsapp",
+    label: "WhatsApp Business",
+    oauthLabel: "Meta OAuth (WhatsApp Business Platform resmi)",
+    oauthProviders: ["whatsapp"] as const,
+    description: "Balas cepat FAQ dan tindak lanjut prospek",
+  },
 ] as const;
 
 export const PRIMARY_CHANNEL_VALUES = [
@@ -259,6 +282,9 @@ export function getCompanySizeLabel(value: string | null | undefined): string {
 }
 
 export function getChannelLabel(value: string): string {
+  if (value === "x") {
+    return "X (Twitter)";
+  }
   return (
     PRIMARY_CHANNELS.find((item) => item.value === value)?.label ?? value
   );

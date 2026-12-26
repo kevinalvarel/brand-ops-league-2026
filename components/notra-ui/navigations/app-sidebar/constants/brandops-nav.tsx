@@ -14,58 +14,91 @@ import { HugeiconsIcon } from "@hugeicons/react";
 
 import type { SidebarNavGroup } from "../types/app-sidebar";
 
-export const BRANDOPS_NAV_GROUPS: readonly SidebarNavGroup[] = [
+export interface BrandOpsNavSection {
+  id: string;
+  label: string;
+  items: readonly SidebarNavGroup[];
+}
+
+export const BRANDOPS_NAV_SECTIONS: readonly BrandOpsNavSection[] = [
   {
-    title: "Dashboard",
-    href: "/dashboard",
-    icon: <HugeiconsIcon icon={DashboardSquare01Icon} />,
+    id: "utama",
+    label: "Utama",
+    items: [
+      {
+        title: "Dashboard",
+        href: "/dashboard",
+        icon: <HugeiconsIcon icon={DashboardSquare01Icon} />,
+      },
+      {
+        title: "Brand Hub",
+        href: "/brand-hub",
+        icon: <HugeiconsIcon icon={Store01Icon} />,
+      },
+    ],
   },
   {
-    title: "Brand Hub",
-    href: "/brand-hub",
-    icon: <HugeiconsIcon icon={Store01Icon} />,
+    id: "konten",
+    label: "Konten & Publikasi",
+    items: [
+      {
+        title: "Kampanye",
+        href: "/campaigns",
+        icon: <HugeiconsIcon icon={Megaphone01Icon} />,
+      },
+      {
+        title: "Content Studio",
+        href: "/studio",
+        icon: <HugeiconsIcon icon={Calendar03Icon} />,
+      },
+      {
+        title: "Persetujuan",
+        href: "/approvals",
+        icon: <HugeiconsIcon icon={TaskDone01Icon} />,
+      },
+      {
+        title: "Publisher",
+        href: "/publisher",
+        icon: <HugeiconsIcon icon={Sent02Icon} />,
+      },
+    ],
   },
   {
-    title: "Kampanye",
-    href: "/campaigns",
-    icon: <HugeiconsIcon icon={Megaphone01Icon} />,
+    id: "prospek",
+    label: "Prospek & Pesan",
+    items: [
+      {
+        title: "Lead Finder",
+        href: "/leads",
+        icon: <HugeiconsIcon icon={UserSearch01Icon} />,
+      },
+      {
+        title: "Inbox",
+        href: "/inbox",
+        icon: <HugeiconsIcon icon={InboxIcon} />,
+      },
+    ],
   },
   {
-    title: "Content Studio",
-    href: "/studio",
-    icon: <HugeiconsIcon icon={Calendar03Icon} />,
-  },
-  {
-    title: "Persetujuan",
-    href: "/approvals",
-    icon: <HugeiconsIcon icon={TaskDone01Icon} />,
-  },
-  {
-    title: "Publisher",
-    href: "/publisher",
-    icon: <HugeiconsIcon icon={Sent02Icon} />,
-  },
-  {
-    title: "Lead Finder",
-    href: "/leads",
-    icon: <HugeiconsIcon icon={UserSearch01Icon} />,
-  },
-  {
-    title: "Inbox",
-    href: "/inbox",
-    icon: <HugeiconsIcon icon={InboxIcon} />,
-  },
-  {
-    title: "Analytics",
-    href: "/analytics",
-    icon: <HugeiconsIcon icon={Analytics01Icon} />,
-  },
-  {
-    title: "Pengaturan",
-    href: "/settings",
-    icon: <HugeiconsIcon icon={Settings01Icon} />,
+    id: "sistem",
+    label: "Observasi & Sistem",
+    items: [
+      {
+        title: "Analytics",
+        href: "/analytics",
+        icon: <HugeiconsIcon icon={Analytics01Icon} />,
+      },
+      {
+        title: "Pengaturan",
+        href: "/settings",
+        icon: <HugeiconsIcon icon={Settings01Icon} />,
+      },
+    ],
   },
 ];
+
+export const BRANDOPS_NAV_GROUPS: readonly SidebarNavGroup[] =
+  BRANDOPS_NAV_SECTIONS.flatMap((section) => section.items);
 
 export const BRANDOPS_DEFAULT_HREF = "/dashboard";
 

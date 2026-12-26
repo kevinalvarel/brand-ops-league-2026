@@ -17,6 +17,7 @@ import {
   verifyBrandOwnershipInDb,
 } from "@/lib/auth/session";
 import { getInboxThreadsForBrand } from "@/lib/inbox/queries";
+import { evaluateWhatsappReplyPolicy } from "@/lib/guardrails/policy";
 import {
   computeWhatsappWindow,
   inboxDecisionSchema,
@@ -183,6 +184,20 @@ export async function PATCH(
       conversation.channel === "whatsapp"
         ? computeWhatsappWindow(conversation.lastInboundAt, now)
         : { active: true, remainingHours: 24 };
+
+    if (conversation.channel === "whatsapp") {
+      const waPolicy = evaluateWhatsappReplyPolicy({
+        lastInboundAt: conversation.lastInboundAt,
+        templateName: input.templateName,
+        now,
+      });
+      if (!waPolicy.allowed) {
+        return NextResponse.json(
+          { error: waPolicy.reason },
+          { status: 409 },
+        );
+      }
+    }
 
     await db.transaction(async (tx) => {
       await tx
@@ -358,6 +373,20 @@ export async function PATCH(
       });
     });
   } else if (input.action === "send_manual_reply") {
+    if (conversation.channel === "whatsapp") {
+      const waPolicy = evaluateWhatsappReplyPolicy({
+        lastInboundAt: conversation.lastInboundAt,
+        templateName: input.templateName,
+        now,
+      });
+      if (!waPolicy.allowed) {
+        return NextResponse.json(
+          { error: waPolicy.reason },
+          { status: 409 },
+        );
+      }
+    }
+
     await db.transaction(async (tx) => {
       await tx.insert(messages).values({
         brandId: activeBrand.id,

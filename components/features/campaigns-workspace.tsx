@@ -38,7 +38,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import type { CampaignItem } from "@/lib/campaigns/queries";
+import type {
+  CampaignItem,
+  ConnectedOAuthChannel,
+} from "@/lib/campaigns/queries";
 import { cn } from "@/lib/utils";
 import {
   campaignBriefSchema,
@@ -47,7 +50,6 @@ import {
 } from "@/lib/validations/campaigns";
 import {
   getChannelLabel,
-  PRIMARY_CHANNEL_VALUES,
   PRIMARY_CHANNELS,
   type PrimaryChannelValue,
 } from "@/lib/validations/onboarding";
@@ -69,6 +71,7 @@ export function CampaignsWorkspace({
   brandName,
   defaultIndustry,
   defaultChannels,
+  connectedOAuthChannels = [],
   automationPaused,
   factsCount,
   initialCampaigns,
@@ -78,6 +81,7 @@ export function CampaignsWorkspace({
   brandName: string | null;
   defaultIndustry: string;
   defaultChannels: string[];
+  connectedOAuthChannels?: ConnectedOAuthChannel[];
   automationPaused: boolean;
   factsCount: number;
   initialCampaigns: CampaignItem[];
@@ -96,8 +100,9 @@ export function CampaignsWorkspace({
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const supportedValues: readonly string[] = PRIMARY_CHANNELS.map((c) => c.value);
   const safeChannels = defaultChannels.filter((c): c is PrimaryChannelValue =>
-    (PRIMARY_CHANNEL_VALUES as readonly string[]).includes(c)
+    supportedValues.includes(c)
   );
 
   const briefForm = useForm<CampaignBriefInput>({
@@ -384,17 +389,31 @@ export function CampaignsWorkspace({
                   control={briefForm.control}
                   name="channels"
                   render={({ field }) => (
-                    <fieldset className="space-y-2">
+                    <fieldset className="space-y-2.5">
                       <legend className="text-sm font-medium">
                         Kanal distribusi kampanye
                       </legend>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="grid gap-2.5 sm:grid-cols-2">
                         {PRIMARY_CHANNELS.map((ch) => {
                           const checked = field.value.includes(ch.value);
+                          const matches = connectedOAuthChannels.filter((c) =>
+                            (ch.oauthProviders as readonly string[]).includes(
+                              c.provider
+                            )
+                          );
+                          const activeReal = matches.some((c) => !c.simulated);
+                          const activeSim =
+                            !activeReal && matches.some((c) => c.simulated);
+                          const oauthStatus = activeReal
+                            ? "Tersambung"
+                            : activeSim
+                              ? "Simulasi"
+                              : "Belum OAuth";
+
                           return (
                             <label
                               className={cn(
-                                "border-border flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm sm:min-h-9",
+                                "border-border flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-sm transition-colors",
                                 checked && "border-primary bg-muted/50"
                               )}
                               htmlFor={`camp-ch-${ch.value}`}
@@ -402,7 +421,7 @@ export function CampaignsWorkspace({
                             >
                               <input
                                 checked={checked}
-                                className="accent-primary size-4"
+                                className="accent-primary mt-0.5 size-4 shrink-0"
                                 id={`camp-ch-${ch.value}`}
                                 onChange={(event) => {
                                   if (event.target.checked) {
@@ -417,11 +436,39 @@ export function CampaignsWorkspace({
                                 }}
                                 type="checkbox"
                               />
-                              <span>{ch.label}</span>
+                              <span className="min-w-0 flex-1 space-y-1">
+                                <span className="flex flex-wrap items-center justify-between gap-1.5">
+                                  <span className="font-medium leading-tight">
+                                    {ch.label}
+                                  </span>
+                                  <Badge
+                                    variant={
+                                      activeReal || activeSim
+                                        ? "secondary"
+                                        : "outline"
+                                    }
+                                  >
+                                    {oauthStatus}
+                                  </Badge>
+                                </span>
+                                <span className="text-muted-foreground block text-xs leading-snug">
+                                  {ch.oauthLabel}
+                                </span>
+                              </span>
                             </label>
                           );
                         })}
                       </div>
+                      <p className="text-muted-foreground text-xs">
+                        Daftar kanal diselaraskan dengan integrasi OAuth utama.{" "}
+                        <Link
+                          className="text-foreground underline underline-offset-4"
+                          href="/settings"
+                        >
+                          Kelola token OAuth di Pengaturan
+                        </Link>
+                        .
+                      </p>
                       {briefForm.formState.errors.channels ? (
                         <p className="text-destructive text-xs">
                           {briefForm.formState.errors.channels.message}
