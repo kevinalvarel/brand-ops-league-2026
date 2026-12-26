@@ -80,8 +80,7 @@ function getScoreBadge(score: number) {
   }
   return {
     label: `Skor ${score}`,
-    className:
-      "border-border bg-muted text-muted-foreground",
+    className: "border-border bg-muted text-muted-foreground",
   };
 }
 
@@ -117,7 +116,7 @@ export function LeadsWorkspace({
   const [activeTab, setActiveTab] = useState<LeadsTabKey>(initialTab);
   const [leads, setLeads] = useState<LeadItem[]>(initialLeads);
   const [selectedLeadId, setSelectedLeadId] = useState<string>(
-    initialLeads[0]?.id ?? ""
+    initialLeads[0]?.id ?? "",
   );
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -125,7 +124,7 @@ export function LeadsWorkspace({
   const [showManualForm, setShowManualForm] = useState(false);
 
   const [outreachChannel, setOutreachChannel] = useState<"email" | "whatsapp">(
-    "email"
+    "email",
   );
   const [editingOutreach, setEditingOutreach] = useState(false);
   const [editedOutreachSubject, setEditedOutreachSubject] = useState("");
@@ -223,7 +222,7 @@ export function LeadsWorkspace({
   }
 
   async function handleCsvFileChange(
-    event: React.ChangeEvent<HTMLInputElement>
+    event: React.ChangeEvent<HTMLInputElement>,
   ) {
     const file = event.target.files?.[0];
     if (!file) {
@@ -261,7 +260,7 @@ export function LeadsWorkspace({
       manualForm.reset();
       setShowManualForm(false);
       setStatusMessage(
-        `Prospek "${created.companyName}" disimpan dengan skor ${created.score}.`
+        `Prospek "${created.companyName}" disimpan dengan skor ${created.score}.`,
       );
       router.refresh();
     } catch {
@@ -302,7 +301,7 @@ export function LeadsWorkspace({
         invalidRows: data.invalidRows ?? [],
       });
       setStatusMessage(
-        `Impor CSV selesai: ${data.importedCount ?? 0} prospek baru ditambahkan, ${data.skippedDuplicates ?? 0} duplikat dilewati.`
+        `Impor CSV selesai: ${data.importedCount ?? 0} prospek baru ditambahkan, ${data.skippedDuplicates ?? 0} duplikat dilewati.`,
       );
       if ((data.importedCount ?? 0) > 0) {
         csvForm.reset({ csvText: "" });
@@ -344,7 +343,7 @@ export function LeadsWorkspace({
       }
       setScrapeSkipped(data?.skipped ?? []);
       setStatusMessage(
-        `Ekstraksi selesai: ${data?.createdCount ?? 0} prospek baru disimpan dengan URL sumber.`
+        `Ekstraksi selesai: ${data?.createdCount ?? 0} prospek baru disimpan dengan URL sumber.`,
       );
       router.refresh();
     } catch {
@@ -355,7 +354,7 @@ export function LeadsWorkspace({
   async function runOutreachAction(
     leadId: string,
     payload: Record<string, unknown>,
-    successText: string
+    successText: string,
   ) {
     setBusyAction(String(payload.action));
     setErrorMessage(null);
@@ -379,7 +378,7 @@ export function LeadsWorkspace({
 
       const updated = data.lead;
       setLeads((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item))
+        prev.map((item) => (item.id === updated.id ? updated : item)),
       );
       selectLead(updated);
       setStatusMessage(successText);
@@ -432,9 +431,9 @@ export function LeadsWorkspace({
           <CardHeader>
             <CardTitle>Lead Finder Memerlukan Sesi Aktif</CardTitle>
             <CardDescription>
-              Masuk dengan akun Anda atau mulai mode tamu untuk mencari
-              prospek, mengimpor CSV dengan deduplikasi, dan menyiapkan draf
-              outreach berbasis Brand Hub.
+              Masuk dengan akun Anda atau mulai mode tamu untuk mencari prospek,
+              mengimpor CSV dengan deduplikasi, dan menyiapkan draf outreach
+              berbasis Brand Hub.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 sm:flex-row">
@@ -516,9 +515,7 @@ export function LeadsWorkspace({
         value={activeTab}
       >
         <TabsList>
-          <TabsTrigger value="prospects">
-            Prospek ({leads.length})
-          </TabsTrigger>
+          <TabsTrigger value="prospects">Prospek ({leads.length})</TabsTrigger>
           <TabsTrigger value="import">Impor CSV</TabsTrigger>
           <TabsTrigger value="scrape">Ekstrak Situs (Safe Scraper)</TabsTrigger>
         </TabsList>
@@ -544,7 +541,7 @@ export function LeadsWorkspace({
                       <Label htmlFor="lead-company">Nama perusahaan</Label>
                       <Input
                         aria-invalid={Boolean(
-                          manualForm.formState.errors.companyName
+                          manualForm.formState.errors.companyName,
                         )}
                         className="h-11 md:h-9"
                         id="lead-company"
@@ -562,7 +559,7 @@ export function LeadsWorkspace({
                       <Label htmlFor="lead-source">URL sumber (opsional)</Label>
                       <Input
                         aria-invalid={Boolean(
-                          manualForm.formState.errors.sourceUrl
+                          manualForm.formState.errors.sourceUrl,
                         )}
                         autoCapitalize="none"
                         autoCorrect="off"
@@ -584,7 +581,7 @@ export function LeadsWorkspace({
                       <Label htmlFor="lead-email">Email bisnis</Label>
                       <Input
                         aria-invalid={Boolean(
-                          manualForm.formState.errors.contactEmail
+                          manualForm.formState.errors.contactEmail,
                         )}
                         autoCapitalize="none"
                         autoCorrect="off"
@@ -603,10 +600,12 @@ export function LeadsWorkspace({
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="lead-phone">Nomor WhatsApp / telepon</Label>
+                      <Label htmlFor="lead-phone">
+                        Nomor WhatsApp / telepon
+                      </Label>
                       <Input
                         aria-invalid={Boolean(
-                          manualForm.formState.errors.contactPhone
+                          manualForm.formState.errors.contactPhone,
                         )}
                         className="h-11 md:h-9"
                         id="lead-phone"
@@ -779,7 +778,7 @@ export function LeadsWorkspace({
                                 aria-selected={selected}
                                 className={cn(
                                   "cursor-pointer",
-                                  selected && "bg-muted/60"
+                                  selected && "bg-muted/60",
                                 )}
                                 key={lead.id}
                                 onClick={() => selectLead(lead)}
@@ -805,7 +804,7 @@ export function LeadsWorkspace({
                                   <Badge
                                     className={cn(
                                       "border font-medium",
-                                      scoreBadge.className
+                                      scoreBadge.className,
                                     )}
                                     variant="outline"
                                   >
@@ -846,7 +845,7 @@ export function LeadsWorkspace({
                           "w-full rounded-xl border p-3.5 text-left transition-colors",
                           selected
                             ? "border-foreground bg-muted/30 ring-1 ring-foreground/80"
-                            : "border-border bg-card"
+                            : "border-border bg-card",
                         )}
                         key={lead.id}
                         onClick={() => selectLead(lead)}
@@ -864,7 +863,9 @@ export function LeadsWorkspace({
                           </Badge>
                         </div>
                         <p className="text-muted-foreground mt-1 truncate font-mono text-xs">
-                          {lead.contactEmail ?? lead.contactPhone ?? "Tanpa kontak"}
+                          {lead.contactEmail ??
+                            lead.contactPhone ??
+                            "Tanpa kontak"}
                         </p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           <Badge variant={outreachBadge.variant}>
@@ -913,7 +914,7 @@ export function LeadsWorkspace({
                         <Badge
                           className={cn(
                             "border font-medium",
-                            getScoreBadge(activeLead.score).className
+                            getScoreBadge(activeLead.score).className,
                           )}
                           variant="outline"
                         >
@@ -961,10 +962,10 @@ export function LeadsWorkspace({
                     {/* Outreach Draft Section */}
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-sm font-semibold">
-                          Draf Outreach
-                        </h3>
-                        <Badge variant={getOutreachStatusBadge(activeLead).variant}>
+                        <h3 className="text-sm font-semibold">Draf Outreach</h3>
+                        <Badge
+                          variant={getOutreachStatusBadge(activeLead).variant}
+                        >
                           {getOutreachStatusBadge(activeLead).label}
                         </Badge>
                       </div>
@@ -983,13 +984,15 @@ export function LeadsWorkspace({
                                 setOutreachChannel(
                                   event.target.value === "whatsapp"
                                     ? "whatsapp"
-                                    : "email"
+                                    : "email",
                                 )
                               }
                               value={outreachChannel}
                             >
                               <option value="email">Email Bisnis</option>
-                              <option value="whatsapp">WhatsApp Business</option>
+                              <option value="whatsapp">
+                                WhatsApp Business
+                              </option>
                             </select>
                           </div>
 
@@ -1003,7 +1006,7 @@ export function LeadsWorkspace({
                                   action: "generate",
                                   channel: outreachChannel,
                                 },
-                                `Draf outreach untuk ${activeLead.companyName} dibuat dan menunggu persetujuan.`
+                                `Draf outreach untuk ${activeLead.companyName} dibuat dan menunggu persetujuan.`,
                               )
                             }
                             size="sm"
@@ -1069,7 +1072,8 @@ export function LeadsWorkspace({
 
                             {editingOutreach ? (
                               <div className="space-y-2">
-                                {activeLead.outreachDraft.channel === "email" ? (
+                                {activeLead.outreachDraft.channel ===
+                                "email" ? (
                                   <div className="space-y-1">
                                     <Label htmlFor="outreach-subject">
                                       Subjek Email
@@ -1079,7 +1083,7 @@ export function LeadsWorkspace({
                                       id="outreach-subject"
                                       onChange={(event) =>
                                         setEditedOutreachSubject(
-                                          event.target.value
+                                          event.target.value,
                                         )
                                       }
                                       value={editedOutreachSubject}
@@ -1131,10 +1135,10 @@ export function LeadsWorkspace({
                                     setEditingOutreach(false);
                                   } else {
                                     setEditedOutreachSubject(
-                                      activeLead.outreachDraft?.subject ?? ""
+                                      activeLead.outreachDraft?.subject ?? "",
                                     );
                                     setEditedOutreachBody(
-                                      activeLead.outreachDraft?.body ?? ""
+                                      activeLead.outreachDraft?.body ?? "",
                                     );
                                     setEditingOutreach(true);
                                   }
@@ -1157,7 +1161,7 @@ export function LeadsWorkspace({
                                       approvalId:
                                         activeLead.outreachDraft!.approvalId,
                                     },
-                                    "Draf outreach ditolak."
+                                    "Draf outreach ditolak.",
                                   )
                                 }
                                 size="sm"
@@ -1180,13 +1184,13 @@ export function LeadsWorkspace({
                                       activeLead.outreachDraft!.approvalId,
                                     subject: editingOutreach
                                       ? editedOutreachSubject
-                                      : activeLead.outreachDraft!.subject ??
-                                        undefined,
+                                      : (activeLead.outreachDraft!.subject ??
+                                        undefined),
                                     body: editingOutreach
                                       ? editedOutreachBody
                                       : activeLead.outreachDraft!.body,
                                   },
-                                  `Outreach untuk ${activeLead.companyName} disetujui dan tercatat terkirim ke Inbox.`
+                                  `Outreach untuk ${activeLead.companyName} disetujui dan tercatat terkirim ke Inbox.`,
                                 )
                               }
                               size="sm"
@@ -1331,7 +1335,9 @@ export function LeadsWorkspace({
                     aria-invalid={Boolean(scrapeForm.formState.errors.urlsText)}
                     className="min-h-28 font-mono text-xs"
                     id="scrape-urls"
-                    placeholder={"https://perusahaan-target.id/kontak\nhttps://mitra-b2b.co.id"}
+                    placeholder={
+                      "https://perusahaan-target.id/kontak\nhttps://mitra-b2b.co.id"
+                    }
                     {...scrapeForm.register("urlsText")}
                   />
                   {scrapeForm.formState.errors.urlsText ? (
@@ -1420,4 +1426,3 @@ export function LeadsWorkspace({
     </div>
   );
 }
-
