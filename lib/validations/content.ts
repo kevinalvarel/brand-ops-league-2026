@@ -1,0 +1,277 @@
+import { z } from "zod";
+
+export const CONTENT_CHANNELS = [
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "instagram", label: "Instagram" },
+  { value: "x", label: "X (Twitter)" },
+  { value: "whatsapp", label: "WhatsApp Business" },
+  { value: "email", label: "Email" },
+] as const;
+
+export const CONTENT_CHANNEL_VALUES = [
+  "linkedin",
+  "instagram",
+  "x",
+  "whatsapp",
+  "email",
+] as const;
+
+export const DRAFT_STATUS_VALUES = [
+  "draft",
+  "on_hold",
+  "ready",
+  "scheduled",
+  "published",
+] as const;
+
+export type ContentChannelValue = (typeof CONTENT_CHANNEL_VALUES)[number];
+export type DraftStatusValue = (typeof DRAFT_STATUS_VALUES)[number];
+export type ClaimStatusValue = "bersumber" | "kedaluwarsa" | "tanpa_sumber";
+
+export const createDraftSchema = z.object({
+  channel: z.enum(CONTENT_CHANNEL_VALUES),
+  caption: z
+    .string()
+    .trim()
+    .min(10, "Caption minimal 10 karakter.")
+    .max(2200, "Caption maksimal 2200 karakter."),
+  scheduledAt: z.string().trim().optional(),
+  campaignId: z.uuid("ID kampanye tidak valid.").optional().or(z.literal("")),
+});
+
+export const updateDraftSchema = z.object({
+  channel: z.enum(CONTENT_CHANNEL_VALUES).optional(),
+  caption: z
+    .string()
+    .trim()
+    .min(10, "Caption minimal 10 karakter.")
+    .max(2200, "Caption maksimal 2200 karakter.")
+    .optional(),
+  scheduledAt: z.string().trim().nullable().optional(),
+  status: z.enum(["draft", "ready", "scheduled"]).optional(),
+});
+
+export const claimActionSchema = z.object({
+  action: z.enum(["sync_version", "approve_manual"]),
+});
+
+export const mediaJobSchema = z.object({
+  brief: z
+    .string()
+    .trim()
+    .max(400, "Arahan visual maksimal 400 karakter.")
+    .optional(),
+});
+
+export interface StudioFactRef {
+  id: string;
+  category: string;
+  key: string;
+  value: string;
+  version: number;
+  sourceUrl: string | null;
+}
+
+export interface ExtractedClaim {
+  claimText: string;
+  status: ClaimStatusValue;
+  factId: string | null;
+  factVersionUsed: number;
+}
+
+export interface FactLinkForHighlight {
+  id: string;
+  claimText: string;
+  status: ClaimStatusValue;
+  factId: string;
+  factKey: string;
+  factVersionUsed: number;
+  currentVersion: number;
+}
+
+export interface CaptionSegment {
+  text: string;
+  link: FactLinkForHighlight | null;
+}
+
+/**
+ * Extracts quantitative/factual claim phrases from a caption and matches them
+ * deterministically against brand_facts (placeholder until /agent Gemini check_claims in Fase 2).
+ */
+export function extractClaimChecks(
+  caption: string,
+  facts: StudioFactRef[]
+): ExtractedClaim[] {
+  const results: ExtractedClaim[] = [];
+  const seenClaims = new Set<string>();
+
+  const claimRegex =
+    /(?:rp\s?[\d.,]+(?:\s?\/\s?[a-z]+)?|\d+(?:[.,]\d+)?\s?(?:%|ton|kg|jam|hari|bulan|tahun|gudang|menit|orang))/gi;
+
+  const matches = caption.match(claimRegex) ?? [];
+
+  const sentences = caption
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  for (const rawMatch of matches) {
+    const normalizedMatch = rawMatch.toLowerCase().replace(/\s+/g, " ").trim();
+    if (seenClaims.has(normalizedMatch)) {
+      continue;
+    }
+    seenClaims.add(normalizedMatch);
+
+    const containingPhrase =
+      sentences
+        .find((s) => s.toLowerCase().includes(normalizedMatch))
+        ?.slice(0, 120) ?? rawMatch;
+
+    const matchedFact = facts.find((fact) => {
+      const factLower = fact.value.toLowerCase().replace(/\s+/g, " ");
+      return factLower.includes(normalizedMatch);
+    });
+
+    if (matchedFact) {
+      results.push({
+        claimText: rawMatch,
+        status: "bersumber",
+        factId: matchedFact.id,
+        factVersionUsed: matchedFact.version,
+      });
+    } else if (facts.length > 0) {
+      results.push({
+        claimText:
+          containingPhrase.length <= 60 ? containingPhrase : rawMatch,
+        status: "tanpa_sumber",
+        factId: facts[0].id,
+        factVersionUsed: facts[0].version,
+      });
+    } else {
+      results.push({
+        claimText: rawMatch,
+        status: "tanpa_sumber",
+        factId: null,
+        factVersionUsed: 0,
+      });
+    }
+  }
+
+  return results;
+}
+
+export function computeOverallClaimStatus(
+  links: Array<{ status: ClaimStatusValue }>
+): ClaimStatusValue {
+  if (links.length === 0) {
+    return "bersumber";
+  }
+  if (links.some((link) => link.status === "tanpa_sumber")) {
+    return "tanpa_sumber";
+  }
+  if (links.some((link) => link.status === "kedaluwarsa")) {
+    return "kedaluwarsa";
+  }
+  return "bersumber";
+}
+
+/**
+ * Splits caption text into safe React segments with inline claim metadata
+ * so we never rely on dangerouslySetInnerHTML.
+ */
+export function highlightCaptionSegments(
+  caption: string,
+  links: FactLinkForHighlight[]
+): CaptionSegment[] {
+  if (!caption || links.length === 0) {
+    return [{ text: caption, link: null }];
+  }
+
+  const lowerCaption = caption.toLowerCase();
+  const spans: Array<{
+    start: number;
+    end: number;
+    link: FactLinkForHighlight;
+  }> = [];
+
+  for (const link of links) {
+    const needle = link.claimText.trim().toLowerCase();
+    if (!needle) {
+      continue;
+    }
+    const idx = lowerCaption.indexOf(needle);
+    if (idx === -1) {
+      continue;
+    }
+    const end = idx + needle.length;
+    const overlaps = spans.some(
+      (span) => !(end <= span.start || idx >= span.end)
+    );
+    if (!overlaps) {
+      spans.push({ start: idx, end, link });
+    }
+  }
+
+  if (spans.length === 0) {
+    return [{ text: caption, link: null }];
+  }
+
+  spans.sort((a, b) => a.start - b.start);
+
+  const segments: CaptionSegment[] = [];
+  let cursor = 0;
+
+  for (const span of spans) {
+    if (span.start > cursor) {
+      segments.push({ text: caption.slice(cursor, span.start), link: null });
+    }
+    segments.push({
+      text: caption.slice(span.start, span.end),
+      link: span.link,
+    });
+    cursor = span.end;
+  }
+
+  if (cursor < caption.length) {
+    segments.push({ text: caption.slice(cursor), link: null });
+  }
+
+  return segments;
+}
+
+export function getChannelDisplayLabel(channel: string): string {
+  return (
+    CONTENT_CHANNELS.find((item) => item.value === channel)?.label ?? channel
+  );
+}
+
+export function getDraftStatusLabel(status: string): string {
+  switch (status) {
+    case "on_hold":
+      return "Ditahan (on_hold)";
+    case "ready":
+      return "Siap";
+    case "scheduled":
+      return "Terjadwal";
+    case "published":
+      return "Terbit";
+    default:
+      return "Draf";
+  }
+}
+
+export function getClaimStatusLabel(status: ClaimStatusValue): string {
+  switch (status) {
+    case "kedaluwarsa":
+      return "Kedaluwarsa";
+    case "tanpa_sumber":
+      return "Tanpa Sumber";
+    default:
+      return "Bersumber";
+  }
+}
+
+export type CreateDraftInput = z.infer<typeof createDraftSchema>;
+export type UpdateDraftInput = z.infer<typeof updateDraftSchema>;
+export type MediaJobInput = z.infer<typeof mediaJobSchema>;
+

@@ -20,6 +20,43 @@ export const revokeOAuthTokenSchema = z.object({
   tokenId: z.uuid("ID token tidak valid."),
 });
 
+export const OAUTH_PROVIDERS = [
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "instagram", label: "Instagram" },
+  { value: "x", label: "X (Twitter)" },
+  { value: "whatsapp", label: "WhatsApp Business" },
+  { value: "email", label: "Email Provider" },
+] as const;
+
+export const OAUTH_PROVIDER_VALUES = [
+  "linkedin",
+  "instagram",
+  "x",
+  "whatsapp",
+  "email",
+] as const;
+
+export const connectOAuthTokenSchema = z.object({
+  provider: z.enum(OAUTH_PROVIDER_VALUES, {
+    message: "Pilih penyedia kanal yang valid.",
+  }),
+  accountLabel: z
+    .string()
+    .trim()
+    .min(2, "Label akun minimal 2 karakter.")
+    .max(100, "Label akun maksimal 100 karakter."),
+  accessToken: z
+    .string()
+    .trim()
+    .max(500, "Token maksimal 500 karakter."),
+  refreshToken: z
+    .string()
+    .trim()
+    .max(500, "Refresh token maksimal 500 karakter."),
+});
+
+export type ConnectOAuthTokenInput = z.infer<typeof connectOAuthTokenSchema>;
+
 export const brandProfileUpdateSchema = z.object({
   name: z
     .string()

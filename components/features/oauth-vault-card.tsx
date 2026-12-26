@@ -1,6 +1,10 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Add01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { useCallback, useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +15,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import {
+  connectOAuthTokenSchema,
+  type ConnectOAuthTokenInput,
+  OAUTH_PROVIDERS,
+} from "@/lib/validations/brand";
 
 interface OAuthTokenItem {
   id: string;
@@ -45,7 +57,20 @@ export function OAuthVaultCard({ brandId }: { brandId: string }) {
   const [tokens, setTokens] = useState<OAuthTokenItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [showConnectForm, setShowConnectForm] = useState(false);
+
+  const connectForm = useForm<ConnectOAuthTokenInput>({
+    resolver: zodResolver(connectOAuthTokenSchema),
+    mode: "onTouched",
+    defaultValues: {
+      provider: "linkedin",
+      accountLabel: "",
+      accessToken: "",
+      refreshToken: "",
+    },
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -94,9 +119,46 @@ export function OAuthVaultCard({ brandId }: { brandId: string }) {
     }
   }, []);
 
+  async function handleConnect(values: ConnectOAuthTokenInput) {
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/oauth/tokens", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+        token?: OAuthTokenItem;
+      } | null;
+
+      if (!response.ok || !data?.token) {
+        setError(data?.error ?? "Gagal menyambungkan token OAuth.");
+        return;
+      }
+
+      setTokens((prev) => [data.token!, ...prev]);
+      connectForm.reset({
+        provider: values.provider,
+        accountLabel: "",
+        accessToken: "",
+        refreshToken: "",
+      });
+      setShowConnectForm(false);
+      setNotice(
+        `Token OAuth untuk "${data.token.accountLabel}" berhasil dienkripsi (AES-256-GCM) dan disimpan.`
+      );
+    } catch {
+      setError("Koneksi terputus saat menyimpan token OAuth.");
+    }
+  }
+
   async function handleRevoke(tokenId: string) {
     setRevokingId(tokenId);
     setError(null);
+    setNotice(null);
     try {
       const response = await fetch(`/api/oauth/tokens/${tokenId}/revoke`, {
         method: "POST",
@@ -116,6 +178,7 @@ export function OAuthVaultCard({ brandId }: { brandId: string }) {
             : token
         )
       );
+      setNotice("Token OAuth dicabut dan ciphertext telah dihapus dari database.");
     } catch {
       setError("Koneksi terputus saat mencabut token.");
     } finally {
@@ -123,16 +186,150 @@ export function OAuthVaultCard({ brandId }: { brandId: string }) {
     }
   }
 
+  const selectClassName =
+    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-9 md:text-sm";
+
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>OAuth Token Vault (AES-256-GCM)</CardTitle>
-        <CardDescription>
-          Token disimpan terenkripsi di database dan dapat dicabut kapan saja.
-          Nilai token tidak pernah dikirim ke browser.
-        </CardDescription>
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1">
+          <CardTitle>Koneksi & Token OAuth (AES-256-GCM)</CardTitle>
+          <CardDescription>
+            Pusat pengelolaan token kanal sosial dan pesan. Token selalu
+            dienkripsi di server dan nilainya tidak pernah dikirim kembali ke
+            browser.
+          </CardDescription>
+        </div>
+
+        <Button
+          className="min-h-11 shrink-0 sm:min-h-9"
+          onClick={() => setShowConnectForm((prev) => !prev)}
+          size="sm"
+          type="button"
+        >
+          <HugeiconsIcon aria-hidden="true" icon={Add01Icon} />
+          <span>
+            {showConnectForm ? "Tutup Form" : "Sambungkan Token OAuth"}
+          </span>
+        </Button>
       </CardHeader>
-      <CardContent>
+
+      <CardContent className="space-y-5">
+        {notice ? (
+          <div
+            className="border-border bg-muted/40 flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-sm"
+            role="status"
+          >
+            <HugeiconsIcon
+              aria-hidden="true"
+              className="size-4 shrink-0"
+              icon={CheckmarkCircle02Icon}
+            />
+            <span>{notice}</span>
+          </div>
+        ) : null}
+
+        {showConnectForm ? (
+          <form
+            className="border-border bg-muted/20 space-y-4 rounded-xl border p-4"
+            noValidate
+            onSubmit={connectForm.handleSubmit(handleConnect)}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="oauth-provider">Penyedia kanal</Label>
+                <select
+                  className={selectClassName}
+                  id="oauth-provider"
+                  {...connectForm.register("provider")}
+                >
+                  {OAUTH_PROVIDERS.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="oauth-account-label">Label akun</Label>
+                <Input
+                  aria-invalid={Boolean(
+                    connectForm.formState.errors.accountLabel
+                  )}
+                  className="h-11 md:h-9"
+                  id="oauth-account-label"
+                  placeholder="Contoh: LinkedIn Perusahaan Resmi"
+                  {...connectForm.register("accountLabel")}
+                />
+                {connectForm.formState.errors.accountLabel ? (
+                  <p className="text-destructive text-xs">
+                    {connectForm.formState.errors.accountLabel.message}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="oauth-access-token">
+                  Access token (opsional)
+                </Label>
+                <Input
+                  autoComplete="off"
+                  className="h-11 font-mono md:h-9"
+                  id="oauth-access-token"
+                  placeholder="Kosongkan untuk token simulasi demo"
+                  type="password"
+                  {...connectForm.register("accessToken")}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="oauth-refresh-token">
+                  Refresh token (opsional)
+                </Label>
+                <Input
+                  autoComplete="off"
+                  className="h-11 font-mono md:h-9"
+                  id="oauth-refresh-token"
+                  placeholder="Opsional"
+                  type="password"
+                  {...connectForm.register("refreshToken")}
+                />
+              </div>
+            </div>
+
+            <p className="text-muted-foreground text-xs">
+              Bila access token dikosongkan, server membuat token simulasi
+              berlabel <code className="font-mono">_demo</code> lalu
+              mengenkripsinya dengan AES-256-GCM.
+            </p>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                className="min-h-11 sm:min-h-9"
+                onClick={() => setShowConnectForm(false)}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                Batal
+              </Button>
+              <Button
+                className="min-h-11 sm:min-h-9"
+                disabled={connectForm.formState.isSubmitting}
+                size="sm"
+                type="submit"
+              >
+                {connectForm.formState.isSubmitting
+                  ? "Menyimpan & Mengenkripsi..."
+                  : "Sambungkan & Enkripsi"}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+
+        <Separator />
+
         {loading ? (
           <p className="text-muted-foreground text-sm">
             Memuat koneksi kanal terenkripsi...
@@ -148,8 +345,9 @@ export function OAuthVaultCard({ brandId }: { brandId: string }) {
           </div>
         ) : tokens.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            Belum ada koneksi OAuth untuk brand ini. Alur koneksi kanal sosial
-            nyata disiapkan pada Tahap 4 (Publisher).
+            Belum ada token OAuth tersambung untuk brand ini. Klik{" "}
+            <strong className="text-foreground">Sambungkan Token OAuth</strong>{" "}
+            untuk menambahkan koneksi kanal.
           </p>
         ) : (
           <div className="divide-border divide-y">

@@ -2,9 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Alert02Icon,
   CheckmarkCircle02Icon,
-  Delete02Icon,
   PencilEdit01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -13,17 +11,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -108,11 +95,6 @@ export function BrandHubProfileView({
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState("");
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
   const {
     register,
     control,
@@ -165,35 +147,6 @@ export function BrandHubProfileView({
       router.refresh();
     } catch {
       setServerError("Koneksi terputus. Perubahan profil belum tersimpan.");
-    }
-  }
-
-  async function handleDeleteBrand() {
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      const response = await fetch(`/api/brands/${brand.id}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        const data = (await response.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        setDeleteError(data?.error ?? "Gagal menghapus data brand.");
-        return;
-      }
-
-      const data = (await response.json()) as {
-        nextActiveBrandId: string | null;
-      };
-      setDeleteDialogOpen(false);
-      router.push(data.nextActiveBrandId ? "/dashboard" : "/onboarding");
-      router.refresh();
-    } catch {
-      setDeleteError("Koneksi terputus saat menghapus data brand.");
-    } finally {
-      setDeleting(false);
     }
   }
 
@@ -776,90 +729,22 @@ export function BrandHubProfileView({
 
             <Card>
               <CardHeader>
-                <CardTitle>Penghapusan Data (UU PDP)</CardTitle>
+                <CardTitle>Keamanan & Penghapusan Data</CardTitle>
                 <CardDescription>
-                  Hapus permanen brand ini beserta seluruh fakta, draf konten,
-                  prospek, percakapan, token OAuth, dan trace terkait.
+                  Koneksi token OAuth dan penghapusan data brand (UU PDP)
+                  dikelola terpusat di halaman Pengaturan.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <AlertDialog
-                  onOpenChange={(nextOpen) => {
-                    setDeleteDialogOpen(nextOpen);
-                    if (!nextOpen) {
-                      setDeleteConfirmText("");
-                      setDeleteError(null);
-                    }
-                  }}
-                  open={deleteDialogOpen}
+                <Button
+                  className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                  nativeButton={false}
+                  render={<Link href="/settings" />}
+                  size="sm"
+                  variant="outline"
                 >
-                  <AlertDialogTrigger
-                    render={
-                      <Button
-                        className="min-h-11 w-full sm:min-h-9 sm:w-auto"
-                        size="sm"
-                        type="button"
-                        variant="destructive"
-                      >
-                        <HugeiconsIcon aria-hidden="true" icon={Delete02Icon} />
-                        <span>Hapus Data Brand</span>
-                      </Button>
-                    }
-                  />
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>
-                        Hapus permanen {brand.name}?
-                      </AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Tindakan ini menghapus seluruh data operasional brand
-                        di PostgreSQL (UU PDP) dan tidak dapat dibatalkan. Ketik{" "}
-                        <strong className="text-foreground">{brand.name}</strong>{" "}
-                        untuk mengonfirmasi.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="delete-brand-confirm">
-                        Konfirmasi nama brand
-                      </Label>
-                      <Input
-                        id="delete-brand-confirm"
-                        onChange={(event) =>
-                          setDeleteConfirmText(event.target.value)
-                        }
-                        placeholder={brand.name}
-                        value={deleteConfirmText}
-                      />
-                      {deleteError ? (
-                        <p className="text-destructive flex items-center gap-1.5 text-xs">
-                          <HugeiconsIcon
-                            aria-hidden="true"
-                            className="size-3.5"
-                            icon={Alert02Icon}
-                          />
-                          <span>{deleteError}</span>
-                        </p>
-                      ) : null}
-                    </div>
-
-                    <AlertDialogFooter>
-                      <AlertDialogCancel disabled={deleting}>
-                        Batal
-                      </AlertDialogCancel>
-                      <AlertDialogAction
-                        disabled={
-                          deleting || deleteConfirmText.trim() !== brand.name
-                        }
-                        onClick={handleDeleteBrand}
-                        type="button"
-                        variant="destructive"
-                      >
-                        {deleting ? "Menghapus..." : "Hapus Permanen"}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                  Buka Pengaturan
+                </Button>
               </CardContent>
             </Card>
           </div>

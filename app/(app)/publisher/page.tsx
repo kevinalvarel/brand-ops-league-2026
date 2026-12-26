@@ -1,5 +1,55 @@
-import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
-export default function PublisherIndexPage() {
-  redirect("/publisher/preview");
+import { PublisherWorkspace } from "@/components/features/publisher-workspace";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
+import { getPublisherData } from "@/lib/publisher/queries";
+
+function PublisherSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-[520px] w-full rounded-xl" />
+    </div>
+  );
+}
+
+async function PublisherContent() {
+  const session = await getOptionalSession();
+  const activeBrand = getActiveBrand(session);
+
+  if (!session || !activeBrand) {
+    return (
+      <PublisherWorkspace
+        automationPaused={false}
+        brandId={null}
+        brandName={null}
+        hasSession={false}
+        initialDrafts={[]}
+        initialJobs={[]}
+      />
+    );
+  }
+
+  const data = await getPublisherData(activeBrand.id);
+
+  return (
+    <PublisherWorkspace
+      automationPaused={activeBrand.automationPaused}
+      brandId={activeBrand.id}
+      brandName={activeBrand.name}
+      hasSession
+      initialDrafts={data.drafts}
+      initialJobs={data.jobs}
+      initialTab="preview"
+    />
+  );
+}
+
+export default function PublisherPage() {
+  return (
+    <Suspense fallback={<PublisherSkeleton />}>
+      <PublisherContent />
+    </Suspense>
+  );
 }

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
-import { OAuthVaultCard } from "@/components/features/oauth-vault-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -221,6 +220,15 @@ async function DashboardContent() {
           >
             Ubah Profil
           </Button>
+          <Button
+            className="min-h-11 sm:min-h-9"
+            nativeButton={false}
+            render={<Link href="/settings" />}
+            size="sm"
+            variant="ghost"
+          >
+            Pengaturan
+          </Button>
         </div>
       </section>
 
@@ -359,8 +367,6 @@ async function DashboardContent() {
           </Card>
         </div>
       </section>
-
-      <OAuthVaultCard brandId={activeBrand.id} />
     </div>
   );
 }

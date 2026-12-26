@@ -16,5 +16,6 @@ export const config = {
     "/leads/:path*",
     "/inbox/:path*",
     "/analytics/:path*",
+    "/settings/:path*",
   ],
 };

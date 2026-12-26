@@ -5,6 +5,7 @@ import {
   InboxIcon,
   Megaphone01Icon,
   Sent02Icon,
+  Settings01Icon,
   Store01Icon,
   TaskDone01Icon,
   UserSearch01Icon,
@@ -58,6 +59,11 @@ export const BRANDOPS_NAV_GROUPS: readonly SidebarNavGroup[] = [
     title: "Analytics",
     href: "/analytics",
     icon: <HugeiconsIcon icon={Analytics01Icon} />,
+  },
+  {
+    title: "Pengaturan",
+    href: "/settings",
+    icon: <HugeiconsIcon icon={Settings01Icon} />,
   },
 ];
 

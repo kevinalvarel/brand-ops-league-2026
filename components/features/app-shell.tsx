@@ -3,6 +3,7 @@
 import {
   Alert02Icon,
   Logout01Icon,
+  Settings01Icon,
   Store01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -246,6 +247,17 @@ export function AppShell({
                     </span>
                   ) : null}
                 </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    className="cursor-pointer py-2"
+                    nativeButton={false}
+                    render={<Link href="/settings" />}
+                  >
+                    <HugeiconsIcon aria-hidden="true" icon={Settings01Icon} />
+                    <span>Pengaturan</span>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 {session.sessionId === "preview" ? (
                   <DropdownMenuGroup>

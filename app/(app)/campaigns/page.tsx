@@ -1,5 +1,60 @@
-import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
-export default function CampaignsIndexPage() {
-  redirect("/campaigns/brief");
+import { CampaignsWorkspace } from "@/components/features/campaigns-workspace";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
+import { getCampaignsData } from "@/lib/campaigns/queries";
+import { getIndustryLabel } from "@/lib/validations/onboarding";
+
+function CampaignsSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-[460px] w-full rounded-xl" />
+    </div>
+  );
+}
+
+async function CampaignsContent() {
+  const session = await getOptionalSession();
+  const activeBrand = getActiveBrand(session);
+
+  if (!session || !activeBrand) {
+    return (
+      <CampaignsWorkspace
+        automationPaused={false}
+        brandName={null}
+        defaultChannels={["linkedin", "whatsapp"]}
+        defaultIndustry=""
+        factsCount={0}
+        hasSession={false}
+        initialCampaigns={[]}
+      />
+    );
+  }
+
+  const data = await getCampaignsData(activeBrand.id);
+
+  return (
+    <CampaignsWorkspace
+      automationPaused={activeBrand.automationPaused}
+      brandName={activeBrand.name}
+      defaultChannels={activeBrand.primaryChannels}
+      defaultIndustry={
+        activeBrand.industry ? getIndustryLabel(activeBrand.industry) : ""
+      }
+      factsCount={data.factsCount}
+      hasSession
+      initialCampaigns={data.campaigns}
+      initialTab="brief"
+    />
+  );
+}
+
+export default function CampaignsPage() {
+  return (
+    <Suspense fallback={<CampaignsSkeleton />}>
+      <CampaignsContent />
+    </Suspense>
+  );
 }

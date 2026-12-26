@@ -1,36 +1,50 @@
 import { Suspense } from "react";
 
-import { ModulePlaceholder } from "@/components/features/module-placeholder";
+import { ApprovalsWorkspace } from "@/components/features/approvals-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getOptionalSession } from "@/lib/auth/session";
+import { getApprovalsForBrand } from "@/lib/approvals/queries";
+import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
 
-async function Content() {
+function ApprovalsSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-[520px] w-full rounded-xl" />
+    </div>
+  );
+}
+
+async function ApprovalsContent() {
   const session = await getOptionalSession();
-  const activeBrand =
-    session?.brands.find((b) => b.id === session.activeBrandId) ??
-    session?.brands[0] ??
-    null;
+  const activeBrand = getActiveBrand(session);
+
+  if (!session || !activeBrand) {
+    return (
+      <ApprovalsWorkspace
+        automationPaused={false}
+        brandName={null}
+        hasSession={false}
+        initialApprovals={[]}
+      />
+    );
+  }
+
+  const approvals = await getApprovalsForBrand(activeBrand.id);
 
   return (
-    <ModulePlaceholder
-      brandName={activeBrand?.name ?? null}
-      description="Antrean persetujuan server-side untuk setiap aksi berisiko seperti publikasi, rencana kampanye, dan balasan sensitif."
-      plannedItems={[
-        "Tinjauan draf tertahan akibat perubahan fakta Brand Hub",
-        "Aksi setujui, sunting lalu setujui, atau tolak",
-        "Penegakan guardrail langsung di server Next.js",
-      ]}
-      stage="Tahap 2"
-      title="Persetujuan"
+    <ApprovalsWorkspace
+      automationPaused={activeBrand.automationPaused}
+      brandName={activeBrand.name}
+      hasSession
+      initialApprovals={approvals}
     />
   );
 }
 
 export default function ApprovalsPage() {
   return (
-    <Suspense fallback={<div className="p-6"><Skeleton className="h-64 w-full max-w-3xl rounded-xl" /></div>}>
-      <Content />
+    <Suspense fallback={<ApprovalsSkeleton />}>
+      <ApprovalsContent />
     </Suspense>
   );
 }
-

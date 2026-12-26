@@ -1,5 +1,55 @@
-import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
-export default function StudioIndexPage() {
-  redirect("/studio/calendar");
+import { StudioWorkspace } from "@/components/features/studio-workspace";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
+import { getContentStudioData } from "@/lib/content/queries";
+
+function StudioSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-[520px] w-full rounded-xl" />
+    </div>
+  );
+}
+
+async function StudioContent() {
+  const session = await getOptionalSession();
+  const activeBrand = getActiveBrand(session);
+
+  if (!session || !activeBrand) {
+    return (
+      <StudioWorkspace
+        automationPaused={false}
+        brandName={null}
+        campaigns={[]}
+        factsCount={0}
+        hasSession={false}
+        initialDrafts={[]}
+      />
+    );
+  }
+
+  const data = await getContentStudioData(activeBrand.id);
+
+  return (
+    <StudioWorkspace
+      automationPaused={activeBrand.automationPaused}
+      brandName={activeBrand.name}
+      campaigns={data.campaigns}
+      factsCount={data.facts.length}
+      hasSession
+      initialDrafts={data.drafts}
+      initialTab="calendar"
+    />
+  );
+}
+
+export default function StudioPage() {
+  return (
+    <Suspense fallback={<StudioSkeleton />}>
+      <StudioContent />
+    </Suspense>
+  );
 }

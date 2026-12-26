@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { loginSchema, registerSchema, switchBrandSchema } from "../validations/auth";
-import { crisisToggleSchema, revokeOAuthTokenSchema } from "../validations/brand";
+import {
+  connectOAuthTokenSchema,
+  crisisToggleSchema,
+  revokeOAuthTokenSchema,
+} from "../validations/brand";
 
 describe("Zod validations", () => {
   it("validates register input and normalizes email", () => {
@@ -50,6 +54,41 @@ describe("Zod validations", () => {
         .success
     ).toBe(true);
     expect(crisisToggleSchema.safeParse({ automationPaused: "yes" }).success).toBe(false);
+  });
+
+  it("validates connect OAuth token schema", () => {
+    expect(
+      connectOAuthTokenSchema.safeParse({
+        provider: "linkedin",
+        accountLabel: "LinkedIn Perusahaan Resmi",
+        accessToken: "",
+        refreshToken: "",
+      }).success
+    ).toBe(true);
+    expect(
+      connectOAuthTokenSchema.safeParse({
+        provider: "invalid_provider",
+        accountLabel: "Akun Salah",
+        accessToken: "",
+        refreshToken: "",
+      }).success
+    ).toBe(false);
+    expect(
+      connectOAuthTokenSchema.safeParse({
+        provider: "whatsapp",
+        accountLabel: "WhatsApp CS Resmi",
+        accessToken: "ya29.real_token_example",
+        refreshToken: "refresh_example",
+      }).success
+    ).toBe(true);
+    expect(
+      connectOAuthTokenSchema.safeParse({
+        provider: "instagram",
+        accountLabel: "A",
+        accessToken: "tok",
+        refreshToken: "",
+      }).success
+    ).toBe(false);
   });
 });
 

@@ -1,0 +1,593 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  Add01Icon,
+  Alert02Icon,
+  CheckmarkCircle02Icon,
+  Copy01Icon,
+} from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+
+import { GuestEntryButton } from "@/components/features/guest-entry-button";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { AnalyticsData } from "@/lib/analytics/queries";
+import { getChannelDisplayLabel } from "@/lib/validations/content";
+import {
+  createDealSchema,
+  type CreateDealInput,
+  formatRupiahId,
+  getDealStatusLabel,
+} from "@/lib/validations/publisher-analytics";
+
+export type AnalyticsTabKey = "attribution" | "suggestions";
+
+export function AnalyticsWorkspace({
+  hasSession,
+  brandName,
+  initialData,
+  initialTab = "attribution",
+}: {
+  hasSession: boolean;
+  brandName: string | null;
+  initialData: AnalyticsData | null;
+  initialTab?: AnalyticsTabKey;
+}) {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<AnalyticsTabKey>(initialTab);
+  const [data, setData] = useState<AnalyticsData | null>(initialData);
+  const [showDealForm, setShowDealForm] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [busyDealId, setBusyDealId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const dealForm = useForm<CreateDealInput>({
+    resolver: zodResolver(createDealSchema),
+    mode: "onTouched",
+    defaultValues: {
+      leadId: initialData?.leads[0]?.id ?? "",
+      title: "",
+      valueAmount: "",
+      status: "open",
+    },
+  });
+
+  async function handleCopyAttributionUrl(code: string) {
+    try {
+      const url = `${window.location.origin}/r/${code}`;
+      await navigator.clipboard.writeText(url);
+      setCopiedCode(code);
+      setTimeout(() => {
+        setCopiedCode((curr) => (curr === code ? null : curr));
+      }, 2000);
+    } catch {
+      setErrorMessage("Clipboard tidak diizinkan oleh browser.");
+    }
+  }
+
+  async function handleCreateDeal(values: CreateDealInput) {
+    setErrorMessage(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/analytics/deals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+      const result = (await response.json().catch(() => null)) as {
+        error?: string;
+        analytics?: AnalyticsData;
+      } | null;
+
+      if (!response.ok || !result?.analytics) {
+        setErrorMessage(result?.error ?? "Gagal menambah transaksi.");
+        return;
+      }
+
+      setData(result.analytics);
+      setShowDealForm(false);
+      dealForm.reset({
+        leadId: result.analytics.leads[0]?.id ?? "",
+        title: "",
+        valueAmount: "",
+        status: "open",
+      });
+      setNotice("Peluang transaksi baru berhasil dicatat.");
+      router.refresh();
+    } catch {
+      setErrorMessage("Koneksi terputus saat menyimpan transaksi.");
+    }
+  }
+
+  async function handleUpdateDealStatus(
+    dealId: string,
+    status: "open" | "won" | "lost"
+  ) {
+    setBusyDealId(dealId);
+    setErrorMessage(null);
+    setNotice(null);
+    try {
+      const response = await fetch(`/api/analytics/deals/${dealId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const result = (await response.json().catch(() => null)) as {
+        error?: string;
+        analytics?: AnalyticsData;
+      } | null;
+
+      if (!response.ok || !result?.analytics) {
+        setErrorMessage(result?.error ?? "Gagal memperbarui status transaksi.");
+        return;
+      }
+
+      setData(result.analytics);
+      setNotice(`Status transaksi diperbarui menjadi ${getDealStatusLabel(status)}.`);
+      router.refresh();
+    } catch {
+      setErrorMessage("Koneksi terputus saat memperbarui transaksi.");
+    } finally {
+      setBusyDealId(null);
+    }
+  }
+
+  if (!hasSession || !brandName || !data) {
+    return (
+      <div className="mx-auto flex w-full max-w-3xl p-4 sm:p-6">
+        <Card className="w-full">
+          <CardHeader>
+            <CardTitle>Analytics Memerlukan Sesi Aktif</CardTitle>
+            <CardDescription>
+              Masuk dengan akun Anda atau mulai mode tamu untuk melihat jejak
+              konten organik ke transaksi dan saran revisi kampanye.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 sm:flex-row">
+            <GuestEntryButton className="min-h-11 sm:min-h-10" />
+            <Button
+              className="min-h-11 sm:min-h-10"
+              nativeButton={false}
+              render={<Link href="/login?next=/analytics" />}
+              variant="outline"
+            >
+              Masuk Akun
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const selectClassName =
+    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-9 md:text-sm";
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-tight">
+            Analytics & Atribusi ({brandName})
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Seluruh angka dihitung langsung dari PostgreSQL: jejak konten
+            organik melalui tautan berkode <code className="font-mono">/r/[code]</code>{" "}
+            sampai status transaksi.
+          </p>
+        </div>
+
+        {data.leads.length > 0 ? (
+          <Button
+            className="min-h-11 shrink-0 sm:min-h-9"
+            onClick={() => {
+              setActiveTab("attribution");
+              setShowDealForm((prev) => !prev);
+            }}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <HugeiconsIcon aria-hidden="true" icon={Add01Icon} />
+            <span>{showDealForm ? "Tutup Form" : "Catat Transaksi"}</span>
+          </Button>
+        ) : null}
+      </div>
+
+      <div aria-live="polite" className="space-y-2">
+        {notice ? (
+          <div className="border-border bg-muted/40 flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-sm">
+            <HugeiconsIcon
+              aria-hidden="true"
+              className="size-4 shrink-0"
+              icon={CheckmarkCircle02Icon}
+            />
+            <span>{notice}</span>
+          </div>
+        ) : null}
+
+        {errorMessage ? (
+          <div
+            className="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-sm"
+            role="alert"
+          >
+            <HugeiconsIcon
+              aria-hidden="true"
+              className="size-4 shrink-0"
+              icon={Alert02Icon}
+            />
+            <span>{errorMessage}</span>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Funnel Summary (real DB counts only, no fake deltas) */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="border-border bg-card rounded-xl border p-4">
+          <p className="text-muted-foreground text-xs">Konten (Terbit / Total)</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">
+            {data.summary.publishedTotal} / {data.summary.draftsTotal}
+          </p>
+        </div>
+        <div className="border-border bg-card rounded-xl border p-4">
+          <p className="text-muted-foreground text-xs">Klik Tautan /r/[code]</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">
+            {data.summary.totalClicks}
+          </p>
+        </div>
+        <div className="border-border bg-card rounded-xl border p-4">
+          <p className="text-muted-foreground text-xs">Prospek Tertaut / Total</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">
+            {data.summary.attributedLeadsTotal} / {data.summary.leadsTotal}
+          </p>
+        </div>
+        <div className="border-border bg-card rounded-xl border p-4">
+          <p className="text-muted-foreground text-xs">
+            Pipeline Aktif ({data.summary.dealsWon} Won)
+          </p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">
+            {formatRupiahId(data.summary.pipelineValue)}
+          </p>
+        </div>
+      </div>
+
+      <Tabs
+        onValueChange={(value) => setActiveTab(value as AnalyticsTabKey)}
+        value={activeTab}
+      >
+        <TabsList>
+          <TabsTrigger value="attribution">
+            Jejak Konten ke Transaksi
+          </TabsTrigger>
+          <TabsTrigger value="suggestions">
+            Saran Revisi ({data.suggestions.length})
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent className="mt-4 space-y-5" value="attribution">
+          {showDealForm ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Catat Peluang Transaksi Baru</CardTitle>
+                <CardDescription>
+                  Transaksi otomatis mewarisi tautan atribusi dari prospek bila
+                  tersedia.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form
+                  className="space-y-4"
+                  noValidate
+                  onSubmit={dealForm.handleSubmit(handleCreateDeal)}
+                >
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="deal-lead">Prospek</Label>
+                      <select
+                        className={selectClassName}
+                        id="deal-lead"
+                        {...dealForm.register("leadId")}
+                      >
+                        {data.leads.map((lead) => (
+                          <option key={lead.id} value={lead.id}>
+                            {lead.companyName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="deal-status">Status</Label>
+                      <select
+                        className={selectClassName}
+                        id="deal-status"
+                        {...dealForm.register("status")}
+                      >
+                        <option value="open">Terbuka (Open)</option>
+                        <option value="won">Berhasil (Won)</option>
+                        <option value="lost">Gagal (Lost)</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="deal-title">Judul peluang</Label>
+                      <Input
+                        aria-invalid={Boolean(dealForm.formState.errors.title)}
+                        className="h-11 md:h-9"
+                        id="deal-title"
+                        placeholder="Contoh: Kontrak distribusi kargo Q1"
+                        {...dealForm.register("title")}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="deal-value">Nilai transaksi (IDR)</Label>
+                      <Input
+                        aria-invalid={Boolean(
+                          dealForm.formState.errors.valueAmount
+                        )}
+                        className="h-11 md:h-9"
+                        id="deal-value"
+                        inputMode="numeric"
+                        placeholder="25000000"
+                        {...dealForm.register("valueAmount")}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      className="min-h-11 sm:min-h-9"
+                      onClick={() => setShowDealForm(false)}
+                      size="sm"
+                      type="button"
+                      variant="ghost"
+                    >
+                      Batal
+                    </Button>
+                    <Button
+                      className="min-h-11 sm:min-h-9"
+                      disabled={dealForm.formState.isSubmitting}
+                      size="sm"
+                      type="submit"
+                    >
+                      {dealForm.formState.isSubmitting
+                        ? "Menyimpan..."
+                        : "Simpan Transaksi"}
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          <Card className="py-0">
+            <div className="px-4 pt-4 pb-3">
+              <h3 className="text-sm font-semibold">
+                Tautan Atribusi Konten (/r/[code])
+              </h3>
+            </div>
+            {data.attributions.length === 0 ? (
+              <CardContent className="pb-5">
+                <p className="text-muted-foreground text-sm">
+                  Belum ada tautan berkode. Terbitkan konten melalui Publisher
+                  agar tautan atribusi otomatis dibuat.
+                </p>
+              </CardContent>
+            ) : (
+              <div
+                aria-label="Tabel atribusi konten"
+                className="overflow-x-auto"
+                role="region"
+                tabIndex={0}
+              >
+                <Table>
+                  <TableCaption className="sr-only">
+                    Daftar tautan atribusi beserta klik, prospek, dan transaksi.
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead scope="col">Kode Tautan</TableHead>
+                      <TableHead scope="col">Konten Asal</TableHead>
+                      <TableHead scope="col">Klik</TableHead>
+                      <TableHead scope="col">Prospek</TableHead>
+                      <TableHead scope="col">Deal (Won)</TableHead>
+                      <TableHead scope="col">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.attributions.map((attr) => (
+                      <TableRow key={attr.id}>
+                        <TableCell className="font-mono text-xs font-medium">
+                          /r/{attr.code}
+                        </TableCell>
+                        <TableCell className="max-w-[260px] whitespace-normal">
+                          <div className="text-xs font-medium">
+                            {attr.channel
+                              ? getChannelDisplayLabel(attr.channel)
+                              : "Tautan Kampanye"}
+                          </div>
+                          <p className="text-muted-foreground line-clamp-1 text-xs">
+                            {attr.captionPreview ?? attr.targetUrl}
+                          </p>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {attr.clicks}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {attr.leadsCount}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {attr.dealsCount} ({attr.wonCount})
+                        </TableCell>
+                        <TableCell>
+                          <Button
+                            className="min-h-11 sm:min-h-8"
+                            onClick={() =>
+                              void handleCopyAttributionUrl(attr.code)
+                            }
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                          >
+                            <HugeiconsIcon
+                              aria-hidden="true"
+                              icon={
+                                copiedCode === attr.code
+                                  ? CheckmarkCircle02Icon
+                                  : Copy01Icon
+                              }
+                            />
+                            <span>
+                              {copiedCode === attr.code
+                                ? "Tersalin"
+                                : "Salin URL"}
+                            </span>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </Card>
+
+          <Card className="py-0">
+            <div className="px-4 pt-4 pb-3">
+              <h3 className="text-sm font-semibold">Status Transaksi (Deals)</h3>
+            </div>
+            {data.deals.length === 0 ? (
+              <CardContent className="pb-5">
+                <p className="text-muted-foreground text-sm">
+                  Belum ada peluang transaksi tercatat.
+                </p>
+              </CardContent>
+            ) : (
+              <div
+                aria-label="Tabel status transaksi"
+                className="overflow-x-auto"
+                role="region"
+                tabIndex={0}
+              >
+                <Table>
+                  <TableCaption className="sr-only">
+                    Daftar transaksi beserta nilai dan kontrol pembaruan status.
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead scope="col">Transaksi</TableHead>
+                      <TableHead scope="col">Prospek & Asal</TableHead>
+                      <TableHead scope="col">Nilai</TableHead>
+                      <TableHead scope="col">Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.deals.map((deal) => (
+                      <TableRow key={deal.id}>
+                        <TableCell className="max-w-[240px] font-medium whitespace-normal">
+                          {deal.title}
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
+                          <div className="text-xs">{deal.companyName}</div>
+                          {deal.attributionCode ? (
+                            <div className="text-muted-foreground font-mono text-[11px]">
+                              /r/{deal.attributionCode}
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {formatRupiahId(deal.valueAmount)}
+                        </TableCell>
+                        <TableCell className="min-w-[160px]">
+                          <Label
+                            className="sr-only"
+                            htmlFor={`deal-status-${deal.id}`}
+                          >
+                            Status transaksi {deal.title}
+                          </Label>
+                          <select
+                            className={selectClassName}
+                            disabled={busyDealId === deal.id}
+                            id={`deal-status-${deal.id}`}
+                            onChange={(event) =>
+                              void handleUpdateDealStatus(
+                                deal.id,
+                                event.target.value as "open" | "won" | "lost"
+                              )
+                            }
+                            value={deal.status}
+                          >
+                            <option value="open">Terbuka (Open)</option>
+                            <option value="won">Berhasil (Won)</option>
+                            <option value="lost">Gagal (Lost)</option>
+                          </select>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </Card>
+        </TabsContent>
+
+        <TabsContent className="mt-4 space-y-4" value="suggestions">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-muted-foreground text-xs">
+              Rekomendasi dihitung dari fakta database Anda saat ini. Analisis
+              narasi berbasis Gemini <code className="font-mono">/agent</code>{" "}
+              terhubung pada Fase 2.
+            </p>
+            <Badge variant="outline">Basis Data Nyata</Badge>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {data.suggestions.map((suggestion) => (
+              <Card key={suggestion.id}>
+                <CardHeader>
+                  <CardTitle className="text-base">{suggestion.title}</CardTitle>
+                  <CardDescription className="leading-relaxed">
+                    {suggestion.rationale}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button
+                    className="min-h-11 sm:min-h-9"
+                    nativeButton={false}
+                    render={<Link href={suggestion.actionHref} />}
+                    size="sm"
+                    variant="outline"
+                  >
+                    {suggestion.actionLabel}
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
