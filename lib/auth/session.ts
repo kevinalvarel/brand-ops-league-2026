@@ -11,8 +11,8 @@ import type { AccessibleBrand, SessionContext } from "./types";
 
 export const SESSION_COOKIE_NAME = "brandops_session";
 
-const USER_SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
-const GUEST_SESSION_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
+const USER_SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7;
+const GUEST_SESSION_TTL_MS = 1000 * 60 * 60 * 24;
 
 function hashToken(rawToken: string): string {
   return createHash("sha256").update(rawToken).digest("hex");
@@ -22,7 +22,10 @@ function generateRawToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
-async function setSessionCookie(rawToken: string, expiresAt: Date): Promise<void> {
+async function setSessionCookie(
+  rawToken: string,
+  expiresAt: Date,
+): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
@@ -40,7 +43,7 @@ export async function clearSessionCookie(): Promise<void> {
 
 export async function createUserSession(
   userId: string,
-  activeBrandId: string | null
+  activeBrandId: string | null,
 ): Promise<{ sessionId: string; expiresAt: Date }> {
   const rawToken = generateRawToken();
   const tokenHash = hashToken(rawToken);
@@ -61,10 +64,6 @@ export async function createUserSession(
   return { sessionId: created.id, expiresAt };
 }
 
-/**
- * Creates an isolated guest session and seeds its own synthetic brand copy
- * in a single DB transaction so actions by one guest never affect another.
- */
 export async function createGuestSession(): Promise<{
   sessionId: string;
   brandId: string;
@@ -176,7 +175,8 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
   });
 
   const activeBrandId =
-    row.activeBrandId && accessibleBrands.some((b) => b.id === row.activeBrandId)
+    row.activeBrandId &&
+    accessibleBrands.some((b) => b.id === row.activeBrandId)
       ? row.activeBrandId
       : (accessibleBrands[0]?.id ?? null);
 
@@ -196,6 +196,14 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
   };
 }
 
+export async function getOptionalSession(): Promise<SessionContext | null> {
+  try {
+    return await getCurrentSession();
+  } catch {
+    return null;
+  }
+}
+
 export async function requireSession(): Promise<SessionContext> {
   const session = await getCurrentSession();
   if (!session) {
@@ -206,14 +214,14 @@ export async function requireSession(): Promise<SessionContext> {
 
 export function assertBrandAccess(
   session: SessionContext,
-  brandId: string
+  brandId: string,
 ): AccessibleBrand | null {
   return session.brands.find((b) => b.id === brandId) ?? null;
 }
 
 export async function setActiveBrand(
   sessionId: string,
-  brandId: string
+  brandId: string,
 ): Promise<void> {
   await getDb()
     .update(sessions)
@@ -245,7 +253,7 @@ export async function destroyCurrentSession(): Promise<void> {
 
 export async function verifyBrandOwnershipInDb(
   session: SessionContext,
-  brandId: string
+  brandId: string,
 ): Promise<boolean> {
   const ownerClause = session.isGuest
     ? eq(brands.guestSessionId, session.sessionId)

@@ -2,10 +2,10 @@ import { Suspense } from "react";
 
 import { ModulePlaceholder } from "@/components/features/module-placeholder";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCurrentSession } from "@/lib/auth/session";
+import { getOptionalSession } from "@/lib/auth/session";
 
 async function Content() {
-  const session = await getCurrentSession();
+  const session = await getOptionalSession();
   const activeBrand =
     session?.brands.find((b) => b.id === session.activeBrandId) ??
     session?.brands[0] ??

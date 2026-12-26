@@ -12,22 +12,14 @@ export default function HomePage() {
         <Link className="flex items-center" href="/">
           <BrandOpsLogo className="h-7 w-auto" priority />
         </Link>
-        <nav aria-label="Akun" className="flex items-center gap-2">
+        <nav aria-label="Navigasi utama" className="flex items-center gap-2">
           <Button
             className="min-h-11 sm:min-h-8"
             nativeButton={false}
-            render={<Link href="/login" />}
-            variant="ghost"
-          >
-            Masuk
-          </Button>
-          <Button
-            className="min-h-11 sm:min-h-8"
-            nativeButton={false}
-            render={<Link href="/register" />}
+            render={<Link href="/dashboard" />}
             variant="outline"
           >
-            Daftar
+            Buka Dashboard
           </Button>
         </nav>
       </header>
@@ -43,16 +35,18 @@ export default function HomePage() {
             tetap menunggu persetujuan Anda di sisi server.
           </p>
           <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-start">
-            <GuestEntryButton className="min-h-11 w-full sm:w-auto" />
             <Button
               className="min-h-11 w-full sm:w-auto"
               nativeButton={false}
-              render={<Link href="/login" />}
+              render={<Link href="/dashboard" />}
               size="lg"
-              variant="outline"
             >
-              Masuk dengan Akun
+              Buka Dashboard
             </Button>
+            <GuestEntryButton
+              className="min-h-11 w-full sm:w-auto"
+              variant="outline"
+            />
           </div>
           <p className="text-muted-foreground text-xs">
             Mode tamu membuat salinan terisolasi data sintetis NusaLogistik B2B

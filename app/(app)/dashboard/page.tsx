@@ -1,7 +1,7 @@
 import { asc, desc, eq } from "drizzle-orm";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { OAuthVaultCard } from "@/components/features/oauth-vault-card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -21,7 +21,7 @@ import {
   executionTraces,
   leads,
 } from "@/db/schema";
-import { getCurrentSession } from "@/lib/auth/session";
+import { getOptionalSession } from "@/lib/auth/session";
 
 function DashboardSkeleton() {
   return (
@@ -34,9 +34,30 @@ function DashboardSkeleton() {
 }
 
 async function DashboardContent() {
-  const session = await getCurrentSession();
+  const session = await getOptionalSession();
+
   if (!session) {
-    redirect("/login");
+    return (
+      <div className="mx-auto flex w-full max-w-3xl p-4 sm:p-6">
+        <Card className="w-full">
+          <CardHeader>
+            <CardTitle>Ruang Kerja BrandOps</CardTitle>
+            <CardDescription>
+              Autentikasi belum diterapkan. Anda dapat langsung menjelajahi
+              modul lewat sidebar atau memuat data sintetis NusaLogistik B2B ke
+              PostgreSQL.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <GuestEntryButton label="Muat Data Sintetis (Mode Tamu)" />
+            <p className="text-muted-foreground text-xs">
+              Membutuhkan PostgreSQL aktif dan migrasi Drizzle sudah
+              dijalankan.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   const activeBrand =
@@ -120,7 +141,7 @@ async function DashboardContent() {
     ]);
 
   const waitingApprovalCount = pendingApprovals.filter(
-    (item) => item.status === "pending"
+    (item) => item.status === "pending",
   ).length;
 
   return (
@@ -171,7 +192,10 @@ async function DashboardContent() {
             ) : (
               <dl className="divide-border divide-y">
                 {facts.map((fact) => (
-                  <div className="space-y-1 py-3 first:pt-0 last:pb-0" key={fact.id}>
+                  <div
+                    className="space-y-1 py-3 first:pt-0 last:pb-0"
+                    key={fact.id}
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                         {fact.category} / {fact.key}
@@ -256,8 +280,8 @@ async function DashboardContent() {
             <CardHeader>
               <CardTitle>Jejak Aktivitas Sistem</CardTitle>
               <CardDescription>
-                5 catatan terbaru pada tabel execution_traces (termasuk
-                Tombol Krisis dan pencabutan token).
+                5 catatan terbaru pada tabel execution_traces (termasuk Tombol
+                Krisis dan pencabutan token).
               </CardDescription>
             </CardHeader>
             <CardContent>
