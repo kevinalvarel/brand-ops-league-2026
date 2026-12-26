@@ -1,0 +1,71 @@
+import {
+  Analytics01Icon,
+  Calendar03Icon,
+  DashboardSquare01Icon,
+  InboxIcon,
+  Megaphone01Icon,
+  Sent02Icon,
+  Store01Icon,
+  TaskDone01Icon,
+  UserSearch01Icon,
+} from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+
+import type { SidebarNavGroup } from "../types/app-sidebar";
+
+export const BRANDOPS_NAV_GROUPS: readonly SidebarNavGroup[] = [
+  {
+    title: "Dashboard",
+    href: "/dashboard",
+    icon: <HugeiconsIcon icon={DashboardSquare01Icon} />,
+  },
+  {
+    title: "Brand Hub",
+    href: "/brand-hub",
+    icon: <HugeiconsIcon icon={Store01Icon} />,
+  },
+  {
+    title: "Kampanye",
+    href: "/campaigns",
+    icon: <HugeiconsIcon icon={Megaphone01Icon} />,
+  },
+  {
+    title: "Content Studio",
+    href: "/studio",
+    icon: <HugeiconsIcon icon={Calendar03Icon} />,
+  },
+  {
+    title: "Persetujuan",
+    href: "/approvals",
+    icon: <HugeiconsIcon icon={TaskDone01Icon} />,
+  },
+  {
+    title: "Publisher",
+    href: "/publisher",
+    icon: <HugeiconsIcon icon={Sent02Icon} />,
+  },
+  {
+    title: "Lead Finder",
+    href: "/leads",
+    icon: <HugeiconsIcon icon={UserSearch01Icon} />,
+  },
+  {
+    title: "Inbox",
+    href: "/inbox",
+    icon: <HugeiconsIcon icon={InboxIcon} />,
+  },
+  {
+    title: "Analytics",
+    href: "/analytics",
+    icon: <HugeiconsIcon icon={Analytics01Icon} />,
+  },
+];
+
+export const BRANDOPS_DEFAULT_HREF = "/dashboard";
+
+export const BRANDOPS_PAGE_TITLES: Record<string, string> = Object.fromEntries(
+  BRANDOPS_NAV_GROUPS.flatMap((group) => [
+    [group.href, group.title],
+    ...(group.items ?? []).map((item) => [item.href, item.title]),
+  ])
+);

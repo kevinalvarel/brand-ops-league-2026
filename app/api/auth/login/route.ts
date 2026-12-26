@@ -1,0 +1,75 @@
+import { asc, eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
+
+import { getDb } from "@/db";
+import { brands, users } from "@/db/schema";
+import { verifyPassword } from "@/lib/auth/password";
+import { createUserSession } from "@/lib/auth/session";
+import { loginSchema } from "@/lib/validations/auth";
+
+export async function POST(request: Request) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Body JSON tidak valid." },
+      { status: 400 }
+    );
+  }
+
+  const parsed = loginSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: "Validasi gagal.",
+        fieldErrors: parsed.error.flatten().fieldErrors,
+      },
+      { status: 400 }
+    );
+  }
+
+  const { email, password } = parsed.data;
+  const db = getDb();
+
+  const [user] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      passwordHash: users.passwordHash,
+    })
+    .from(users)
+    .where(eq(users.email, email))
+    .limit(1);
+
+  if (!user) {
+    return NextResponse.json(
+      { error: "Email atau password tidak sesuai." },
+      { status: 401 }
+    );
+  }
+
+  const valid = await verifyPassword(password, user.passwordHash);
+  if (!valid) {
+    return NextResponse.json(
+      { error: "Email atau password tidak sesuai." },
+      { status: 401 }
+    );
+  }
+
+  const [firstBrand] = await db
+    .select({ id: brands.id })
+    .from(brands)
+    .where(eq(brands.ownerUserId, user.id))
+    .orderBy(asc(brands.createdAt))
+    .limit(1);
+
+  await createUserSession(user.id, firstBrand?.id ?? null);
+
+  return NextResponse.json({
+    user: { id: user.id, name: user.name, email: user.email },
+    activeBrandId: firstBrand?.id ?? null,
+  });
+}
+

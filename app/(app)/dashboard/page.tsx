@@ -1,0 +1,301 @@
+import { asc, desc, eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+
+import { OAuthVaultCard } from "@/components/features/oauth-vault-card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getDb } from "@/db";
+import {
+  approvalRequests,
+  brandFacts,
+  contentDrafts,
+  conversations,
+  executionTraces,
+  leads,
+} from "@/db/schema";
+import { getCurrentSession } from "@/lib/auth/session";
+
+function DashboardSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
+      <Skeleton className="h-28 w-full rounded-xl" />
+      <Skeleton className="h-56 w-full rounded-xl" />
+      <Skeleton className="h-44 w-full rounded-xl" />
+    </div>
+  );
+}
+
+async function DashboardContent() {
+  const session = await getCurrentSession();
+  if (!session) {
+    redirect("/login");
+  }
+
+  const activeBrand =
+    session.brands.find((b) => b.id === session.activeBrandId) ??
+    session.brands[0];
+
+  if (!activeBrand) {
+    return (
+      <div className="mx-auto flex w-full max-w-3xl p-4 sm:p-6">
+        <Card className="w-full">
+          <CardHeader>
+            <CardTitle>Belum Ada Brand</CardTitle>
+            <CardDescription>
+              Sesi ini belum memiliki profil brand aktif. Keluar lalu masuk
+              kembali untuk membuat brand awal.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    );
+  }
+
+  const db = getDb();
+  const [facts, drafts, leadRows, conversationRows, pendingApprovals, traces] =
+    await Promise.all([
+      db
+        .select({
+          id: brandFacts.id,
+          category: brandFacts.category,
+          key: brandFacts.key,
+          value: brandFacts.value,
+          version: brandFacts.version,
+        })
+        .from(brandFacts)
+        .where(eq(brandFacts.brandId, activeBrand.id))
+        .orderBy(asc(brandFacts.category), asc(brandFacts.key)),
+      db
+        .select({
+          id: contentDrafts.id,
+          channel: contentDrafts.channel,
+          status: contentDrafts.status,
+          claimStatus: contentDrafts.claimStatus,
+          caption: contentDrafts.caption,
+        })
+        .from(contentDrafts)
+        .where(eq(contentDrafts.brandId, activeBrand.id))
+        .orderBy(desc(contentDrafts.createdAt)),
+      db
+        .select({
+          id: leads.id,
+          companyName: leads.companyName,
+          score: leads.score,
+        })
+        .from(leads)
+        .where(eq(leads.brandId, activeBrand.id))
+        .orderBy(desc(leads.score)),
+      db
+        .select({ id: conversations.id })
+        .from(conversations)
+        .where(eq(conversations.brandId, activeBrand.id)),
+      db
+        .select({
+          id: approvalRequests.id,
+          actionType: approvalRequests.actionType,
+          status: approvalRequests.status,
+        })
+        .from(approvalRequests)
+        .where(eq(approvalRequests.brandId, activeBrand.id)),
+      db
+        .select({
+          id: executionTraces.id,
+          runId: executionTraces.runId,
+          toolName: executionTraces.toolName,
+          latencyMs: executionTraces.latencyMs,
+          createdAt: executionTraces.createdAt,
+        })
+        .from(executionTraces)
+        .where(eq(executionTraces.brandId, activeBrand.id))
+        .orderBy(desc(executionTraces.createdAt))
+        .limit(5),
+    ]);
+
+  const waitingApprovalCount = pendingApprovals.filter(
+    (item) => item.status === "pending"
+  ).length;
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-semibold tracking-tight">
+            {activeBrand.name}
+          </h2>
+          {activeBrand.isGuestDemo ? (
+            <Badge variant="outline">Data Sintetis Demo</Badge>
+          ) : null}
+          <Badge
+            variant={activeBrand.automationPaused ? "destructive" : "secondary"}
+          >
+            {activeBrand.automationPaused
+              ? "Otomatisasi Ditahan"
+              : "Otomatisasi Aktif"}
+          </Badge>
+        </div>
+        {activeBrand.bio ? (
+          <p className="text-muted-foreground max-w-3xl text-sm leading-relaxed">
+            {activeBrand.bio}
+          </p>
+        ) : null}
+        <p className="text-muted-foreground text-xs">
+          Ringkasan langsung dari PostgreSQL: {facts.length} fakta Brand Hub,{" "}
+          {drafts.length} draf konten, {leadRows.length} prospek,{" "}
+          {conversationRows.length} percakapan, {waitingApprovalCount}{" "}
+          persetujuan menunggu.
+        </p>
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Fakta Brand Hub</CardTitle>
+            <CardDescription>
+              Sumber tunggal untuk verifikasi klaim di konten dan balasan.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {facts.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                Belum ada fakta tercatat. Pengelolaan penuh Brand Hub tersedia
+                pada Tahap 2.
+              </p>
+            ) : (
+              <dl className="divide-border divide-y">
+                {facts.map((fact) => (
+                  <div className="space-y-1 py-3 first:pt-0 last:pb-0" key={fact.id}>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        {fact.category} / {fact.key}
+                      </dt>
+                      <span className="text-muted-foreground font-mono text-xs">
+                        v{fact.version}
+                      </span>
+                    </div>
+                    <dd className="text-sm leading-snug">{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Draf & Prospek Terkini</CardTitle>
+              <CardDescription>
+                Cuplikan relasi data yang sudah terisolasi per brand_id.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Draf Konten
+                </h3>
+                {drafts.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    Belum ada draf konten untuk brand ini.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {drafts.map((draft) => (
+                      <li
+                        className="border-border flex flex-col gap-1 border-b pb-2 last:border-b-0 last:pb-0"
+                        key={draft.id}
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline">{draft.channel}</Badge>
+                          <Badge variant="secondary">{draft.claimStatus}</Badge>
+                        </div>
+                        <p className="text-muted-foreground line-clamp-2 text-xs">
+                          {draft.caption}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Prospek
+                </h3>
+                {leadRows.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    Belum ada prospek untuk brand ini.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {leadRows.map((lead) => (
+                      <li
+                        className="flex items-center justify-between gap-2 text-sm"
+                        key={lead.id}
+                      >
+                        <span className="truncate">{lead.companyName}</span>
+                        <span className="text-muted-foreground font-mono text-xs">
+                          skor {lead.score}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Jejak Aktivitas Sistem</CardTitle>
+              <CardDescription>
+                5 catatan terbaru pada tabel execution_traces (termasuk
+                Tombol Krisis dan pencabutan token).
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {traces.length === 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  Belum ada catatan trace untuk brand ini.
+                </p>
+              ) : (
+                <ul className="divide-border divide-y">
+                  {traces.map((trace) => (
+                    <li
+                      className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0"
+                      key={trace.id}
+                    >
+                      <span className="font-mono font-medium">
+                        {trace.toolName}
+                      </span>
+                      <span className="text-muted-foreground font-mono">
+                        {trace.runId} ({trace.latencyMs} ms)
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <OAuthVaultCard brandId={activeBrand.id} />
+    </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<DashboardSkeleton />}>
+      <DashboardContent />
+    </Suspense>
+  );
+}

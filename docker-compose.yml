@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: brandops-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-brandops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brandops_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-brandops}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - brandops_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-brandops} -d $${POSTGRES_DB:-brandops}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  brandops_pgdata:
+
