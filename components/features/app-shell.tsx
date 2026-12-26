@@ -11,15 +11,20 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
+import {
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/notra-ui/dropdown-menu/components/dropdown-menu";
 import { SidebarNav } from "@/components/notra-ui/navigations/app-sidebar/components/sidebar-nav";
 import {
   SidebarHeaderRow,
   SidebarSwitcher,
 } from "@/components/notra-ui/navigations/app-sidebar/components/sidebar-switcher";
-import { SidebarUserMenu } from "@/components/notra-ui/navigations/app-sidebar/components/sidebar-user-menu";
 import {
   BRANDOPS_NAV_GROUPS,
-  BRANDOPS_PAGE_TITLES,
+  resolveActiveNavHref,
+  resolvePageTitle,
 } from "@/components/notra-ui/navigations/app-sidebar/constants/brandops-nav";
 import { useScrollMore } from "@/components/notra-ui/navigations/app-sidebar/hooks/use-scroll-more";
 import type { SidebarLinkRender } from "@/components/notra-ui/navigations/app-sidebar/types/app-sidebar";
@@ -36,11 +41,7 @@ import {
   useSidebar,
 } from "@/components/notra-ui/navigations/sidebar/components/sidebar";
 import { Badge } from "@/components/ui/badge";
-import {
-  DropdownMenuGroup,
-  DropdownMenuItem,
-} from "@/components/ui/dropdown-menu";
-import type { AccessibleBrand, SessionContext } from "@/lib/auth/types";
+import type { SessionContext } from "@/lib/auth/types";
 import { CrisisControl } from "./crisis-control";
 
 function MobileTrigger() {
@@ -59,11 +60,25 @@ export function AppShell({
   const router = useRouter();
   const { ref: scrollRef, hasMore } = useScrollMore<HTMLDivElement>();
 
-  const [brands, setBrands] = useState<AccessibleBrand[]>(session.brands);
-  const [activeBrandId, setActiveBrandId] = useState<string>(
-    session.activeBrandId ?? session.brands[0]?.id ?? "",
-  );
+  const [pendingBrandId, setPendingBrandId] = useState<string | null>(null);
+  const [pendingCrisis, setPendingCrisis] = useState<{
+    brandId: string;
+    paused: boolean;
+  } | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const activeBrandId =
+    (pendingBrandId && session.brands.some((b) => b.id === pendingBrandId)
+      ? pendingBrandId
+      : session.activeBrandId) ??
+    session.brands[0]?.id ??
+    "";
+
+  const brands = session.brands.map((brand) =>
+    pendingCrisis && pendingCrisis.brandId === brand.id
+      ? { ...brand, automationPaused: pendingCrisis.paused }
+      : brand
+  );
 
   const activeBrand = brands.find((b) => b.id === activeBrandId) ?? brands[0];
 
@@ -72,14 +87,15 @@ export function AppShell({
     ...props
   }) => <Link {...props}>{linkChildren}</Link>;
 
-  const pageTitle = BRANDOPS_PAGE_TITLES[pathname] ?? "Dashboard";
+  const activeNavHref = resolveActiveNavHref(pathname);
+  const pageTitle = resolvePageTitle(pathname);
 
   async function handleBrandChange(nextBrandId: string) {
-    if (nextBrandId === activeBrandId) {
+    if (nextBrandId === activeBrandId || nextBrandId === "account-preview") {
       return;
     }
     const previous = activeBrandId;
-    setActiveBrandId(nextBrandId);
+    setPendingBrandId(nextBrandId);
     try {
       const response = await fetch("/api/session/brand", {
         method: "PATCH",
@@ -87,12 +103,12 @@ export function AppShell({
         body: JSON.stringify({ brandId: nextBrandId }),
       });
       if (!response.ok) {
-        setActiveBrandId(previous);
+        setPendingBrandId(previous);
         return;
       }
       router.refresh();
     } catch {
-      setActiveBrandId(previous);
+      setPendingBrandId(previous);
     }
   }
 
@@ -100,13 +116,7 @@ export function AppShell({
     if (!activeBrand) {
       return;
     }
-    setBrands((prev) =>
-      prev.map((brand) =>
-        brand.id === activeBrand.id
-          ? { ...brand, automationPaused: nextPaused }
-          : brand,
-      ),
-    );
+    setPendingCrisis({ brandId: activeBrand.id, paused: nextPaused });
     router.refresh();
   }
 
@@ -135,11 +145,32 @@ export function AppShell({
   }));
 
   const userName = session.isGuest
-    ? "Tamu"
+    ? "Mode Tamu"
     : (session.user?.name ?? "Pengguna");
   const userEmail = session.isGuest
     ? "Sesi demo terisolasi (data sintetis)"
     : session.user?.email;
+
+  const accountOptions =
+    switcherOptions.length > 0
+      ? switcherOptions
+      : [
+          {
+            value: "account-preview",
+            label: userName,
+            description: userEmail ?? "Belum masuk",
+            icon: (
+              <HugeiconsIcon
+                aria-hidden="true"
+                className="size-4"
+                icon={Store01Icon}
+              />
+            ),
+          },
+        ];
+
+  const activeSwitcherValue =
+    switcherOptions.length > 0 ? activeBrandId : "account-preview";
 
   return (
     <SidebarProvider className="h-svh overflow-hidden">
@@ -183,21 +214,11 @@ export function AppShell({
               />
             </Link>
           </SidebarHeaderRow>
-          {switcherOptions.length > 0 ? (
-            <div className="pt-1">
-              <SidebarSwitcher
-                label="Brand Anda"
-                onValueChange={handleBrandChange}
-                options={switcherOptions}
-                value={activeBrandId}
-              />
-            </div>
-          ) : null}
         </SidebarHeader>
         <SidebarContent ref={scrollRef}>
           <SidebarGroup>
             <SidebarNav
-              activeHref={pathname}
+              activeHref={activeNavHref}
               groups={BRANDOPS_NAV_GROUPS}
               linkRender={linkRender}
             />
@@ -212,22 +233,64 @@ export function AppShell({
           ) : null}
         </div>
         <SidebarFooter className="pt-1.75">
-          <SidebarUserMenu email={userEmail} name={userName}>
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                className="cursor-pointer py-2"
-                disabled={loggingOut}
-                onClick={handleLogout}
-              >
-                <HugeiconsIcon aria-hidden="true" icon={Logout01Icon} />
-                {loggingOut
-                  ? "Keluar..."
-                  : session.isGuest
-                    ? "Keluar dari mode tamu"
-                    : "Keluar"}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </SidebarUserMenu>
+          <SidebarSwitcher
+            actions={
+              <>
+                <div className="grid gap-0.5 px-2 py-1.5">
+                  <span className="truncate text-xs font-medium">
+                    {userName}
+                  </span>
+                  {userEmail ? (
+                    <span className="text-muted-foreground truncate text-xs">
+                      {userEmail}
+                    </span>
+                  ) : null}
+                </div>
+                <DropdownMenuSeparator />
+                {session.sessionId === "preview" ? (
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      className="cursor-pointer py-2"
+                      nativeButton={false}
+                      render={<Link href="/login" />}
+                    >
+                      Masuk Akun
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="cursor-pointer py-2"
+                      nativeButton={false}
+                      render={<Link href="/register" />}
+                    >
+                      Buat Akun
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                ) : (
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      className="cursor-pointer py-2"
+                      disabled={loggingOut}
+                      onClick={handleLogout}
+                      variant="destructive"
+                    >
+                      <HugeiconsIcon aria-hidden="true" icon={Logout01Icon} />
+                      <span>
+                        {loggingOut
+                          ? "Keluar..."
+                          : session.isGuest
+                            ? "Keluar dari mode tamu"
+                            : "Keluar"}
+                      </span>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                )}
+              </>
+            }
+            label={session.isGuest ? "Akun Tamu & Brand" : "Akun & Brand"}
+            onValueChange={handleBrandChange}
+            options={accountOptions}
+            placement="bottom"
+            value={activeSwitcherValue}
+          />
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>

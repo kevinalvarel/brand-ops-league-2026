@@ -49,6 +49,8 @@ export interface SidebarSwitcherProps {
   label?: string;
   /** Extra menu items under the options, such as "New project". */
   actions?: ReactNode;
+  /** Where the switcher sits in the sidebar, used to position its dropdown. */
+  placement?: "top" | "bottom";
 }
 
 export interface SidebarSearchProps {

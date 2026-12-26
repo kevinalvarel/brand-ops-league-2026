@@ -1,36 +1,53 @@
 import { Suspense } from "react";
 
-import { ModulePlaceholder } from "@/components/features/module-placeholder";
+import { LeadsWorkspace } from "@/components/features/leads-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getOptionalSession } from "@/lib/auth/session";
+import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
+import { getLeadsForBrand } from "@/lib/leads/queries";
 
-async function Content() {
+function LeadsSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-[460px] w-full rounded-xl" />
+    </div>
+  );
+}
+
+async function LeadsContent() {
   const session = await getOptionalSession();
-  const activeBrand =
-    session?.brands.find((b) => b.id === session.activeBrandId) ??
-    session?.brands[0] ??
-    null;
+  const activeBrand = getActiveBrand(session);
+
+  if (!session || !activeBrand) {
+    return (
+      <LeadsWorkspace
+        automationPaused={false}
+        brandName={null}
+        factsCount={0}
+        hasSession={false}
+        initialLeads={[]}
+      />
+    );
+  }
+
+  const data = await getLeadsForBrand(activeBrand.id);
 
   return (
-    <ModulePlaceholder
-      brandName={activeBrand?.name ?? null}
-      description="Impor CSV prospek, deduplikasi kontak, pencarian aman situs publik, skor prospek, dan draf outreach."
-      plannedItems={[
-        "Upload CSV prospek dengan deduplikasi di server Next.js",
-        "Safe scraper anti-SSRF dan kepatuhan robots.txt di /agent",
-        "Skor numerik beserta alasan terstruktur dan draf outreach",
-      ]}
-      stage="Tahap 3"
-      title="Lead Finder"
+    <LeadsWorkspace
+      automationPaused={activeBrand.automationPaused}
+      brandName={activeBrand.name}
+      factsCount={data.factsCount}
+      hasSession
+      initialLeads={data.leads}
+      initialTab="prospects"
     />
   );
 }
 
 export default function LeadsPage() {
   return (
-    <Suspense fallback={<div className="p-6"><Skeleton className="h-64 w-full max-w-3xl rounded-xl" /></div>}>
-      <Content />
+    <Suspense fallback={<LeadsSkeleton />}>
+      <LeadsContent />
     </Suspense>
   );
 }
-

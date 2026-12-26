@@ -1,36 +1,51 @@
 import { Suspense } from "react";
 
-import { ModulePlaceholder } from "@/components/features/module-placeholder";
+import { InboxWorkspace } from "@/components/features/inbox-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getOptionalSession } from "@/lib/auth/session";
+import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
+import { getInboxThreadsForBrand } from "@/lib/inbox/queries";
 
-async function Content() {
+function InboxSkeleton() {
+  return (
+    <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 sm:p-6 lg:grid-cols-[340px_1fr]">
+      <Skeleton className="h-[540px] w-full rounded-xl" />
+      <Skeleton className="h-[540px] w-full rounded-xl" />
+    </div>
+  );
+}
+
+async function InboxContent() {
   const session = await getOptionalSession();
-  const activeBrand =
-    session?.brands.find((b) => b.id === session.activeBrandId) ??
-    session?.brands[0] ??
-    null;
+  const activeBrand = getActiveBrand(session);
+
+  if (!session || !activeBrand) {
+    return (
+      <InboxWorkspace
+        automationPaused={false}
+        brandName={null}
+        hasSession={false}
+        initialThreads={[]}
+      />
+    );
+  }
+
+  const threads = await getInboxThreadsForBrand(activeBrand.id);
 
   return (
-    <ModulePlaceholder
-      brandName={activeBrand?.name ?? null}
-      description="Percakapan Email dan WhatsApp dengan klasifikasi risiko tiga tingkat (Aman, Sensitif, Berisiko), eskalasi, dan opt-out."
-      plannedItems={[
-        "Webhook Email & WhatsApp Business Platform (cek jendela 24 jam)",
-        "Routing otomatis server-side berdasarkan tingkat risiko",
-        "Badge sumber fakta pada balasan, tombol ambil alih, dan opt-out",
-      ]}
-      stage="Tahap 3"
-      title="Inbox"
+    <InboxWorkspace
+      automationPaused={activeBrand.automationPaused}
+      brandName={activeBrand.name}
+      hasSession
+      initialFilter="all"
+      initialThreads={threads}
     />
   );
 }
 
 export default function InboxPage() {
   return (
-    <Suspense fallback={<div className="p-6"><Skeleton className="h-64 w-full max-w-3xl rounded-xl" /></div>}>
-      <Content />
+    <Suspense fallback={<InboxSkeleton />}>
+      <InboxContent />
     </Suspense>
   );
 }
-

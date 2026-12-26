@@ -30,10 +30,24 @@ export const brands = pgTable(
     name: text("name").notNull(),
     logoUrl: text("logo_url"),
     bio: text("bio"),
+    industry: text("industry"),
+    companySize: text("company_size"),
+    websiteUrl: text("website_url"),
+    businessEmail: text("business_email"),
+    businessPhone: text("business_phone"),
+    location: text("location"),
+    targetAudience: text("target_audience"),
+    primaryChannels: jsonb("primary_channels")
+      .$type<string[]>()
+      .default([])
+      .notNull(),
     colors: jsonb("colors").$type<BrandColors>().default({}).notNull(),
     toneOfVoice: text("tone_of_voice"),
     automationPaused: boolean("automation_paused").default(false).notNull(),
     isGuestDemo: boolean("is_guest_demo").default(false).notNull(),
+    onboardingCompletedAt: timestamp("onboarding_completed_at", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

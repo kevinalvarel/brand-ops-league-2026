@@ -1,8 +1,9 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppShell } from "@/components/features/app-shell";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getOptionalSession } from "@/lib/auth/session";
+import { getOptionalSession, needsOnboarding } from "@/lib/auth/session";
 import type { SessionContext } from "@/lib/auth/types";
 
 const FALLBACK_GUEST_SESSION: SessionContext = {
@@ -32,6 +33,9 @@ async function WorkspaceShell({
   children: React.ReactNode;
 }) {
   const session = await getOptionalSession();
+  if (session && needsOnboarding(session)) {
+    redirect("/onboarding");
+  }
 
   return (
     <AppShell session={session ?? FALLBACK_GUEST_SESSION}>{children}</AppShell>

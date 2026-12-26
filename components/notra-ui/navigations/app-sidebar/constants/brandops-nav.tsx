@@ -64,8 +64,18 @@ export const BRANDOPS_NAV_GROUPS: readonly SidebarNavGroup[] = [
 export const BRANDOPS_DEFAULT_HREF = "/dashboard";
 
 export const BRANDOPS_PAGE_TITLES: Record<string, string> = Object.fromEntries(
-  BRANDOPS_NAV_GROUPS.flatMap((group) => [
-    [group.href, group.title],
-    ...(group.items ?? []).map((item) => [item.href, item.title]),
-  ])
+  BRANDOPS_NAV_GROUPS.map((group) => [group.href, group.title]),
 );
+
+export function resolveActiveNavHref(pathname: string): string {
+  const matched = BRANDOPS_NAV_GROUPS.find(
+    (group) =>
+      pathname === group.href || pathname.startsWith(`${group.href}/`),
+  );
+  return matched?.href ?? pathname;
+}
+
+export function resolvePageTitle(pathname: string): string {
+  const activeHref = resolveActiveNavHref(pathname);
+  return BRANDOPS_PAGE_TITLES[activeHref] ?? "Dashboard";
+}

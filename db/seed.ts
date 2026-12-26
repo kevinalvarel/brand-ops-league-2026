@@ -35,6 +35,7 @@ async function main() {
       await seedSyntheticBrand(tx, {
         ownerUserId: existing[0].id,
         isGuestDemo: true,
+        onboardingCompleted: true,
       });
     });
     console.log(`Seeded synthetic brand for existing user ${email}.`);
@@ -56,6 +57,7 @@ async function main() {
     await seedSyntheticBrand(tx, {
       ownerUserId: user.id,
       isGuestDemo: true,
+      onboardingCompleted: true,
     });
   });
 

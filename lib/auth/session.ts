@@ -118,19 +118,61 @@ export async function getAccessibleBrandsForSession(params: {
     return [];
   }
 
-  return db
+  const rows = await db
     .select({
       id: brands.id,
       name: brands.name,
       bio: brands.bio,
       logoUrl: brands.logoUrl,
+      industry: brands.industry,
+      companySize: brands.companySize,
+      websiteUrl: brands.websiteUrl,
+      businessEmail: brands.businessEmail,
+      businessPhone: brands.businessPhone,
+      location: brands.location,
+      targetAudience: brands.targetAudience,
+      primaryChannels: brands.primaryChannels,
+      colors: brands.colors,
       toneOfVoice: brands.toneOfVoice,
       automationPaused: brands.automationPaused,
       isGuestDemo: brands.isGuestDemo,
+      onboardingCompletedAt: brands.onboardingCompletedAt,
     })
     .from(brands)
     .where(ownershipCondition)
     .orderBy(asc(brands.createdAt));
+
+  return rows.map((row) => ({
+    ...row,
+    primaryChannels: Array.isArray(row.primaryChannels)
+      ? row.primaryChannels
+      : [],
+    colors: row.colors ?? {},
+    onboardingCompletedAt: row.onboardingCompletedAt
+      ? row.onboardingCompletedAt.toISOString()
+      : null,
+  }));
+}
+
+export function getActiveBrand(
+  session: SessionContext | null
+): AccessibleBrand | null {
+  if (!session) {
+    return null;
+  }
+  return (
+    session.brands.find((b) => b.id === session.activeBrandId) ??
+    session.brands[0] ??
+    null
+  );
+}
+
+export function needsOnboarding(session: SessionContext | null): boolean {
+  const activeBrand = getActiveBrand(session);
+  if (!activeBrand) {
+    return false;
+  }
+  return activeBrand.onboardingCompletedAt === null;
 }
 
 export async function getCurrentSession(): Promise<SessionContext | null> {

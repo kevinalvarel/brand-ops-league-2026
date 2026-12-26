@@ -22,6 +22,7 @@ export interface SeedSyntheticBrandOptions {
   ownerUserId?: string;
   guestSessionId?: string;
   isGuestDemo: boolean;
+  onboardingCompleted?: boolean;
 }
 
 export async function seedSyntheticBrand(
@@ -35,6 +36,15 @@ export async function seedSyntheticBrand(
       guestSessionId: options.guestSessionId ?? null,
       name: "NusaLogistik B2B",
       bio: "Layanan distribusi kargo dan pergudangan B2B antar-kota untuk distributor FMCG dan manufaktur ringan di Indonesia. (Data sintetis demo)",
+      industry: "logistik_distribusi",
+      companySize: "11-50",
+      websiteUrl: "https://contoh.nusalogistik.invalid",
+      businessEmail: "halo@contoh-nusalogistik.invalid",
+      businessPhone: "+622150000100",
+      location: "Bekasi, Jawa Barat",
+      targetAudience:
+        "Distributor FMCG dan manufaktur ringan skala menengah di koridor Jakarta, Bandung, Semarang, dan Surabaya.",
+      primaryChannels: ["linkedin", "instagram", "whatsapp", "email"],
       colors: {
         primary: "#171717",
         secondary: "#525252",
@@ -44,6 +54,7 @@ export async function seedSyntheticBrand(
         "Lugas, berbasis data operasional, ramah bisnis B2B, menghindari janji berlebihan.",
       automationPaused: false,
       isGuestDemo: options.isGuestDemo,
+      onboardingCompletedAt: options.onboardingCompleted ? new Date() : null,
     })
     .returning({ id: brands.id });
 
@@ -100,11 +111,22 @@ export async function seedSyntheticBrand(
         sourceUrl: "https://contoh.nusalogistik.invalid/gudang",
         version: 1,
       },
+      {
+        brandId,
+        category: "harga",
+        key: "diskon_kontrak_tahunan",
+        value:
+          "Untuk komitmen di atas 10 ton/bulan, tersedia potongan kontrak tahunan sebesar 8% dari tarif reguler Rp 4.500/kg.",
+        sourceUrl: "https://contoh.nusalogistik.invalid/kontrak-tahunan",
+        version: 2,
+      },
     ])
     .returning();
 
   const priceFact = insertedFacts[0];
   const slaFact = insertedFacts[1];
+  const hoursFact = insertedFacts[2];
+  const annualDiscountFact = insertedFacts[6];
 
   const [campaign] = await tx
     .insert(campaigns)
@@ -170,7 +192,7 @@ export async function seedSyntheticBrand(
     },
   ]);
 
-  const linkCode = `demo-${randomBytes(4).toString("hex")}`;
+  const linkCode = `pallet-jw-${randomBytes(3).toString("hex")}`;
   const [attrLink] = await tx
     .insert(attributionLinks)
     .values({
@@ -178,34 +200,45 @@ export async function seedSyntheticBrand(
       draftId: draft1.id,
       code: linkCode,
       targetUrl: "https://contoh.nusalogistik.invalid/konsultasi",
-      clicks: 0,
+      clicks: 4,
     })
     .returning();
 
-  const [lead1] = await tx
+  const [lead1, lead2, lead3] = await tx
     .insert(leads)
     .values([
       {
         brandId,
         attributionLinkId: attrLink.id,
-        companyName: "PT Contoh Distribusi Pangan",
-        contactEmail: "pengadaan@contoh-pangan.invalid",
+        companyName: "CV Karya Logam",
+        contactEmail: "pengadaan@contoh-karyalogam.invalid",
         contactPhone: "+620000000101",
-        sourceUrl: "https://contoh-pangan.invalid",
-        score: 82,
+        sourceUrl: "https://contoh-karyalogam.invalid",
+        score: 88,
         scoreReason:
-          "Data sintetis: kebutuhan pengiriman pallet rutin lintas Jawa di atas 300 kg/minggu.",
+          "Data sintetis: kebutuhan kontrak rutin 12 ton/bulan rute Jakarta sampai Surabaya.",
       },
       {
         brandId,
         attributionLinkId: null,
-        companyName: "CV Sintetis Kemasan Nusantara",
-        contactEmail: "ops@contoh-kemasan.invalid",
+        companyName: "UD Maju Bersama",
+        contactEmail: "ops@contoh-majubersama.invalid",
         contactPhone: "+620000000102",
-        sourceUrl: "https://contoh-kemasan.invalid",
-        score: 64,
+        sourceUrl: "https://contoh-majubersama.invalid",
+        score: 52,
         scoreReason:
-          "Data sintetis: fokus distribusi regional Bandung dan sekitarnya.",
+          "Data sintetis: terdapat keluhan keterlambatan surat jalan yang perlu eskalasi manusia.",
+      },
+      {
+        brandId,
+        attributionLinkId: null,
+        companyName: "PT Mitra Pangan",
+        contactEmail: "logistik@contoh-mitrapangan.invalid",
+        contactPhone: "+620000000103",
+        sourceUrl: "https://contoh-mitrapangan.invalid",
+        score: 76,
+        scoreReason:
+          "Data sintetis: menanyakan jam operasional gudang Cikarang dan Bekasi.",
       },
     ])
     .returning();
@@ -219,48 +252,111 @@ export async function seedSyntheticBrand(
     status: "open",
   });
 
-  const [conversation] = await tx
+  const nowMs = Date.now();
+  const fiveHoursAgo = new Date(nowMs - 1000 * 60 * 60 * 5);
+  const sevenHoursAgo = new Date(nowMs - 1000 * 60 * 60 * 7);
+  const tenHoursAgo = new Date(nowMs - 1000 * 60 * 60 * 10);
+
+  const [convSensitif, convBerisiko, convAman] = await tx
     .insert(conversations)
-    .values({
-      brandId,
-      leadId: lead1.id,
-      channel: "whatsapp",
-      optOut: false,
-      automationEnabled: true,
-      escalatedToHuman: false,
-      lastInboundAt: new Date(),
-    })
+    .values([
+      {
+        brandId,
+        leadId: lead1.id,
+        channel: "whatsapp",
+        optOut: false,
+        automationEnabled: true,
+        escalatedToHuman: false,
+        lastInboundAt: fiveHoursAgo,
+        updatedAt: fiveHoursAgo,
+      },
+      {
+        brandId,
+        leadId: lead2.id,
+        channel: "whatsapp",
+        optOut: false,
+        automationEnabled: false,
+        escalatedToHuman: true,
+        lastInboundAt: sevenHoursAgo,
+        updatedAt: sevenHoursAgo,
+      },
+      {
+        brandId,
+        leadId: lead3.id,
+        channel: "whatsapp",
+        optOut: false,
+        automationEnabled: true,
+        escalatedToHuman: false,
+        lastInboundAt: tenHoursAgo,
+        updatedAt: tenHoursAgo,
+      },
+    ])
     .returning();
 
   await tx.insert(messages).values([
     {
       brandId,
-      conversationId: conversation.id,
+      conversationId: convSensitif.id,
       direction: "inbound",
-      body: "Halo, jam operasional pengiriman gudang Bekasi sampai jam berapa ya?",
-      riskLevel: "aman",
-      factIds: [insertedFacts[2].id],
+      body: "Halo tim NusaLogistik, kalau kami kontrak rutin 12 ton per bulan rute Jakarta-Surabaya, apakah ada harga khusus?",
+      riskLevel: "sensitif",
+      factIds: [annualDiscountFact.id],
+      createdAt: fiveHoursAgo,
     },
     {
       brandId,
-      conversationId: conversation.id,
+      conversationId: convBerisiko.id,
+      direction: "inbound",
+      body: "Komplain keterlambatan surat jalan pengiriman kemarin belum diterima gudang tujuan. Mohon segera ditindaklanjuti tim terkait.",
+      riskLevel: "berisiko",
+      factIds: [],
+      createdAt: sevenHoursAgo,
+    },
+    {
+      brandId,
+      conversationId: convAman.id,
+      direction: "inbound",
+      body: "Halo, jam operasional pengiriman gudang Cikarang sampai jam berapa ya?",
+      riskLevel: "aman",
+      factIds: [hoursFact.id],
+      createdAt: tenHoursAgo,
+    },
+    {
+      brandId,
+      conversationId: convAman.id,
       direction: "outbound",
       body: "Halo. Jam operasional kami Senin sampai Sabtu, 08.00 sampai 18.00 WIB. Jadwal muat darurat tersedia lewat perjanjian.",
       riskLevel: "aman",
-      factIds: [insertedFacts[2].id],
+      factIds: [hoursFact.id],
+      idempotencyKey: `seed-aman-${convAman.id}`,
+      createdAt: new Date(tenHoursAgo.getTime() + 20 * 1000),
     },
   ]);
 
-  await tx.insert(approvalRequests).values({
-    brandId,
-    actionType: "publish_post",
-    payloadJson: {
-      draftId: draft1.id,
-      channel: "linkedin",
-      summary: "Persetujuan terbit draf edukasi tarif pallet koridor Jawa (data sintetis)",
+  await tx.insert(approvalRequests).values([
+    {
+      brandId,
+      actionType: "publish_post",
+      payloadJson: {
+        draftId: draft1.id,
+        channel: "linkedin",
+        summary:
+          "Persetujuan terbit draf edukasi tarif pallet koridor Jawa (data sintetis)",
+      },
+      status: "pending",
     },
-    status: "pending",
-  });
+    {
+      brandId,
+      actionType: "send_message",
+      payloadJson: {
+        conversationId: convSensitif.id,
+        body: "Untuk komitmen di atas 10 ton/bulan, tersedia potongan kontrak tahunan sebesar 8% dari tarif reguler Rp 4.500/kg. Apakah kami boleh menjadwalkan panggilan singkat besok pukul 10.00 WIB?",
+        riskLevel: "sensitif",
+        factIds: [annualDiscountFact.id],
+      },
+      status: "pending",
+    },
+  ]);
 
   await tx.insert(executionTraces).values({
     brandId,
@@ -270,7 +366,7 @@ export async function seedSyntheticBrand(
     outputJson: {
       factsSeeded: insertedFacts.length,
       draftsSeeded: 2,
-      leadsSeeded: 2,
+      leadsSeeded: 3,
     },
     latencyMs: 0,
   });

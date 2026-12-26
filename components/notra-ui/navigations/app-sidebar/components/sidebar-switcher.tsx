@@ -33,11 +33,20 @@ export function SidebarSwitcher({
   onValueChange,
   label = "Projects",
   actions,
+  placement = "top",
 }: SidebarSwitcherProps) {
+  const { isMobile, state } = useSidebar();
   const active = options.find((option) => option.value === value) ?? options[0];
   if (!active) {
     return null;
   }
+
+  const side =
+    placement === "bottom"
+      ? state === "collapsed" && !isMobile
+        ? "right"
+        : "top"
+      : undefined;
 
   return (
     <SidebarMenu>
@@ -68,7 +77,12 @@ export function SidebarSwitcher({
               icon={UnfoldMoreIcon}
             />
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="min-w-56" align="start">
+          <DropdownMenuContent
+            className="min-w-60"
+            align="start"
+            side={side}
+            sideOffset={placement === "bottom" ? 6 : undefined}
+          >
             <DropdownMenuGroup>
               <DropdownMenuLabel>{label}</DropdownMenuLabel>
               <DropdownMenuRadioGroup

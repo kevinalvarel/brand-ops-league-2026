@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json(
       { error: "Body JSON tidak valid." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
         error: "Validasi gagal.",
         fieldErrors: parsed.error.flatten().fieldErrors,
       },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json(
       { error: "Email atau password tidak sesuai." },
-      { status: 401 }
+      { status: 401 },
     );
   }
 
@@ -54,12 +54,15 @@ export async function POST(request: Request) {
   if (!valid) {
     return NextResponse.json(
       { error: "Email atau password tidak sesuai." },
-      { status: 401 }
+      { status: 401 },
     );
   }
 
   const [firstBrand] = await db
-    .select({ id: brands.id })
+    .select({
+      id: brands.id,
+      onboardingCompletedAt: brands.onboardingCompletedAt,
+    })
     .from(brands)
     .where(eq(brands.ownerUserId, user.id))
     .orderBy(asc(brands.createdAt))
@@ -70,6 +73,6 @@ export async function POST(request: Request) {
   return NextResponse.json({
     user: { id: user.id, name: user.name, email: user.email },
     activeBrandId: firstBrand?.id ?? null,
+    requiresOnboarding: !firstBrand?.onboardingCompletedAt,
   });
 }
-

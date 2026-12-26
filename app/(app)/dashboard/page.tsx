@@ -1,9 +1,11 @@
 import { asc, desc, eq } from "drizzle-orm";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { OAuthVaultCard } from "@/components/features/oauth-vault-card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -22,6 +24,11 @@ import {
   leads,
 } from "@/db/schema";
 import { getOptionalSession } from "@/lib/auth/session";
+import {
+  getChannelLabel,
+  getCompanySizeLabel,
+  getIndustryLabel,
+} from "@/lib/validations/onboarding";
 
 function DashboardSkeleton() {
   return (
@@ -146,33 +153,75 @@ async function DashboardContent() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-semibold tracking-tight">
-            {activeBrand.name}
-          </h2>
-          {activeBrand.isGuestDemo ? (
-            <Badge variant="outline">Data Sintetis Demo</Badge>
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold tracking-tight">
+              {activeBrand.name}
+            </h2>
+            {activeBrand.industry ? (
+              <Badge variant="secondary">
+                {getIndustryLabel(activeBrand.industry)}
+              </Badge>
+            ) : null}
+            {activeBrand.isGuestDemo ? (
+              <Badge variant="outline">Data Sintetis Demo</Badge>
+            ) : null}
+            <Badge
+              variant={activeBrand.automationPaused ? "destructive" : "secondary"}
+            >
+              {activeBrand.automationPaused
+                ? "Otomatisasi Ditahan"
+                : "Otomatisasi Aktif"}
+            </Badge>
+          </div>
+          {activeBrand.bio ? (
+            <p className="text-muted-foreground max-w-3xl text-sm leading-relaxed">
+              {activeBrand.bio}
+            </p>
           ) : null}
-          <Badge
-            variant={activeBrand.automationPaused ? "destructive" : "secondary"}
-          >
-            {activeBrand.automationPaused
-              ? "Otomatisasi Ditahan"
-              : "Otomatisasi Aktif"}
-          </Badge>
-        </div>
-        {activeBrand.bio ? (
-          <p className="text-muted-foreground max-w-3xl text-sm leading-relaxed">
-            {activeBrand.bio}
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            {activeBrand.companySize ? (
+              <span>Tim: {getCompanySizeLabel(activeBrand.companySize)}</span>
+            ) : null}
+            {activeBrand.location ? (
+              <span>Lokasi: {activeBrand.location}</span>
+            ) : null}
+            {activeBrand.primaryChannels.length > 0 ? (
+              <span>
+                Kanal:{" "}
+                {activeBrand.primaryChannels.map(getChannelLabel).join(", ")}
+              </span>
+            ) : null}
+          </div>
+          <p className="text-muted-foreground text-xs">
+            Ringkasan langsung dari PostgreSQL: {facts.length} fakta Brand Hub,{" "}
+            {drafts.length} draf konten, {leadRows.length} prospek,{" "}
+            {conversationRows.length} percakapan, {waitingApprovalCount}{" "}
+            persetujuan menunggu.
           </p>
-        ) : null}
-        <p className="text-muted-foreground text-xs">
-          Ringkasan langsung dari PostgreSQL: {facts.length} fakta Brand Hub,{" "}
-          {drafts.length} draf konten, {leadRows.length} prospek,{" "}
-          {conversationRows.length} percakapan, {waitingApprovalCount}{" "}
-          persetujuan menunggu.
-        </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button
+            className="min-h-11 sm:min-h-9"
+            nativeButton={false}
+            render={<Link href="/brand-hub/profile" />}
+            size="sm"
+            variant="outline"
+          >
+            Buka Brand Hub
+          </Button>
+          <Button
+            className="min-h-11 sm:min-h-9"
+            nativeButton={false}
+            render={<Link href="/onboarding?edit=1" />}
+            size="sm"
+            variant="ghost"
+          >
+            Ubah Profil
+          </Button>
+        </div>
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">

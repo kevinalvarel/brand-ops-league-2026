@@ -8,6 +8,13 @@
       "when": 1798262506187,
       "tag": "0000_bouncy_nomad",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798276302667,
+      "tag": "0001_omniscient_menace",
+      "breakpoints": true
     }
   ]
 }

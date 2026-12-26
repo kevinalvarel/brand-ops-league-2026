@@ -32,14 +32,20 @@ export function GuestEntryButton({
     setError(null);
     try {
       const response = await fetch("/api/auth/guest", { method: "POST" });
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+        requiresOnboarding?: boolean;
+      } | null;
+
       if (!response.ok) {
-        const data = (await response.json().catch(() => null)) as {
-          error?: string;
-        } | null;
         setError(data?.error ?? "Gagal memulai mode tamu. Coba lagi.");
         return;
       }
-      router.push(resolveSafeRedirect(redirectTo));
+      router.push(
+        data?.requiresOnboarding
+          ? "/onboarding"
+          : resolveSafeRedirect(redirectTo)
+      );
       router.refresh();
     } catch {
       setError("Koneksi ke server terputus. Periksa server lalu coba lagi.");

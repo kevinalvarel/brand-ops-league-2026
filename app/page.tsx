@@ -50,7 +50,8 @@ export default function HomePage() {
           </div>
           <p className="text-muted-foreground text-xs">
             Mode tamu membuat salinan terisolasi data sintetis NusaLogistik B2B
-            di PostgreSQL. Perubahan Anda tidak memengaruhi sesi pengunjung lain.
+            di PostgreSQL. Perubahan Anda tidak memengaruhi sesi pengunjung
+            lain.
           </p>
         </section>
 

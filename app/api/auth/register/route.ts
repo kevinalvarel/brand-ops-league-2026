@@ -57,10 +57,11 @@ export async function POST(request: Request) {
       .insert(brands)
       .values({
         ownerUserId: user.id,
-        name: `Brand ${name}`,
-        bio: "Profil brand awal. Lengkapi detail produk, harga, dan FAQ di Brand Hub.",
+        name: `Perusahaan ${name}`,
+        bio: null,
         automationPaused: false,
         isGuestDemo: false,
+        onboardingCompletedAt: null,
       })
       .returning({ id: brands.id });
 
@@ -70,7 +71,11 @@ export async function POST(request: Request) {
   await createUserSession(created.user.id, created.brandId);
 
   return NextResponse.json(
-    { user: created.user, activeBrandId: created.brandId },
+    {
+      user: created.user,
+      activeBrandId: created.brandId,
+      requiresOnboarding: true,
+    },
     { status: 201 }
   );
 }

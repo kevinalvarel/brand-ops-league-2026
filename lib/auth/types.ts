@@ -1,3 +1,5 @@
+import type { BrandColors } from "@/db/schema/brands";
+
 export interface SessionUser {
   id: string;
   name: string;
@@ -9,9 +11,19 @@ export interface AccessibleBrand {
   name: string;
   bio: string | null;
   logoUrl: string | null;
+  industry: string | null;
+  companySize: string | null;
+  websiteUrl: string | null;
+  businessEmail: string | null;
+  businessPhone: string | null;
+  location: string | null;
+  targetAudience: string | null;
+  primaryChannels: string[];
+  colors: BrandColors;
   toneOfVoice: string | null;
   automationPaused: boolean;
   isGuestDemo: boolean;
+  onboardingCompletedAt: string | null;
 }
 
 export interface SessionContext {
@@ -22,4 +34,3 @@ export interface SessionContext {
   brands: AccessibleBrand[];
   activeBrandId: string | null;
 }
-

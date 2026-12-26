@@ -10,6 +10,7 @@ export async function POST() {
         isGuest: true,
         activeBrandId: result.brandId,
         expiresAt: result.expiresAt.toISOString(),
+        requiresOnboarding: true,
       },
       { status: 201 }
     );

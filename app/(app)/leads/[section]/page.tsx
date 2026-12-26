@@ -1,0 +1,78 @@
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+import {
+  type LeadsTabKey,
+  LeadsWorkspace,
+} from "@/components/features/leads-workspace";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
+import { getLeadsForBrand } from "@/lib/leads/queries";
+
+const SECTION_TAB_MAP: Record<string, LeadsTabKey> = {
+  prospects: "prospects",
+  import: "import",
+  scrape: "scrape",
+};
+
+function LeadsSectionSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-[460px] w-full rounded-xl" />
+    </div>
+  );
+}
+
+async function LeadsSectionContent({
+  sectionPromise,
+}: {
+  sectionPromise: Promise<{ section: string }>;
+}) {
+  const { section } = await sectionPromise;
+  const initialTab = SECTION_TAB_MAP[section];
+  if (!initialTab) {
+    notFound();
+  }
+
+  const session = await getOptionalSession();
+  const activeBrand = getActiveBrand(session);
+
+  if (!session || !activeBrand) {
+    return (
+      <LeadsWorkspace
+        automationPaused={false}
+        brandName={null}
+        factsCount={0}
+        hasSession={false}
+        initialLeads={[]}
+        initialTab={initialTab}
+      />
+    );
+  }
+
+  const data = await getLeadsForBrand(activeBrand.id);
+
+  return (
+    <LeadsWorkspace
+      automationPaused={activeBrand.automationPaused}
+      brandName={activeBrand.name}
+      factsCount={data.factsCount}
+      hasSession
+      initialLeads={data.leads}
+      initialTab={initialTab}
+    />
+  );
+}
+
+export default function LeadsSectionPage({
+  params,
+}: {
+  params: Promise<{ section: string }>;
+}) {
+  return (
+    <Suspense fallback={<LeadsSectionSkeleton />}>
+      <LeadsSectionContent sectionPromise={params} />
+    </Suspense>
+  );
+}

@@ -1,11 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 256" width="800" height="256" role="img" aria-labelledby="title">
   <title id="title">BrandOps</title>
-  <g id="symbol" fill="#111111" transform="translate(-12,0)">
-    <rect x="44" y="28" width="44" height="200"/>
-    <circle cx="152" cy="72" r="46"/>
-    <path d="M106 136 H166 A46 46 0 0 1 166 228 H106 Z"/>
+  <g id="symbol" fill="#111111" transform="translate(-11,7)">
+    <path fill-rule="evenodd" d="M35 32 H65 V107.63 A54 54 0 0 1 128 118.65 A54 54 0 1 1 128 193.35 A54 54 0 0 1 35 156 Z M89 132 A24 24 0 1 0 89 180 A24 24 0 1 0 89 132 Z M167 132 A24 24 0 1 0 167 180 A24 24 0 1 0 167 132 Z"/>
   </g>
   <g id="wordmark" fill="#111111">
-    <text x="256" y="168" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="112" font-weight="600" letter-spacing="-2.5">BrandOps</text>
+    <text x="252" y="168" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="112" font-weight="600" letter-spacing="-2.5">BrandOps</text>
   </g>
 </svg>

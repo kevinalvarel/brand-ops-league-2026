@@ -44,15 +44,17 @@ function LoginForm() {
         body: JSON.stringify(values),
       });
 
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+        requiresOnboarding?: boolean;
+      } | null;
+
       if (!response.ok) {
-        const data = (await response.json().catch(() => null)) as {
-          error?: string;
-        } | null;
         setServerError(data?.error ?? "Gagal masuk. Periksa kembali akun Anda.");
         return;
       }
 
-      router.push(nextPath);
+      router.push(data?.requiresOnboarding ? "/onboarding" : nextPath);
       router.refresh();
     } catch {
       setServerError("Koneksi ke server terputus. Silakan coba lagi.");
