@@ -11,7 +11,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "db:seed": "tsx db/seed.ts"
+    "db:seed": "tsx db/seed.ts",
+    "db:seed:reset": "tsx db/seed.ts -- --reset",
+    "benchmark:prd": "tsx scripts/benchmark-prd.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

@@ -100,6 +100,8 @@ export function OnboardingWizard({
   const [stepIndex, setStepIndex] = useState(0);
   const [stepErrors, setStepErrors] = useState<Record<number, boolean>>({});
   const [serverError, setServerError] = useState<string | null>(null);
+  const [extractingUrl, setExtractingUrl] = useState(false);
+  const [extractNotice, setExtractNotice] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -198,7 +200,81 @@ export function OnboardingWizard({
     reset(SYNTHETIC_ONBOARDING_PRESET);
     setStepErrors({});
     setServerError(null);
+    setExtractNotice(null);
     setLiveAnnouncement("Data contoh NusaLogistik B2B dimuat ulang.");
+  }
+
+  async function handleExtractFromUrl() {
+    const rawUrl = (watchedValues.websiteUrl ?? "").trim();
+    if (!rawUrl) {
+      setServerError("Masukkan URL situs web perusahaan terlebih dahulu.");
+      return;
+    }
+    setExtractingUrl(true);
+    setServerError(null);
+    setExtractNotice(null);
+    try {
+      const response = await fetch("/api/brands/extract-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ websiteUrl: rawUrl }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+        profile?: {
+          name: string;
+          industry: OnboardingInput["industry"];
+          bio: string;
+          targetAudience: string;
+          primaryProduct: string;
+          pricingInfo: string;
+          operationalHours: string;
+          businessEmail: string;
+          businessPhone: string;
+        };
+        facts?: OnboardingInput["additionalFacts"];
+        mode?: string;
+      } | null;
+
+      if (!response.ok || !data?.profile) {
+        setServerError(data?.error ?? "Gagal mengekstrak data dari URL situs.");
+        return;
+      }
+
+      setValue("name", data.profile.name, { shouldValidate: true });
+      setValue("industry", data.profile.industry, { shouldValidate: true });
+      setValue("bio", data.profile.bio, { shouldValidate: true });
+      setValue("targetAudience", data.profile.targetAudience, {
+        shouldValidate: true,
+      });
+      setValue("primaryProduct", data.profile.primaryProduct, {
+        shouldValidate: true,
+      });
+      if (data.profile.pricingInfo) {
+        setValue("pricingInfo", data.profile.pricingInfo);
+      }
+      if (data.profile.operationalHours) {
+        setValue("operationalHours", data.profile.operationalHours);
+      }
+      if (data.profile.businessEmail) {
+        setValue("businessEmail", data.profile.businessEmail);
+      }
+      if (data.profile.businessPhone) {
+        setValue("businessPhone", data.profile.businessPhone);
+      }
+      if (Array.isArray(data.facts) && data.facts.length > 0) {
+        setValue("additionalFacts", data.facts.slice(0, 5));
+      }
+
+      setExtractNotice(
+        `Profil dan ${data.facts?.length ?? 0} kandidat fakta awal berhasil diimpor (${data.mode === "agent_gemini" ? "Gemini AI" : "Fallback"}). Tinjau sebelum menyimpan.`,
+      );
+      setLiveAnnouncement("Kandidat profil dan fakta awal berhasil diekstrak dari URL.");
+    } catch {
+      setServerError("Koneksi terputus saat mengekstrak URL situs.");
+    } finally {
+      setExtractingUrl(false);
+    }
   }
 
   async function handleLogout() {
@@ -527,30 +603,48 @@ export function OnboardingWizard({
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="onb-website">Situs web perusahaan</Label>
-                  <Input
-                    aria-describedby={
-                      errors.websiteUrl
-                        ? "onb-website-error"
-                        : "onb-website-hint"
-                    }
-                    aria-invalid={Boolean(errors.websiteUrl)}
-                    autoCapitalize="none"
-                    autoComplete="url"
-                    autoCorrect="off"
-                    className="h-11 md:h-10"
-                    enterKeyHint="next"
-                    id="onb-website"
-                    placeholder="https://perusahaan.id"
-                    spellCheck={false}
-                    type="url"
-                    {...register("websiteUrl")}
-                  />
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      aria-describedby={
+                        errors.websiteUrl
+                          ? "onb-website-error"
+                          : "onb-website-hint"
+                      }
+                      aria-invalid={Boolean(errors.websiteUrl)}
+                      autoCapitalize="none"
+                      autoComplete="url"
+                      autoCorrect="off"
+                      className="h-11 flex-1 md:h-10"
+                      enterKeyHint="next"
+                      id="onb-website"
+                      placeholder="https://perusahaan.id"
+                      spellCheck={false}
+                      type="url"
+                      {...register("websiteUrl")}
+                    />
+                    <Button
+                      className="min-h-11 shrink-0 md:min-h-10"
+                      disabled={extractingUrl}
+                      onClick={() => void handleExtractFromUrl()}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      {extractingUrl ? "Mengekstrak..." : "Impor dari URL"}
+                    </Button>
+                  </div>
                   <p
                     className="text-muted-foreground text-xs"
                     id="onb-website-hint"
                   >
-                    Opsional. Dipakai sebagai rujukan sumber fakta awal.
+                    Opsional. Isi URL publik untuk mengekstrak profil &amp; fakta
+                    awal secara aman (patuh robots.txt &amp; anti-SSRF).
                   </p>
+                  {extractNotice ? (
+                    <p className="text-emerald-700 dark:text-emerald-400 text-xs">
+                      {extractNotice}
+                    </p>
+                  ) : null}
                   {errors.websiteUrl ? (
                     <p
                       className="text-destructive text-xs"

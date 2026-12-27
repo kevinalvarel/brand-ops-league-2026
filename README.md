@@ -1,12 +1,12 @@
 # BrandOps
 
-**Agen Pemasaran dan Penjualan B2B** — Tech League 2026 (Software Development).
+**Agen Pemasaran dan Penjualan B2B** (Tech League 2026, Software Development).
 
 BrandOps adalah aplikasi web berbasis agen AI untuk pengelola pemasaran bisnis jasa B2B kecil yang menjalankan siklus konten, prospek, percakapan, hingga analisis dengan **persetujuan manusia pada setiap aksi berisiko**.
 
 Dua janji utama BrandOps:
 1. **Klaim Berbukti:** Setiap klaim pada konten, email, dan balasan dapat dilacak ke fakta di **Brand Hub**. Saat satu fakta berubah (misalnya harga), seluruh draf dan jadwal yang memakai fakta lama otomatis ditahan.
-2. **Jejak Konten Organik ke Transaksi:** Setiap prospek dan status transaksinya dapat dilacak kembali ke konten organik atau sumber yang membawanya lewat tautan berkode.
+2. **Jejak Konten Organik ke Transaksi:** Setiap prospek dan status transaksinya dapat dilacak kembali ke konten organik atau sumber yang membawanya lewat tautan berkode `/r/[code]`.
 
 ---
 
@@ -14,14 +14,14 @@ Dua janji utama BrandOps:
 
 | Modul / Fitur | Ringkasan Kemampuan |
 | --- | --- |
-| **Brand Hub** | Menyimpan profil brand, produk, harga, FAQ, gaya bahasa, sumber fakta, versi pembaruan, dan deteksi perbedaan antarprofil. |
-| **Cek Klaim** | Menandai setiap klaim sebagai `bersumber`, `kedaluwarsa`, atau `tanpa_sumber`. Mengunci publikasi jika masih ada klaim bermasalah. |
-| **Content Studio** | Membuat kalender konten, caption, dan gambar generatif (via *job queue* dengan status terlihat). |
-| **Publisher** | Pratinjau per platform, koneksi OAuth terenkripsi, unggah langsung/terjadwal ke 1 kanal nyata dengan *idempotency key* (anti unggahan ganda). |
-| **Lead Finder** | Impor CSV & ekstraksi kontak bisnis publik (*safe scraper* patuh `robots.txt` + anti-SSRF), skor prospek beserta alasan, dan draf *outreach*. |
-| **Inbox Agent** | Klasifikasi pesan masuk Email & WhatsApp dalam 3 tingkat (`Aman` balas otomatis ≤ 30 dtk, `Sensitif` jadi draf persetujuan, `Berisiko` eskalasi ke manusia) + kepatuhan jendela 24 jam WhatsApp. |
-| **Analyst & Atribusi** | Tautan berkode (`/r/[code]`) menghubungkan konten organik → percakapan → prospek → status transaksi, disertai dasar saran revisi rencana. |
-| **Panel Persetujuan & Tombol Krisis** | Guardrail *server-side* untuk semua aksi berisiko, *execution trace* seluruh pemanggilan tool, dan satu tombol untuk menahan semua otomatisasi. |
+| **Brand Hub** | Menyimpan profil brand, produk, harga, FAQ, gaya bahasa, sumber fakta, versi pembaruan, ekstraksi kandidat fakta dari URL, dan deteksi perbedaan antarprofil. |
+| **Cek Klaim** | Menandai setiap klaim sebagai `bersumber`, `kedaluwarsa`, atau `tanpa_sumber` via Gemini AI + verifikasi server-side. Mengunci publikasi jika masih ada klaim bermasalah. |
+| **Content Studio** | Kalender konten, editor caption, 3 variasi caption berbasis Brand Hub, dan pembuatan aset gambar generatif (Gemini Image + pelacakan status di Upstash Redis). |
+| **Publisher** | Pratinjau per platform, koneksi OAuth terenkripsi AES-256-GCM, unggah langsung/terjadwal dengan `idempotency_key` dan *exponential backoff*. |
+| **Lead Finder** | Impor CSV, ekstraksi kontak bisnis publik lewat layanan Python `/scraper` (patuh `robots.txt` + anti-SSRF), skor prospek ICP oleh AI, dan draf *outreach*. |
+| **Inbox Agent** | Klasifikasi pesan masuk Email & WhatsApp dalam 3 tingkat (`Aman` balas otomatis <= 30 dtk, `Sensitif` jadi draf persetujuan, `Berisiko` eskalasi ke manusia) dengan isolasi *prompt injection* dan kepatuhan jendela 24 jam WhatsApp. |
+| **Analyst & Atribusi** | Tautan berkode (`/r/[code]`) menghubungkan konten organik -> percakapan -> prospek -> status transaksi (`open`/`won`/`lost`), disertai rekomendasi revisi kampanye berbasis data oleh Gemini AI. |
+| **Panel Persetujuan & Tombol Krisis** | Guardrail *server-side* untuk semua aksi berisiko, *execution trace* seluruh pemanggilan tool, dan satu tombol krisis untuk menahan semua otomatisasi. |
 
 ---
 
@@ -29,17 +29,22 @@ Dua janji utama BrandOps:
 
 Proyek ini disusun sebagai **monorepo hybrid**:
 
-- **Root (`Next.js Fullstack`):** Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4, **shadcn/ui (Base UI)**, **React Hook Form + Zod**, dan **Drizzle ORM** — menangani UI, Auth & Mode Tamu (data sintetis), CRUD Brand Hub, OAuth Token Vault, Guardrail Persetujuan, Webhook, Publisher, dan Redirect Atribusi.
-- **`/agent` (`AI Agent Service`):** Python, **FastAPI**, **Pydantic v2**, dan **Redis Worker** — menangani orkestrasi tool AI (Gemini API), Cek Klaim, klasifikasi Inbox, *safe scraper*, serta *job queue* media dan jadwal unggah.
-- **Database:** **Neon Serverless PostgreSQL** (berbagi database dengan isolasi per `brand_id`).
+- **Root (`Next.js Fullstack + AI Agents`):** Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4, **shadcn/ui (Base UI)**, **React Hook Form + Zod**, **Drizzle ORM**, dan **AI Agents native (`lib/agents/*` memanggil Gemini API langsung)** untuk UI, Auth & Mode Tamu, CRUD Brand Hub, OAuth Vault, Guardrail Persetujuan, Webhook, Publisher, Atribusi `/r/[code]`, serta seluruh orkestrasi AI.
+- **`/scraper` (`Python Safe Scraper Service`):** Python 3.12+, **FastAPI**, **Pydantic v2**, `httpx`, dan BeautifulSoup khusus untuk *safe web scraping* (`X-Internal-Secret`, DNS anti-SSRF, `robots.txt`, ekstraksi HTML kontak & profil perusahaan). Bersifat *stateless* tanpa koneksi database langsung.
+- **Data & Infra Serverless:** **Neon Serverless PostgreSQL** dan **Upstash Redis Serverless (REST API)** untuk *rate limit*, kuota tamu, dan status media job.
 
 ```text
 brand-ops/
 ├── app/              # Next.js App Router (UI + Core API Route Handlers + /r/[code])
-├── components/       # Komponen shadcn/ui (Base UI), form RHF+Zod, dan komponen fitur
-├── db/               # Skema Drizzle ORM, migrasi, dan seeder data sintetis
-├── lib/              # Skema Zod bersama, guardrail server-side, enkripsi OAuth, agent client
-├── agent/            # Service Python FastAPI + Pydantic + Redis Worker (khusus AI Agent)
+├── components/       # Komponen shadcn/ui (Base UI), form RHF+Zod, dan workspace modul
+├── db/               # Skema Drizzle ORM, migrasi, dan seeder data sintetis juri
+├── lib/
+│   ├── agents/       # AI Agents Next.js (Gemini client, planner, claim-checker, asset, inbox, scorer, analyst, extractor)
+│   ├── guardrails/   # Engine guardrail server-side (Crisis, Claim, Opt-out, WA 24h, Publish backoff)
+│   ├── scraper-client.ts # Typed HTTP client ke Python /scraper (+ fallback lokal)
+│   └── validations/  # Skema Zod bersama (form client, API server, structured output AI)
+├── scraper/          # Service Python FastAPI khusus Safe Web Scraping (Dockerfile & render.yaml)
+├── scripts/          # Skrip benchmark metrik PRD (scripts/benchmark-prd.ts)
 └── docs/             # PRD, Arsitektur, Roadmap, dan Implementation Plans
 ```
 
@@ -48,44 +53,69 @@ brand-ops/
 ## Menjalankan Secara Lokal
 
 ### Prasyarat
-- Node.js 20+
-- Python 3.12+ (untuk service `/agent`)
-- Akun/database **Neon Serverless PostgreSQL** (atau PostgreSQL lokal) & **Redis**
-- API Key **Gemini**
+- Bun / Node.js 20+
+- Python 3.12+ (untuk service `/scraper`, opsional saat lokal karena tersedia fallback *safe scraper* lokal)
+- Database **Neon Serverless PostgreSQL** (atau PostgreSQL lokal)
+- **Upstash Redis Serverless** (opsional saat lokal, fallback otomatis in-memory)
+- **Gemini API Key**
 
 ### 1. Instalasi & Jalankan Next.js (Root)
 
 ```bash
-npm install
+bun install
 ```
 
-Salin dan lengkapi variabel lingkungan pada `.env.local` (lihat daftar lengkap di [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md#10-konfigurasi-lingkungan--deployment)):
+Salin `.env.example` menjadi `.env` dan isi variabel yang diperlukan (`DATABASE_URL`, `DIRECT_URL`, `OAUTH_ENCRYPTION_KEY`, `GEMINI_API_KEY`, dan opsional `UPSTASH_REDIS_*`, `SCRAPER_SERVICE_URL`, `SCRAPER_INTERNAL_SECRET`).
 
-```env
-DATABASE_URL=postgresql://...          # Neon pooled URL (sslmode=require)
-DIRECT_URL=postgresql://...            # Neon direct URL untuk migrasi Drizzle
-REDIS_URL=redis://localhost:6379
-AGENT_SERVICE_URL=http://localhost:8000
-AGENT_INTERNAL_SECRET=your-secret
-OAUTH_ENCRYPTION_KEY=your-32-byte-key
-NEXT_PUBLIC_APP_URL=http://localhost:3000
+Siapkan skema database dan data sintetis bersih untuk juri:
+
+```bash
+bun run db:push
+bun run db:seed:reset
 ```
 
 Jalankan server pengembangan:
 
 ```bash
-npm run dev
+bun run dev
 ```
 
-Buka `http://localhost:3000` di browser (tersedia **mode tamu berdata sintetis**).
+Buka `http://localhost:3000` di browser (tersedia **Mode Tamu berdata sintetis** serta akun demo `demo@brandops.local`).
 
-### 2. Jalankan Service Agen (`/agent`)
+### 2. Jalankan Layanan Python Safe Scraper (`/scraper`)
 
 ```bash
-cd agent
-# aktifkan virtualenv & install dependencies
+cd scraper
+pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
+
+### 3. Pengujian & Benchmark Metrik PRD
+
+```bash
+# Unit tests Next.js (Vitest)
+bun run test
+
+# Unit tests Python /scraper (Pytest)
+python -m pytest scraper/tests -v
+
+# Benchmark metrik PRD (36 pesan uji sintetis + latensi plan_campaign & grounding)
+bun run benchmark:prd
+
+# Reset data sintetis juri ke kondisi bersih sebelum demo
+bun run db:seed:reset
+```
+
+---
+
+## Panduan Deployment
+
+1. **Next.js Fullstack + AI Agents (Vercel):**
+   - Impor root repository ke Vercel (`vercel.json` sudah mengatur `maxDuration: 30` untuk endpoint AI).
+   - Isi seluruh env dari `.env.example` pada Project Settings Vercel, termasuk `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`, `OAUTH_ENCRYPTION_KEY`, `GEMINI_API_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `SCRAPER_SERVICE_URL`, dan `SCRAPER_INTERNAL_SECRET`.
+2. **Python Safe Scraper (Railway / Render):**
+   - Deploy direktori `scraper/` menggunakan `scraper/Dockerfile` (atau blueprint `scraper/render.yaml`).
+   - Atur `SCRAPER_INTERNAL_SECRET` yang sama dengan variabel di Vercel dan pastikan endpoint `GET /health` mengembalikan `{"status":"ok"}`.
 
 ---
 
@@ -94,7 +124,7 @@ uvicorn app.main:app --reload --port 8000
 - [PRD (Product Requirements Document)](./docs/PRD.md)
 - [Arsitektur Sistem & Skema Database](./docs/ARCHITECTURE.md)
 - [Engineering Roadmap](./docs/roadmap.md)
-- `docs/plan/` — Rencana implementasi per fitur (`p0-*` / `p1-*`)
+- `docs/plan/` (Rencana implementasi per fitur: `p0-*`, `p1-*`, `p2-*`)
 
 ---
 

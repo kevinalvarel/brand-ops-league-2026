@@ -151,6 +151,95 @@ function extractContactsFromHtml(html: string, hostname: string): {
   };
 }
 
+export interface SafeBrandScrapeOutcome {
+  ok: boolean;
+  sourceUrl: string;
+  title?: string;
+  description?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  pageExcerpts?: string[];
+  skipReason?: string;
+}
+
+export async function safeScrapeBrandUrl(
+  rawUrl: string
+): Promise<SafeBrandScrapeOutcome> {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = await assertSafePublicHost(rawUrl);
+  } catch (error) {
+    return {
+      ok: false,
+      sourceUrl: rawUrl,
+      skipReason:
+        error instanceof Error ? error.message : "URL gagal divalidasi.",
+    };
+  }
+
+  const origin = parsedUrl.origin;
+  const targetPath = `${parsedUrl.pathname}${parsedUrl.search}`;
+
+  try {
+    const robots = await fetchBoundedText(`${origin}/robots.txt`, 3000, 64_000);
+    if (
+      robots.status >= 200 &&
+      robots.status < 300 &&
+      !isPathAllowedByRobotsTxt(robots.text, targetPath)
+    ) {
+      return {
+        ok: false,
+        sourceUrl: rawUrl,
+        skipReason: "Dilewati: akses dilarang oleh robots.txt situs tujuan.",
+      };
+    }
+  } catch {
+    // Missing or unreachable robots.txt is treated neutrally.
+  }
+
+  try {
+    const page = await fetchBoundedText(parsedUrl.toString(), 5000, 512_000);
+    if (page.status < 200 || page.status >= 400) {
+      return {
+        ok: false,
+        sourceUrl: rawUrl,
+        skipReason: `Situs mengembalikan status HTTP ${page.status}.`,
+      };
+    }
+
+    const extracted = extractContactsFromHtml(page.text, parsedUrl.hostname);
+    const metaDescMatch = page.text.match(
+      /<meta[^>]+name=["']description["'][^>]+content=["']([^"']{5,400})["']/i
+    );
+    const description = metaDescMatch?.[1]?.trim() ?? null;
+
+    const pageExcerpts = extracted.plainText
+      .split(/(?<=[.!?])\s+/)
+      .map((chunk) => chunk.trim())
+      .filter((chunk) => chunk.length >= 25)
+      .slice(0, 8);
+
+    return {
+      ok: true,
+      sourceUrl: parsedUrl.toString(),
+      title: extracted.companyName,
+      description,
+      contactEmail: extracted.contactEmail,
+      contactPhone: extracted.contactPhone,
+      pageExcerpts,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      sourceUrl: rawUrl,
+      skipReason:
+        error instanceof Error
+          ? `Gagal mengambil halaman: ${error.message}`
+          : "Gagal menghubungi situs tujuan.",
+    };
+  }
+}
+
 export async function safeScrapePublicUrl(
   rawUrl: string
 ): Promise<SafeScrapeOutcome> {

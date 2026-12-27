@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { getDbTx } from "@/db";
 import { brandFacts, executionTraces, leads } from "@/db/schema";
+import { scoreLeadWithAgent } from "@/lib/agents/lead-scorer";
 import {
   getActiveBrand,
   getCurrentSession,
@@ -11,13 +12,12 @@ import {
 } from "@/lib/auth/session";
 import { normalizeEmailKey, normalizePhoneDigits } from "@/lib/leads/csv-parser";
 import { getLeadsForBrand } from "@/lib/leads/queries";
-import { safeScrapePublicUrl } from "@/lib/leads/safe-scraper";
-import { scoreLeadCandidate } from "@/lib/leads/scoring";
 import {
   checkGuestQuota,
   checkRateLimit,
   rateLimitResponse,
 } from "@/lib/rate-limit";
+import { scrapeLeadsViaService } from "@/lib/scraper-client";
 import {
   parseTargetUrlsInput,
   scrapeLeadsSchema,
@@ -141,9 +141,13 @@ export async function POST(request: Request) {
   );
 
   const startedAt = Date.now();
-  const scrapeOutcomes = await Promise.all(
-    validUrls.map((url) => safeScrapePublicUrl(url))
-  );
+  const { outcomes: scrapeOutcomes, scraperSource } =
+    await scrapeLeadsViaService({
+      urls: validUrls,
+      brandId: activeBrand.id,
+    });
+  let scorerMode: "agent_gemini" | "deterministic_fallback" =
+    "deterministic_fallback";
 
   const toInsert: Array<{
     brandId: string;
@@ -187,7 +191,7 @@ export async function POST(request: Request) {
     }
     seenUrls.add(outcome.sourceUrl);
 
-    const scored = scoreLeadCandidate(
+    const scored = await scoreLeadWithAgent(
       {
         companyName: outcome.companyName,
         contactEmail: outcome.contactEmail ?? null,
@@ -204,6 +208,7 @@ export async function POST(request: Request) {
       },
       parsed.data.icpKeywords
     );
+    scorerMode = scored.mode;
 
     toInsert.push({
       brandId: activeBrand.id,
@@ -237,6 +242,8 @@ export async function POST(request: Request) {
       outputJson: {
         createdCount,
         skippedCount: skipped.length,
+        scraperSource,
+        scorerMode,
       },
       latencyMs: Date.now() - startedAt,
     });
@@ -247,6 +254,8 @@ export async function POST(request: Request) {
   return NextResponse.json({
     createdCount,
     skipped,
+    scraperSource,
+    scorerMode,
     leads: data.leads,
   });
 }

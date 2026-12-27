@@ -151,6 +151,8 @@ const GUEST_DAILY_LIMITS = {
   media_job: 20,
   publish: 25,
   scrape: 10,
+  ai_agent: 40,
+  url_extract: 10,
 } as const;
 
 export type GuestQuotaAction = keyof typeof GUEST_DAILY_LIMITS;
@@ -198,5 +200,101 @@ export function rateLimitResponse(
       },
     },
   );
+}
+
+interface MemoryKvEntry {
+  value: string;
+  expiresAtMs: number;
+}
+
+const globalForKv = globalThis as unknown as {
+  __brandopsKvStore?: Map<string, MemoryKvEntry>;
+};
+
+function getMemoryKvStore(): Map<string, MemoryKvEntry> {
+  if (!globalForKv.__brandopsKvStore) {
+    globalForKv.__brandopsKvStore = new Map();
+  }
+  return globalForKv.__brandopsKvStore;
+}
+
+export async function setUpstashJson(
+  key: string,
+  value: unknown,
+  ttlSeconds = 3600,
+): Promise<"upstash" | "memory"> {
+  const serialized = JSON.stringify(value);
+  const safeTtl = Math.max(30, Math.floor(ttlSeconds));
+
+  getMemoryKvStore().set(key, {
+    value: serialized,
+    expiresAtMs: Date.now() + safeTtl * 1000,
+  });
+
+  const restUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const restToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!restUrl || !restToken) {
+    return "memory";
+  }
+
+  try {
+    const endpoint = `${restUrl.replace(/\/+$/, "")}/pipeline`;
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${restToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify([["SET", key, serialized, "EX", safeTtl]]),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (response.ok) {
+      return "upstash";
+    }
+  } catch {
+    // Fall back to in-memory KV store when Upstash is unreachable.
+  }
+
+  return "memory";
+}
+
+export async function getUpstashJson<T>(key: string): Promise<T | null> {
+  const restUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const restToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+
+  if (restUrl && restToken) {
+    try {
+      const endpoint = `${restUrl.replace(/\/+$/, "")}/get/${encodeURIComponent(key)}`;
+      const response = await fetch(endpoint, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${restToken}`,
+        },
+        signal: AbortSignal.timeout(3000),
+      });
+      if (response.ok) {
+        const body = (await response.json()) as { result?: string | null };
+        if (typeof body.result === "string" && body.result.length > 0) {
+          return JSON.parse(body.result) as T;
+        }
+      }
+    } catch {
+      // Fall back to in-memory store.
+    }
+  }
+
+  const entry = getMemoryKvStore().get(key);
+  if (!entry) {
+    return null;
+  }
+  if (entry.expiresAtMs <= Date.now()) {
+    getMemoryKvStore().delete(key);
+    return null;
+  }
+  try {
+    return JSON.parse(entry.value) as T;
+  } catch {
+    return null;
+  }
 }
 

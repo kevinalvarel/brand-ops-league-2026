@@ -40,10 +40,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import type {
-  StudioCampaignRef,
-  StudioDraftItem,
-} from "@/lib/content/queries";
+import type { StudioCampaignRef, StudioDraftItem } from "@/lib/content/queries";
 import { cn } from "@/lib/utils";
 import {
   type ClaimStatusValue,
@@ -141,7 +138,7 @@ export function StudioWorkspace({
   const [activeTab, setActiveTab] = useState<StudioTabKey>(initialTab);
   const [drafts, setDrafts] = useState<StudioDraftItem[]>(initialDrafts);
   const [selectedDraftId, setSelectedDraftId] = useState<string>(
-    initialDrafts[0]?.id ?? ""
+    initialDrafts[0]?.id ?? "",
   );
 
   const [channelFilter, setChannelFilter] = useState<string>("all");
@@ -149,25 +146,31 @@ export function StudioWorkspace({
   const [showCreateForm, setShowCreateForm] = useState(false);
 
   const [editorChannel, setEditorChannel] = useState<ContentChannelValue>(
-    initialDrafts[0]?.channel ?? "linkedin"
+    initialDrafts[0]?.channel ?? "linkedin",
   );
   const [editorCaption, setEditorCaption] = useState<string>(
-    initialDrafts[0]?.caption ?? ""
+    initialDrafts[0]?.caption ?? "",
   );
   const [editorSchedule, setEditorSchedule] = useState<string>(
-    toDatetimeLocalValue(initialDrafts[0]?.scheduledAt ?? null)
+    toDatetimeLocalValue(initialDrafts[0]?.scheduledAt ?? null),
   );
   const [mediaBrief, setMediaBrief] = useState("");
   const [mediaJobProgress, setMediaJobProgress] = useState<{
     jobId: string;
     status: string;
     progress: number;
+    mode?: string;
     message: string;
+    mediaUrl?: string | null;
   } | null>(null);
+  const [captionVariations, setCaptionVariations] = useState<
+    Array<{ angle: string; caption: string; citedFactIds: string[] }>
+  >([]);
+  const [variationMode, setVariationMode] = useState<string | null>(null);
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<StudioDraftItem | null>(
-    null
+    null,
   );
   const [deleting, setDeleting] = useState(false);
 
@@ -201,7 +204,10 @@ export function StudioWorkspace({
     drafts.find((d) => d.id === selectedDraftId) ?? drafts[0] ?? null;
 
   const groupedByDate = useMemo(() => {
-    const groups = new Map<string, { label: string; items: StudioDraftItem[] }>();
+    const groups = new Map<
+      string,
+      { label: string; items: StudioDraftItem[] }
+    >();
     const sorted = [...filteredDrafts].sort((a, b) => {
       if (a.scheduledAt && b.scheduledAt) {
         return a.scheduledAt.localeCompare(b.scheduledAt);
@@ -232,7 +238,7 @@ export function StudioWorkspace({
 
   const onHoldCount = drafts.filter((d) => d.status === "on_hold").length;
   const flaggedClaimCount = drafts.filter(
-    (d) => d.claimStatus !== "bersumber"
+    (d) => d.claimStatus !== "bersumber",
   ).length;
 
   function selectDraft(draft: StudioDraftItem, nextTab?: StudioTabKey) {
@@ -248,7 +254,7 @@ export function StudioWorkspace({
 
   function replaceDraft(updated: StudioDraftItem) {
     setDrafts((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item))
+      prev.map((item) => (item.id === updated.id ? updated : item)),
     );
     if (selectedDraftId === updated.id) {
       setEditorChannel(updated.channel);
@@ -292,7 +298,7 @@ export function StudioWorkspace({
       });
       setShowCreateForm(false);
       setNotice(
-        `Draf ${getChannelDisplayLabel(created.channel)} disimpan. Status klaim: ${getClaimStatusLabel(created.claimStatus)}.`
+        `Draf ${getChannelDisplayLabel(created.channel)} disimpan. Status klaim: ${getClaimStatusLabel(created.claimStatus)}.`,
       );
       router.refresh();
     } catch {
@@ -330,7 +336,9 @@ export function StudioWorkspace({
       }
 
       replaceDraft(data.draft);
-      setNotice("Perubahan draf disimpan. Jalankan Cek Klaim bila ada angka baru.");
+      setNotice(
+        "Perubahan draf disimpan. Jalankan Cek Klaim bila ada angka baru.",
+      );
       router.refresh();
     } catch {
       setErrorMessage("Koneksi terputus saat menyimpan draf.");
@@ -359,7 +367,7 @@ export function StudioWorkspace({
 
       replaceDraft(data.draft);
       setNotice(
-        `Cek Klaim selesai: status "${getClaimStatusLabel(data.draft.claimStatus)}" (${data.draft.factLinks.length} tautan klaim).`
+        `Cek Klaim selesai: status "${getClaimStatusLabel(data.draft.claimStatus)}" (${data.draft.factLinks.length} tautan klaim).`,
       );
       router.refresh();
     } catch {
@@ -372,20 +380,17 @@ export function StudioWorkspace({
   async function handleClaimAction(
     draftId: string,
     linkId: string,
-    action: "sync_version" | "approve_manual"
+    action: "sync_version" | "approve_manual",
   ) {
     setBusyAction(`${action}:${linkId}`);
     setErrorMessage(null);
     setNotice(null);
     try {
-      const response = await fetch(
-        `/api/content/${draftId}/claims/${linkId}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action }),
-        }
-      );
+      const response = await fetch(`/api/content/${draftId}/claims/${linkId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
       const data = (await response.json().catch(() => null)) as {
         error?: string;
         draft?: StudioDraftItem | null;
@@ -400,7 +405,7 @@ export function StudioWorkspace({
       setNotice(
         data.draft.claimStatus === "bersumber"
           ? "Seluruh klaim kini bersumber. Kunci publikasi pada draf telah dibuka."
-          : "Klaim diperbarui. Masih ada klaim lain yang perlu ditinjau."
+          : "Klaim diperbarui. Masih ada klaim lain yang perlu ditinjau.",
       );
       router.refresh();
     } catch {
@@ -433,6 +438,52 @@ export function StudioWorkspace({
     }
   }
 
+  async function handleGenerateVariations() {
+    if (!activeDraft) {
+      return;
+    }
+    setBusyAction("variations");
+    setErrorMessage(null);
+    setNotice(null);
+    try {
+      const response = await fetch(
+        `/api/content/${activeDraft.id}/variations`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        },
+      );
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+        variations?: Array<{
+          angle: string;
+          caption: string;
+          citedFactIds: string[];
+        }>;
+        mode?: string;
+      } | null;
+
+      if (!response.ok || !data?.variations) {
+        setErrorMessage(data?.error ?? "Gagal membuat variasi caption.");
+        return;
+      }
+
+      setCaptionVariations(data.variations);
+      setVariationMode(data.mode ?? null);
+      setNotice(
+        data.mode === "agent_gemini"
+          ? "3 variasi caption berbasis fakta Brand Hub selesai dibuat oleh Gemini AI."
+          : "3 variasi caption dibuat dengan mode fallback deterministik.",
+      );
+      router.refresh();
+    } catch {
+      setErrorMessage("Koneksi terputus saat membuat variasi caption.");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function handleQueueMediaJob() {
     if (!activeDraft) {
       return;
@@ -453,13 +504,15 @@ export function StudioWorkspace({
           jobId: string;
           status: string;
           progress: number;
+          mode?: string;
           message: string;
+          mediaUrl?: string | null;
         };
         draft?: StudioDraftItem | null;
       } | null;
 
       if (!response.ok || !data?.draft) {
-        setErrorMessage(data?.error ?? "Gagal mengantrekan aset gambar.");
+        setErrorMessage(data?.error ?? "Gagal membuat aset gambar.");
         return;
       }
 
@@ -469,11 +522,11 @@ export function StudioWorkspace({
         setMediaJobProgress(data.job);
       }
       setNotice(
-        `Job aset gambar dicatat (${data.jobId}). Eksekusi generatif via Redis worker /agent terhubung pada Fase 2.`
+        data.job?.message ?? `Job aset gambar selesai (${data.jobId}).`,
       );
       router.refresh();
     } catch {
-      setErrorMessage("Koneksi terputus saat membuat job aset gambar.");
+      setErrorMessage("Koneksi terputus saat membuat aset gambar.");
     } finally {
       setBusyAction(null);
     }
@@ -491,7 +544,7 @@ export function StudioWorkspace({
         `/api/content/${activeDraft.id}/submit-approval`,
         {
           method: "POST",
-        }
+        },
       );
       const data = (await response.json().catch(() => null)) as {
         error?: string;
@@ -500,14 +553,14 @@ export function StudioWorkspace({
 
       if (!response.ok || !data?.draft) {
         setErrorMessage(
-          data?.error ?? "Gagal mengajukan draf ke Panel Persetujuan."
+          data?.error ?? "Gagal mengajukan draf ke Panel Persetujuan.",
         );
         return;
       }
 
       replaceDraft(data.draft);
       setNotice(
-        "Draf berhasil diajukan ke Panel Persetujuan untuk ditinjau sebelum terbit."
+        "Draf berhasil diajukan ke Panel Persetujuan untuk ditinjau sebelum terbit.",
       );
       router.refresh();
     } catch {
@@ -596,7 +649,7 @@ export function StudioWorkspace({
           factKey: link.factKey,
           factVersionUsed: link.factVersionUsed,
           currentVersion: link.currentVersion,
-        }))
+        })),
       )
     : [];
 
@@ -853,7 +906,8 @@ export function StudioWorkspace({
                       return (
                         <Card
                           className={cn(
-                            isOnHold && "border-amber-400/80 dark:border-amber-500/40"
+                            isOnHold &&
+                              "border-amber-400/80 dark:border-amber-500/40",
                           )}
                           key={draft.id}
                         >
@@ -871,7 +925,7 @@ export function StudioWorkspace({
                                 <Badge
                                   className={cn(
                                     "border font-medium",
-                                    getClaimBadgeClass(draft.claimStatus)
+                                    getClaimBadgeClass(draft.claimStatus),
                                   )}
                                   variant="outline"
                                 >
@@ -960,7 +1014,7 @@ export function StudioWorkspace({
                             "focus-visible:ring-ring flex w-full cursor-pointer flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors outline-none focus-visible:ring-2",
                             selected
                               ? "border-foreground bg-background ring-1 ring-foreground/80"
-                              : "border-border bg-card hover:bg-muted/35"
+                              : "border-border bg-card hover:bg-muted/35",
                           )}
                           key={draft.id}
                           onClick={() => selectDraft(draft)}
@@ -973,7 +1027,7 @@ export function StudioWorkspace({
                             <Badge
                               className={cn(
                                 "border text-[11px]",
-                                getClaimBadgeClass(draft.claimStatus)
+                                getClaimBadgeClass(draft.claimStatus),
                               )}
                               variant="outline"
                             >
@@ -1032,7 +1086,7 @@ export function StudioWorkspace({
                         id="editor-channel"
                         onChange={(event) =>
                           setEditorChannel(
-                            event.target.value as ContentChannelValue
+                            event.target.value as ContentChannelValue,
                           )
                         }
                         value={editorChannel}
@@ -1101,22 +1155,81 @@ export function StudioWorkspace({
                         ? "Memeriksa..."
                         : "Jalankan Cek Klaim"}
                     </Button>
+                    <Button
+                      className="min-h-11 sm:min-h-9"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleGenerateVariations()}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      {busyAction === "variations"
+                        ? "Menyusun Variasi..."
+                        : "Buat 3 Variasi Caption"}
+                    </Button>
                   </div>
+
+                  {captionVariations.length > 0 ? (
+                    <div className="border-border bg-muted/20 space-y-2.5 rounded-xl border p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-semibold">
+                          Variasi Caption Berbasis Brand Hub
+                        </p>
+                        <Badge variant="outline">
+                          {variationMode === "agent_gemini"
+                            ? "Gemini AI"
+                            : "Mode Fallback"}
+                        </Badge>
+                      </div>
+                      <div className="grid gap-2.5">
+                        {captionVariations.map((item, index) => (
+                          <div
+                            className="border-border bg-background space-y-2 rounded-lg border p-3"
+                            key={`var-${index}`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-medium">
+                                {item.angle}
+                              </span>
+                              <Button
+                                className="min-h-9 sm:min-h-7"
+                                onClick={() => {
+                                  setEditorCaption(item.caption);
+                                  setNotice(
+                                    "Variasi diterapkan ke editor. Simpan dan jalankan Cek Klaim sebelum mengajukan terbit.",
+                                  );
+                                }}
+                                size="sm"
+                                type="button"
+                                variant="secondary"
+                              >
+                                Pakai di Editor
+                              </Button>
+                            </div>
+                            <p className="text-muted-foreground text-xs leading-relaxed">
+                              {item.caption}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
 
                   <Separator />
 
-                  {/* Media Asset Job Queue Placeholder (Honest labeling for Fase 0/1) */}
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="text-sm font-semibold">
-                        Antrean Aset Gambar
+                        Aset Visual Generatif
                       </h4>
                       <div className="flex items-center gap-2">
                         {activeDraft.mediaJobId ? (
                           <Button
                             className="min-h-9 sm:min-h-7"
                             disabled={busyAction !== null}
-                            onClick={() => void handlePollMediaJob(activeDraft.id)}
+                            onClick={() =>
+                              void handlePollMediaJob(activeDraft.id)
+                            }
                             size="sm"
                             type="button"
                             variant="ghost"
@@ -1128,37 +1241,64 @@ export function StudioWorkspace({
                         ) : null}
                         <Badge variant="outline">
                           {activeDraft.mediaJobId
-                            ? `${mediaJobProgress?.jobId === activeDraft.mediaJobId ? `${mediaJobProgress.status} (${mediaJobProgress.progress}%)` : "queued"} · ${activeDraft.mediaJobId}`
-                            : "Belum ada job gambar"}
+                            ? `${mediaJobProgress?.jobId === activeDraft.mediaJobId ? `${mediaJobProgress.status} (${mediaJobProgress.progress}%)` : activeDraft.mediaUrl ? "completed" : "queued"} · ${activeDraft.mediaJobId}`
+                            : "Belum ada aset gambar"}
                         </Badge>
                       </div>
                     </div>
 
-                    <div className="border-border bg-muted/30 flex aspect-video max-w-md flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-4 text-center">
-                      <HugeiconsIcon
-                        aria-hidden="true"
-                        className="text-muted-foreground size-6"
-                        icon={Image01Icon}
-                      />
-                      <p className="text-xs font-medium">
-                        {activeDraft.mediaJobId
-                          ? mediaJobProgress?.jobId === activeDraft.mediaJobId
-                            ? mediaJobProgress.message
-                            : `Job ${activeDraft.mediaJobId} masuk antrean simulasi`
-                          : "Pratinjau Media Belum Tersedia"}
-                      </p>
-                      <p className="text-muted-foreground max-w-xs text-[11px] leading-relaxed">
-                        Pembuatan gambar generatif asinkron dijalankan oleh
-                        Redis worker <code className="font-mono">/agent</code>{" "}
-                        pada Fase 2.
-                      </p>
-                    </div>
+                    {activeDraft.mediaUrl ? (
+                      <div className="border-border max-w-md space-y-2 overflow-hidden rounded-xl border p-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          alt={`Pratinjau visual untuk draf ${getChannelDisplayLabel(activeDraft.channel)}`}
+                          className="aspect-video w-full rounded-lg object-cover"
+                          height={360}
+                          src={activeDraft.mediaUrl}
+                          width={640}
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px]">
+                          <span className="text-muted-foreground">
+                            {mediaJobProgress?.jobId === activeDraft.mediaJobId
+                              ? mediaJobProgress.message
+                              : "Aset visual tersimpan pada draf ini."}
+                          </span>
+                          <Badge variant="secondary">
+                            {activeDraft.mediaUrl.startsWith(
+                              "data:image/svg+xml",
+                            )
+                              ? "Pratinjau Simulasi"
+                              : "Gemini Image"}
+                          </Badge>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="border-border bg-muted/30 flex aspect-video max-w-md flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-4 text-center">
+                        <HugeiconsIcon
+                          aria-hidden="true"
+                          className="text-muted-foreground size-6"
+                          icon={Image01Icon}
+                        />
+                        <p className="text-xs font-medium">
+                          {activeDraft.mediaJobId
+                            ? mediaJobProgress?.jobId === activeDraft.mediaJobId
+                              ? mediaJobProgress.message
+                              : `Job ${activeDraft.mediaJobId} sedang diproses`
+                            : "Belum ada aset gambar untuk draf ini"}
+                        </p>
+                        <p className="text-muted-foreground max-w-xs text-[11px] leading-relaxed">
+                          Tulis arahan visual singkat di bawah lalu klik Buat
+                          Aset Gambar untuk memanggil model gambar Gemini dengan
+                          status tersimpan di Upstash Redis.
+                        </p>
+                      </div>
+                    )}
 
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <Input
                         className="h-11 flex-1 md:h-9"
                         onChange={(event) => setMediaBrief(event.target.value)}
-                        placeholder="Arahan visual singkat (opsional)..."
+                        placeholder="Arahan visual singkat (mis. suasana gudang pallet modern)..."
                         value={mediaBrief}
                       />
                       <Button
@@ -1170,8 +1310,8 @@ export function StudioWorkspace({
                         variant="outline"
                       >
                         {busyAction === "media_job"
-                          ? "Mengantrekan..."
-                          : "Antrekan Gambar (Demo)"}
+                          ? "Membuat Gambar..."
+                          : "Buat Aset Gambar"}
                       </Button>
                     </div>
                   </div>
@@ -1265,7 +1405,7 @@ export function StudioWorkspace({
                             "focus-visible:ring-ring flex w-full cursor-pointer flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors outline-none focus-visible:ring-2",
                             selected
                               ? "border-foreground bg-background ring-1 ring-foreground/80"
-                              : "border-border bg-card hover:bg-muted/35"
+                              : "border-border bg-card hover:bg-muted/35",
                           )}
                           key={draft.id}
                           onClick={() => selectDraft(draft)}
@@ -1278,7 +1418,7 @@ export function StudioWorkspace({
                             <Badge
                               className={cn(
                                 "border text-[11px]",
-                                getClaimBadgeClass(draft.claimStatus)
+                                getClaimBadgeClass(draft.claimStatus),
                               )}
                               variant="outline"
                             >
@@ -1303,7 +1443,7 @@ export function StudioWorkspace({
                       <Badge
                         className={cn(
                           "border font-medium",
-                          getClaimBadgeClass(activeDraft.claimStatus)
+                          getClaimBadgeClass(activeDraft.claimStatus),
                         )}
                         variant="outline"
                       >
@@ -1334,14 +1474,15 @@ export function StudioWorkspace({
                 <CardContent className="space-y-5">
                   <div className="bg-muted/30 border-border space-y-2 rounded-xl border p-4">
                     <p className="text-muted-foreground text-xs font-medium">
-                      Pratinjau Caption ({getChannelDisplayLabel(activeDraft.channel)})
+                      Pratinjau Caption (
+                      {getChannelDisplayLabel(activeDraft.channel)})
                     </p>
                     <p className="text-sm leading-relaxed whitespace-pre-wrap">
                       {highlightedSegments.map((segment, idx) =>
                         segment.link ? (
                           <mark
                             className={getInlineHighlightClass(
-                              segment.link.status
+                              segment.link.status,
                             )}
                             key={`${segment.link.id}-${idx}`}
                             title={`${segment.link.factKey} (v${segment.link.factVersionUsed} / terbaru v${segment.link.currentVersion})`}
@@ -1350,7 +1491,7 @@ export function StudioWorkspace({
                           </mark>
                         ) : (
                           <span key={`plain-${idx}`}>{segment.text}</span>
-                        )
+                        ),
                       )}
                     </p>
                   </div>
@@ -1382,7 +1523,7 @@ export function StudioWorkspace({
                                   <Badge
                                     className={cn(
                                       "border font-medium",
-                                      getClaimBadgeClass(link.status)
+                                      getClaimBadgeClass(link.status),
                                     )}
                                     variant="outline"
                                   >
@@ -1417,7 +1558,7 @@ export function StudioWorkspace({
                                         handleClaimAction(
                                           activeDraft.id,
                                           link.id,
-                                          "sync_version"
+                                          "sync_version",
                                         )
                                       }
                                       size="sm"
@@ -1436,7 +1577,7 @@ export function StudioWorkspace({
                                       handleClaimAction(
                                         activeDraft.id,
                                         link.id,
-                                        "approve_manual"
+                                        "approve_manual",
                                       )
                                     }
                                     size="sm"
@@ -1494,4 +1635,3 @@ export function StudioWorkspace({
     </div>
   );
 }
-

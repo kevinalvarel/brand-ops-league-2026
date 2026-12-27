@@ -10,16 +10,13 @@ import {
   draftFactLinks,
   executionTraces,
 } from "@/db/schema";
+import { checkClaimsWithAgent } from "@/lib/agents/claim-checker";
 import {
   getActiveBrand,
   getCurrentSession,
   verifyBrandOwnershipInDb,
 } from "@/lib/auth/session";
 import { getContentStudioData } from "@/lib/content/queries";
-import {
-  computeOverallClaimStatus,
-  extractClaimChecks,
-} from "@/lib/validations/content";
 
 const draftIdSchema = z.uuid();
 
@@ -86,9 +83,10 @@ export async function POST(
     );
   }
 
-  const extracted = extractClaimChecks(draft.caption, facts);
-  const claimStatus = computeOverallClaimStatus(extracted);
   const startedAt = Date.now();
+  const checkOutcome = await checkClaimsWithAgent(draft.caption, facts);
+  const extracted = checkOutcome.claims;
+  const claimStatus = checkOutcome.overallStatus;
 
   await db.transaction(async (tx) => {
     await tx
@@ -145,6 +143,8 @@ export async function POST(
       outputJson: {
         claimCount: extracted.length,
         overallStatus: claimStatus,
+        checkerMode: checkOutcome.mode,
+        model: checkOutcome.model,
       },
       latencyMs: Date.now() - startedAt,
     });
@@ -152,6 +152,9 @@ export async function POST(
 
   const data = await getContentStudioData(activeBrand.id);
   const updatedDraft = data.drafts.find((item) => item.id === draftId) ?? null;
-  return NextResponse.json({ draft: updatedDraft });
+  return NextResponse.json({
+    draft: updatedDraft,
+    checkerMode: checkOutcome.mode,
+  });
 }
 

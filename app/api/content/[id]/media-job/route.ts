@@ -6,6 +6,10 @@ import { z } from "zod";
 import { getDb, getDbTx } from "@/db";
 import { contentDrafts, executionTraces } from "@/db/schema";
 import {
+  executeMediaAssetJob,
+  getStoredMediaJobState,
+} from "@/lib/agents/asset-generator";
+import {
   getActiveBrand,
   getCurrentSession,
   verifyBrandOwnershipInDb,
@@ -52,6 +56,7 @@ export async function GET(
     .select({
       id: contentDrafts.id,
       mediaJobId: contentDrafts.mediaJobId,
+      mediaUrl: contentDrafts.mediaUrl,
       updatedAt: contentDrafts.updatedAt,
     })
     .from(contentDrafts)
@@ -74,26 +79,43 @@ export async function GET(
     return NextResponse.json({ job: null });
   }
 
-  const [trace] = await db
-    .select({ createdAt: executionTraces.createdAt })
-    .from(executionTraces)
-    .where(
-      and(
-        eq(executionTraces.brandId, activeBrand.id),
-        eq(executionTraces.toolName, "generate_asset"),
-      ),
-    )
-    .orderBy(desc(executionTraces.createdAt))
-    .limit(1);
+  const storedJob = await getStoredMediaJobState(draft.mediaJobId);
+  const [trace] = storedJob
+    ? [null]
+    : await db
+        .select({ createdAt: executionTraces.createdAt })
+        .from(executionTraces)
+        .where(
+          and(
+            eq(executionTraces.brandId, activeBrand.id),
+            eq(executionTraces.toolName, "generate_asset"),
+          ),
+        )
+        .orderBy(desc(executionTraces.createdAt))
+        .limit(1);
 
   const createdAt = trace?.createdAt ?? draft.updatedAt;
   const acceptsSse = request.headers
     .get("accept")
     ?.includes("text/event-stream");
 
+  const resolveJobState = async () => {
+    const latest = await getStoredMediaJobState(draft.mediaJobId!);
+    if (latest) {
+      return latest;
+    }
+    const fallback = computeMediaJobProgress({
+      jobId: draft.mediaJobId!,
+      createdAt,
+    });
+    return {
+      ...fallback,
+      mediaUrl: draft.mediaUrl ?? null,
+    };
+  };
+
   if (acceptsSse) {
     const encoder = new TextEncoder();
-    const jobId = draft.mediaJobId;
     const stream = new ReadableStream({
       async start(controller) {
         const send = (eventName: string, payload: unknown) => {
@@ -105,9 +127,9 @@ export async function GET(
         };
 
         for (let tick = 0; tick < 4; tick++) {
-          const progress = computeMediaJobProgress({ jobId, createdAt });
+          const progress = await resolveJobState();
           send("status", progress);
-          if (progress.status === "completed") {
+          if (progress.status === "completed" || progress.status === "failed") {
             break;
           }
           await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -125,11 +147,8 @@ export async function GET(
     });
   }
 
-  const progress = computeMediaJobProgress({
-    jobId: draft.mediaJobId,
-    createdAt,
-  });
-  return NextResponse.json({ job: progress });
+  const job = await resolveJobState();
+  return NextResponse.json({ job });
 }
 
 export async function POST(
@@ -189,7 +208,11 @@ export async function POST(
 
   const db = getDbTx();
   const [draft] = await db
-    .select({ id: contentDrafts.id })
+    .select({
+      id: contentDrafts.id,
+      channel: contentDrafts.channel,
+      caption: contentDrafts.caption,
+    })
     .from(contentDrafts)
     .where(
       and(
@@ -206,16 +229,27 @@ export async function POST(
     );
   }
 
-  const jobId = `sim-img-${randomBytes(4).toString("hex")}`;
+  const jobId = `img-${randomBytes(4).toString("hex")}`;
   const startedAt = Date.now();
-  const createdAt = new Date();
+
+  const jobState = await executeMediaAssetJob({
+    jobId,
+    draftId: draft.id,
+    brandName: activeBrand.name,
+    channel: draft.channel,
+    caption: draft.caption,
+    brief: parsed.data.brief,
+    primaryColor: activeBrand.colors.primary,
+    accentColor: activeBrand.colors.accent,
+  });
 
   await db.transaction(async (tx) => {
     await tx
       .update(contentDrafts)
       .set({
         mediaJobId: jobId,
-        updatedAt: createdAt,
+        mediaUrl: jobState.mediaUrl,
+        updatedAt: new Date(),
       })
       .where(eq(contentDrafts.id, draft.id));
 
@@ -227,11 +261,13 @@ export async function POST(
         draftId: draft.id,
         assetType: "image",
         brief: parsed.data.brief ?? null,
-        mode: "demo_queue_placeholder",
       },
       outputJson: {
         jobId,
-        status: "queued",
+        status: jobState.status,
+        mode: jobState.mode,
+        model: jobState.model,
+        hasMediaUrl: Boolean(jobState.mediaUrl),
       },
       latencyMs: Date.now() - startedAt,
     });
@@ -242,9 +278,9 @@ export async function POST(
   return NextResponse.json(
     {
       jobId,
-      job: computeMediaJobProgress({ jobId, createdAt }),
+      job: jobState,
       draft: updatedDraft,
     },
-    { status: 202 },
+    { status: 201 },
   );
 }

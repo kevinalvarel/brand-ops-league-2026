@@ -9,6 +9,7 @@ import {
   campaigns,
   executionTraces,
 } from "@/db/schema";
+import { planCampaignWithAgent } from "@/lib/agents/campaign-planner";
 import {
   getActiveBrand,
   getCurrentSession,
@@ -16,10 +17,7 @@ import {
 } from "@/lib/auth/session";
 import { getCampaignsData } from "@/lib/campaigns/queries";
 import { checkGuestQuota, rateLimitResponse } from "@/lib/rate-limit";
-import {
-  buildDeterministicCampaignPlan,
-  campaignBriefSchema,
-} from "@/lib/validations/campaigns";
+import { campaignBriefSchema } from "@/lib/validations/campaigns";
 
 export async function GET() {
   const session = await getCurrentSession();
@@ -110,14 +108,16 @@ export async function POST(request: Request) {
     .orderBy(asc(brandFacts.category));
 
   const startedAt = Date.now();
-  const plan = buildDeterministicCampaignPlan(
+  const agentOutcome = await planCampaignWithAgent(
     parsed.data,
     {
       name: activeBrand.name,
       targetAudience: activeBrand.targetAudience,
+      toneOfVoice: activeBrand.toneOfVoice,
     },
     facts
   );
+  const plan = agentOutcome.plan;
 
   const createdCampaignId = await db.transaction(async (tx) => {
     const [inserted] = await tx
@@ -160,6 +160,10 @@ export async function POST(request: Request) {
         stepCount: plan.steps.length,
         outlineCount: plan.contentOutline.length,
         plannerMode: plan.plannerMode,
+        model: agentOutcome.model,
+        ...(agentOutcome.fallbackReason
+          ? { fallbackReason: agentOutcome.fallbackReason }
+          : {}),
       },
       latencyMs: Date.now() - startedAt,
     });

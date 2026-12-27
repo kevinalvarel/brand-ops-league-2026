@@ -15,6 +15,7 @@ import {
   leads,
   messages,
   oauthTokens,
+  publishJobs,
 } from "../db/schema";
 import { encryptToken } from "../lib/crypto";
 
@@ -29,6 +30,11 @@ export async function seedSyntheticBrand(
   tx: AppTransaction,
   options: SeedSyntheticBrandOptions
 ): Promise<{ brandId: string }> {
+  const nowMs = Date.now();
+  const twoDaysAgo = new Date(nowMs - 1000 * 60 * 60 * 48);
+  const tomorrowMorning = new Date(nowMs + 1000 * 60 * 60 * 24);
+  const threeDaysLater = new Date(nowMs + 1000 * 60 * 60 * 72);
+
   const [brand] = await tx
     .insert(brands)
     .values({
@@ -75,7 +81,8 @@ export async function seedSyntheticBrand(
         brandId,
         category: "layanan",
         key: "sla_pengiriman_jawa",
-        value: "Estimasi tiba 24 sampai 48 jam kerja untuk koridor Jakarta, Bandung, Semarang, dan Surabaya.",
+        value:
+          "Estimasi tiba 24 sampai 48 jam kerja untuk koridor Jakarta, Bandung, Semarang, dan Surabaya.",
         sourceUrl: "https://contoh.nusalogistik.invalid/sla",
         version: 1,
       },
@@ -83,7 +90,8 @@ export async function seedSyntheticBrand(
         brandId,
         category: "operasional",
         key: "jam_operasional",
-        value: "Senin sampai Sabtu, 08.00 sampai 18.00 WIB. Jadwal muat darurat tersedia lewat perjanjian.",
+        value:
+          "Senin sampai Sabtu, 08.00 sampai 18.00 WIB. Jadwal muat darurat tersedia lewat perjanjian.",
         sourceUrl: "https://contoh.nusalogistik.invalid/kontak",
         version: 1,
       },
@@ -91,7 +99,8 @@ export async function seedSyntheticBrand(
         brandId,
         category: "faq",
         key: "asuransi_muatan",
-        value: "Tersedia opsi asuransi kargo tambahan 0,2% dari nilai barang yang dideklarasikan.",
+        value:
+          "Tersedia opsi asuransi kargo tambahan 0,2% dari nilai barang yang dideklarasikan.",
         sourceUrl: "https://contoh.nusalogistik.invalid/faq",
         version: 1,
       },
@@ -107,7 +116,8 @@ export async function seedSyntheticBrand(
         brandId,
         category: "fasilitas",
         key: "cakupan_gudang",
-        value: "4 gudang konsolidasi di Bekasi, Bandung, Semarang, dan Sidoarjo.",
+        value:
+          "4 gudang konsolidasi di Bekasi, Bandung, Semarang, dan Sidoarjo.",
         sourceUrl: "https://contoh.nusalogistik.invalid/gudang",
         version: 1,
       },
@@ -116,9 +126,9 @@ export async function seedSyntheticBrand(
         category: "harga",
         key: "diskon_kontrak_tahunan",
         value:
-          "Untuk komitmen di atas 10 ton/bulan, tersedia potongan kontrak tahunan sebesar 8% dari tarif reguler Rp 4.500/kg.",
+          "Untuk komitmen di atas 10 ton/bulan, tersedia potongan kontrak tahunan sebesar 8% dari tarif reguler Rp 4.200/kg.",
         sourceUrl: "https://contoh.nusalogistik.invalid/kontrak-tahunan",
-        version: 2,
+        version: 1,
       },
     ])
     .returning();
@@ -126,6 +136,7 @@ export async function seedSyntheticBrand(
   const priceFact = insertedFacts[0];
   const slaFact = insertedFacts[1];
   const hoursFact = insertedFacts[2];
+  const warehouseFact = insertedFacts[5];
   const annualDiscountFact = insertedFacts[6];
 
   const [campaign] = await tx
@@ -137,19 +148,52 @@ export async function seedSyntheticBrand(
       planJson: {
         durationDays: 14,
         targetIndustry: "Distributor FMCG B2B",
+        channels: ["linkedin", "instagram"],
         steps: [
-          "Susun 2 konten edukasi biaya pengiriman pallet",
-          "Petakan prospek distributor rute Jakarta sampai Surabaya",
-          "Siapkan draf outreach berbasis fakta Brand Hub",
+          "Terbitkan studi efisiensi rute 4 gudang konsolidasi koridor Jawa di LinkedIn.",
+          "Siapkan draf transparansi tarif pallet Rp 4.200/kg (minimal 250 kg) dan ajukan persetujuan manusia.",
+          "Petakan prospek distributor FMCG rute Jakarta sampai Surabaya via Lead Finder.",
+          "Evaluasi klik tautan atribusi /r/[code], respon Inbox, dan progres transaksi pada hari ke-14.",
         ],
+        contentOutline: [
+          {
+            channel: "linkedin",
+            title: "Transparansi tarif kargo pallet koridor Jawa",
+            caption:
+              "Biaya distribusi pallet antar-kota rute Jawa mulai Rp 4.200/kg (minimal 250 kg) dengan estimasi tiba 24 sampai 48 jam kerja.",
+            dayOffset: 1,
+          },
+          {
+            channel: "instagram",
+            title: "Peta 4 gudang konsolidasi Jawa",
+            caption:
+              "4 gudang konsolidasi di Bekasi, Bandung, Semarang, dan Sidoarjo membantu pengiriman B2B lebih konsisten sepanjang minggu kerja.",
+            dayOffset: 5,
+          },
+        ],
+        leadCriteria:
+          "Distributor FMCG dan manufaktur ringan koridor Jakarta, Bandung, Semarang, dan Surabaya dengan volume pengiriman rutin minimal 250 kg per jadwal.",
+        citedFactIds: [priceFact.id, slaFact.id, warehouseFact.id],
+        plannerMode: "agent_gemini",
       },
       status: "active",
     })
     .returning();
 
-  const [draft1] = await tx
+  const [draftPublished, draftReadyForDemo, draftInstagram] = await tx
     .insert(contentDrafts)
     .values([
+      {
+        brandId,
+        campaignId: campaign.id,
+        channel: "linkedin",
+        caption:
+          "Distribusi FMCG koridor Jakarta, Bandung, Semarang, dan Surabaya kini lebih terukur lewat 4 gudang konsolidasi dengan estimasi tiba 24 sampai 48 jam kerja. Konsultasikan rute pengiriman rutin Anda melalui tautan resmi kami.",
+        status: "published",
+        claimStatus: "bersumber",
+        approvalStatus: "approved",
+        scheduledAt: twoDaysAgo,
+      },
       {
         brandId,
         campaignId: campaign.id,
@@ -159,6 +203,7 @@ export async function seedSyntheticBrand(
         status: "ready",
         claimStatus: "bersumber",
         approvalStatus: "pending",
+        scheduledAt: tomorrowMorning,
       },
       {
         brandId,
@@ -169,6 +214,7 @@ export async function seedSyntheticBrand(
         status: "draft",
         claimStatus: "bersumber",
         approvalStatus: "pending",
+        scheduledAt: threeDaysLater,
       },
     ])
     .returning();
@@ -176,7 +222,23 @@ export async function seedSyntheticBrand(
   await tx.insert(draftFactLinks).values([
     {
       brandId,
-      draftId: draft1.id,
+      draftId: draftPublished.id,
+      factId: warehouseFact.id,
+      factVersionUsed: warehouseFact.version,
+      claimText: "4 gudang konsolidasi",
+      status: "bersumber",
+    },
+    {
+      brandId,
+      draftId: draftPublished.id,
+      factId: slaFact.id,
+      factVersionUsed: slaFact.version,
+      claimText: "estimasi tiba 24 sampai 48 jam kerja",
+      status: "bersumber",
+    },
+    {
+      brandId,
+      draftId: draftReadyForDemo.id,
       factId: priceFact.id,
       factVersionUsed: priceFact.version,
       claimText: "mulai Rp 4.200/kg (minimal 250 kg)",
@@ -184,23 +246,43 @@ export async function seedSyntheticBrand(
     },
     {
       brandId,
-      draftId: draft1.id,
+      draftId: draftReadyForDemo.id,
       factId: slaFact.id,
       factVersionUsed: slaFact.version,
       claimText: "estimasi tiba 24 sampai 48 jam kerja",
       status: "bersumber",
     },
+    {
+      brandId,
+      draftId: draftInstagram.id,
+      factId: warehouseFact.id,
+      factVersionUsed: warehouseFact.version,
+      claimText:
+        "4 gudang konsolidasi di Bekasi, Bandung, Semarang, dan Sidoarjo",
+      status: "bersumber",
+    },
   ]);
+
+  await tx.insert(publishJobs).values({
+    brandId,
+    draftId: draftPublished.id,
+    idempotencyKey: `seed-pub-${draftPublished.id}`,
+    status: "published",
+    retryCount: 0,
+    externalPostId: `demo-li-${randomBytes(3).toString("hex")}`,
+    createdAt: twoDaysAgo,
+    updatedAt: twoDaysAgo,
+  });
 
   const linkCode = `pallet-jw-${randomBytes(3).toString("hex")}`;
   const [attrLink] = await tx
     .insert(attributionLinks)
     .values({
       brandId,
-      draftId: draft1.id,
+      draftId: draftPublished.id,
       code: linkCode,
       targetUrl: "https://contoh.nusalogistik.invalid/konsultasi",
-      clicks: 4,
+      clicks: 12,
     })
     .returning();
 
@@ -216,7 +298,7 @@ export async function seedSyntheticBrand(
         sourceUrl: "https://contoh-karyalogam.invalid",
         score: 88,
         scoreReason:
-          "Data sintetis: kebutuhan kontrak rutin 12 ton/bulan rute Jakarta sampai Surabaya.",
+          "Data sintetis: kebutuhan kontrak rutin 12 ton/bulan rute Jakarta sampai Surabaya, cocok dengan profil ICP.",
       },
       {
         brandId,
@@ -227,35 +309,44 @@ export async function seedSyntheticBrand(
         sourceUrl: "https://contoh-majubersama.invalid",
         score: 52,
         scoreReason:
-          "Data sintetis: terdapat keluhan keterlambatan surat jalan yang perlu eskalasi manusia.",
+          "Data sintetis: terdapat keluhan keterlambatan surat jalan yang memerlukan eskalasi tim manusia.",
       },
       {
         brandId,
-        attributionLinkId: null,
+        attributionLinkId: attrLink.id,
         companyName: "PT Mitra Pangan",
         contactEmail: "logistik@contoh-mitrapangan.invalid",
         contactPhone: "+620000000103",
         sourceUrl: "https://contoh-mitrapangan.invalid",
-        score: 76,
+        score: 79,
         scoreReason:
-          "Data sintetis: menanyakan jam operasional gudang Cikarang dan Bekasi.",
+          "Data sintetis: distributor pangan skala menengah yang masuk lewat konten LinkedIn dan menanyakan jam operasional gudang Bekasi.",
       },
     ])
     .returning();
 
-  await tx.insert(deals).values({
-    brandId,
-    leadId: lead1.id,
-    attributionLinkId: attrLink.id,
-    title: "Kontrak kargo pallet koridor Jakarta - Surabaya (contoh)",
-    valueAmount: "25000000.00",
-    status: "open",
-  });
+  await tx.insert(deals).values([
+    {
+      brandId,
+      leadId: lead1.id,
+      attributionLinkId: attrLink.id,
+      title: "Kontrak kargo pallet koridor Jakarta sampai Surabaya (contoh)",
+      valueAmount: "25000000.00",
+      status: "open",
+    },
+    {
+      brandId,
+      leadId: lead3.id,
+      attributionLinkId: attrLink.id,
+      title: "Pengiriman rutin pallet FMCG Bekasi sampai Semarang (contoh)",
+      valueAmount: "18500000.00",
+      status: "won",
+    },
+  ]);
 
-  const nowMs = Date.now();
+  const threeHoursAgo = new Date(nowMs - 1000 * 60 * 60 * 3);
   const fiveHoursAgo = new Date(nowMs - 1000 * 60 * 60 * 5);
   const sevenHoursAgo = new Date(nowMs - 1000 * 60 * 60 * 7);
-  const tenHoursAgo = new Date(nowMs - 1000 * 60 * 60 * 10);
 
   const [convSensitif, convBerisiko, convAman] = await tx
     .insert(conversations)
@@ -267,8 +358,8 @@ export async function seedSyntheticBrand(
         optOut: false,
         automationEnabled: true,
         escalatedToHuman: false,
-        lastInboundAt: fiveHoursAgo,
-        updatedAt: fiveHoursAgo,
+        lastInboundAt: threeHoursAgo,
+        updatedAt: threeHoursAgo,
       },
       {
         brandId,
@@ -277,8 +368,8 @@ export async function seedSyntheticBrand(
         optOut: false,
         automationEnabled: false,
         escalatedToHuman: true,
-        lastInboundAt: sevenHoursAgo,
-        updatedAt: sevenHoursAgo,
+        lastInboundAt: fiveHoursAgo,
+        updatedAt: fiveHoursAgo,
       },
       {
         brandId,
@@ -287,8 +378,8 @@ export async function seedSyntheticBrand(
         optOut: false,
         automationEnabled: true,
         escalatedToHuman: false,
-        lastInboundAt: tenHoursAgo,
-        updatedAt: tenHoursAgo,
+        lastInboundAt: sevenHoursAgo,
+        updatedAt: sevenHoursAgo,
       },
     ])
     .returning();
@@ -298,10 +389,10 @@ export async function seedSyntheticBrand(
       brandId,
       conversationId: convSensitif.id,
       direction: "inbound",
-      body: "Halo tim NusaLogistik, kalau kami kontrak rutin 12 ton per bulan rute Jakarta-Surabaya, apakah ada harga khusus?",
+      body: "Halo tim NusaLogistik, kalau kami kontrak rutin 12 ton per bulan rute Jakarta sampai Surabaya, apakah ada harga khusus?",
       riskLevel: "sensitif",
       factIds: [annualDiscountFact.id],
-      createdAt: fiveHoursAgo,
+      createdAt: threeHoursAgo,
     },
     {
       brandId,
@@ -310,16 +401,16 @@ export async function seedSyntheticBrand(
       body: "Komplain keterlambatan surat jalan pengiriman kemarin belum diterima gudang tujuan. Mohon segera ditindaklanjuti tim terkait.",
       riskLevel: "berisiko",
       factIds: [],
-      createdAt: sevenHoursAgo,
+      createdAt: fiveHoursAgo,
     },
     {
       brandId,
       conversationId: convAman.id,
       direction: "inbound",
-      body: "Halo, jam operasional pengiriman gudang Cikarang sampai jam berapa ya?",
+      body: "Halo, jam operasional pengiriman gudang Bekasi sampai jam berapa ya?",
       riskLevel: "aman",
       factIds: [hoursFact.id],
-      createdAt: tenHoursAgo,
+      createdAt: sevenHoursAgo,
     },
     {
       brandId,
@@ -329,50 +420,91 @@ export async function seedSyntheticBrand(
       riskLevel: "aman",
       factIds: [hoursFact.id],
       idempotencyKey: `seed-aman-${convAman.id}`,
-      createdAt: new Date(tenHoursAgo.getTime() + 20 * 1000),
+      createdAt: new Date(sevenHoursAgo.getTime() + 18 * 1000),
     },
   ]);
 
-  await tx.insert(approvalRequests).values([
+  const [apprPublish, apprSensitif] = await tx
+    .insert(approvalRequests)
+    .values([
+      {
+        brandId,
+        actionType: "publish_post",
+        payloadJson: {
+          draftId: draftReadyForDemo.id,
+          channel: "linkedin",
+          summary:
+            "Persetujuan terbit draf edukasi tarif pallet Rp 4.200/kg koridor Jawa (data sintetis)",
+        },
+        status: "pending",
+      },
+      {
+        brandId,
+        actionType: "send_message",
+        payloadJson: {
+          conversationId: convSensitif.id,
+          companyName: "CV Karya Logam",
+          channel: "whatsapp",
+          body: "Untuk komitmen di atas 10 ton/bulan, tersedia potongan kontrak tahunan sebesar 8% dari tarif reguler Rp 4.200/kg. Apakah kami boleh menjadwalkan panggilan singkat besok pukul 10.00 WIB?",
+          riskLevel: "sensitif",
+          factIds: [annualDiscountFact.id],
+        },
+        status: "pending",
+      },
+    ])
+    .returning({ id: approvalRequests.id });
+
+  await tx.insert(executionTraces).values([
     {
       brandId,
-      actionType: "publish_post",
-      payloadJson: {
-        draftId: draft1.id,
-        channel: "linkedin",
-        summary:
-          "Persetujuan terbit draf edukasi tarif pallet koridor Jawa (data sintetis)",
+      runId: `seed-${randomBytes(4).toString("hex")}`,
+      toolName: "seed_synthetic_brand",
+      inputJson: { isGuestDemo: options.isGuestDemo },
+      outputJson: {
+        factsSeeded: insertedFacts.length,
+        draftsSeeded: 3,
+        leadsSeeded: 3,
+        dealsSeeded: 2,
       },
-      status: "pending",
+      latencyMs: 0,
+      createdAt: twoDaysAgo,
     },
     {
       brandId,
-      actionType: "send_message",
-      payloadJson: {
-        conversationId: convSensitif.id,
-        body: "Untuk komitmen di atas 10 ton/bulan, tersedia potongan kontrak tahunan sebesar 8% dari tarif reguler Rp 4.500/kg. Apakah kami boleh menjadwalkan panggilan singkat besok pukul 10.00 WIB?",
+      runId: `claims-${randomBytes(4).toString("hex")}`,
+      toolName: "check_claims",
+      approvalId: apprPublish.id,
+      inputJson: {
+        draftId: draftReadyForDemo.id,
+        factsChecked: insertedFacts.length,
+      },
+      outputJson: {
+        claimCount: 2,
+        overallStatus: "bersumber",
+        checkerMode: "agent_gemini",
+      },
+      latencyMs: 840,
+      createdAt: fiveHoursAgo,
+    },
+    {
+      brandId,
+      runId: `inbox-${randomBytes(4).toString("hex")}`,
+      toolName: "classify_inbound_message",
+      approvalId: apprSensitif.id,
+      inputJson: {
+        channel: "whatsapp",
+        companyName: "CV Karya Logam",
+      },
+      outputJson: {
         riskLevel: "sensitif",
-        factIds: [annualDiscountFact.id],
+        factCount: 1,
+        classifierMode: "agent_gemini",
       },
-      status: "pending",
+      latencyMs: 720,
+      createdAt: threeHoursAgo,
     },
   ]);
 
-  await tx.insert(executionTraces).values({
-    brandId,
-    runId: `seed-${randomBytes(4).toString("hex")}`,
-    toolName: "seed_synthetic_brand",
-    inputJson: { isGuestDemo: options.isGuestDemo },
-    outputJson: {
-      factsSeeded: insertedFacts.length,
-      draftsSeeded: 2,
-      leadsSeeded: 3,
-    },
-    latencyMs: 0,
-  });
-
-  // Encrypted placeholder OAuth token so the AES-256-GCM vault & revoke flow
-  // can be exercised immediately in Stage P0A without exposing live credentials.
   const demoAccess = `synthetic-access-${randomBytes(12).toString("hex")}`;
   const demoRefresh = `synthetic-refresh-${randomBytes(12).toString("hex")}`;
 
@@ -383,7 +515,7 @@ export async function seedSyntheticBrand(
     encryptedAccessToken: encryptToken(demoAccess),
     encryptedRefreshToken: encryptToken(demoRefresh),
     scopes: ["w_member_social", "r_liteprofile"],
-    expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30),
+    expiresAt: new Date(nowMs + 1000 * 60 * 60 * 24 * 30),
   });
 
   return { brandId };

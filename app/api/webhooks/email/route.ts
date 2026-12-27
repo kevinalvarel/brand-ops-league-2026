@@ -12,12 +12,12 @@ import {
   leads,
   messages,
 } from "@/db/schema";
+import { classifyInboundWithAgent } from "@/lib/agents/inbox-classifier";
 import { getServerEnv } from "@/lib/env";
 import {
   evaluateCrisisLock,
   evaluateOptOutLock,
 } from "@/lib/guardrails/policy";
-import { classifyInboundMessage } from "@/lib/validations/inbox";
 import {
   emailWebhookPayloadSchema,
   verifyHmacSha256Signature,
@@ -87,6 +87,8 @@ export async function POST(request: Request) {
   const [brandRow] = await db
     .select({
       id: brands.id,
+      name: brands.name,
+      toneOfVoice: brands.toneOfVoice,
       automationPaused: brands.automationPaused,
     })
     .from(brands)
@@ -112,9 +114,18 @@ export async function POST(request: Request) {
     .where(eq(brandFacts.brandId, brandRow.id))
     .orderBy(asc(brandFacts.category));
 
+  const classified = await classifyInboundWithAgent({
+    messageText: parsed.data.body,
+    channel: "email",
+    brandName: brandRow.name,
+    toneOfVoice: brandRow.toneOfVoice,
+    facts,
+    presetTier: "auto",
+  });
+
   const outcome = await db.transaction(async (tx) => {
     let [lead] = await tx
-      .select({ id: leads.id, companyName: leads.companyName })
+      .select({ id: leads.id, companyName: leads.companyName, score: leads.score })
       .from(leads)
       .where(
         and(
@@ -125,16 +136,33 @@ export async function POST(request: Request) {
       .limit(1);
 
     if (!lead) {
+      const initialScore = Math.max(
+        0,
+        Math.min(100, 55 + classified.leadScoreDelta),
+      );
       [lead] = await tx
         .insert(leads)
         .values({
           brandId: brandRow.id,
           companyName: parsed.data.senderName ?? parsed.data.fromEmail,
           contactEmail: parsed.data.fromEmail,
-          score: 55,
-          scoreReason: "Masuk dari webhook Email.",
+          score: initialScore,
+          scoreReason: `Masuk dari webhook Email: ${classified.intentSummary}`,
         })
-        .returning({ id: leads.id, companyName: leads.companyName });
+        .returning({
+          id: leads.id,
+          companyName: leads.companyName,
+          score: leads.score,
+        });
+    } else if (classified.leadScoreDelta !== 0) {
+      const nextScore = Math.max(
+        0,
+        Math.min(100, lead.score + classified.leadScoreDelta),
+      );
+      await tx
+        .update(leads)
+        .set({ score: nextScore, updatedAt: now })
+        .where(eq(leads.id, lead.id));
     }
 
     let [conv] = await tx
@@ -170,8 +198,6 @@ export async function POST(request: Request) {
         .where(eq(conversations.id, conv.id))
         .returning();
     }
-
-    const classified = classifyInboundMessage(parsed.data.body, facts, "auto");
 
     await tx.insert(messages).values({
       brandId: brandRow.id,
@@ -245,6 +271,8 @@ export async function POST(request: Request) {
       outputJson: {
         riskLevel: classified.riskLevel,
         actionTaken,
+        classifierMode: classified.mode,
+        model: classified.model,
       },
       latencyMs: Date.now() - startedAt,
     });

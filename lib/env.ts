@@ -30,5 +30,11 @@ export function getServerEnv() {
     whatsappWebhookVerifyToken:
       process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() || null,
     emailWebhookSecret: process.env.EMAIL_WEBHOOK_SECRET?.trim() || null,
+    geminiApiKey: process.env.GEMINI_API_KEY?.trim() || null,
+    geminiModel: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
+    geminiImageModel:
+      process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3.1-flash-image",
+    scraperServiceUrl: process.env.SCRAPER_SERVICE_URL?.trim() || null,
+    scraperInternalSecret: process.env.SCRAPER_INTERNAL_SECRET?.trim() || null,
   };
 }

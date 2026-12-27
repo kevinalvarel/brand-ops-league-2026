@@ -63,6 +63,10 @@ export function AnalyticsWorkspace({
   const [showDealForm, setShowDealForm] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [busyDealId, setBusyDealId] = useState<string | null>(null);
+  const [analyzingAi, setAnalyzingAi] = useState(false);
+  const [analysisMode, setAnalysisMode] = useState<
+    "agent_gemini" | "deterministic_fallback" | null
+  >(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -154,6 +158,40 @@ export function AnalyticsWorkspace({
       setErrorMessage("Koneksi terputus saat memperbarui transaksi.");
     } finally {
       setBusyDealId(null);
+    }
+  }
+
+  async function handleRunAiAnalysis() {
+    setAnalyzingAi(true);
+    setErrorMessage(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/analytics/analyze", {
+        method: "POST",
+      });
+      const result = (await response.json().catch(() => null)) as {
+        error?: string;
+        analytics?: AnalyticsData;
+        mode?: "agent_gemini" | "deterministic_fallback";
+      } | null;
+
+      if (!response.ok || !result?.analytics) {
+        setErrorMessage(result?.error ?? "Gagal menjalankan analisis performa.");
+        return;
+      }
+
+      setData(result.analytics);
+      setAnalysisMode(result.mode ?? null);
+      setNotice(
+        result.mode === "agent_gemini"
+          ? "Saran revisi kampanye diperbarui oleh Gemini Analyst Agent."
+          : "Saran revisi diperbarui dengan analisis basis data deterministik.",
+      );
+      router.refresh();
+    } catch {
+      setErrorMessage("Koneksi terputus saat menjalankan analisis performa.");
+    } finally {
+      setAnalyzingAi(false);
     }
   }
 
@@ -555,11 +593,29 @@ export function AnalyticsWorkspace({
         <TabsContent className="mt-4 space-y-4" value="suggestions">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-muted-foreground text-xs">
-              Rekomendasi dihitung dari fakta database Anda saat ini. Analisis
-              narasi berbasis Gemini <code className="font-mono">/agent</code>{" "}
-              terhubung pada Fase 2.
+              Rekomendasi revisi kampanye disusun dari data klik tautan{" "}
+              <code className="font-mono">/r/[code]</code>, prospek, dan status
+              transaksi nyata brand Anda.
             </p>
-            <Badge variant="outline">Basis Data Nyata</Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline">
+                {analysisMode === "agent_gemini"
+                  ? "Gemini AI"
+                  : "Basis Data Nyata"}
+              </Badge>
+              <Button
+                className="min-h-11 sm:min-h-8"
+                disabled={analyzingAi}
+                onClick={() => void handleRunAiAnalysis()}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                {analyzingAi
+                  ? "Menganalisis..."
+                  : "Analisis Ulang dengan Gemini"}
+              </Button>
+            </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">

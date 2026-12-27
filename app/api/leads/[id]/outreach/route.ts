@@ -14,13 +14,13 @@ import {
   leads,
   messages,
 } from "@/db/schema";
+import { draftOutreachWithAgent } from "@/lib/agents/lead-scorer";
 import {
   getActiveBrand,
   getCurrentSession,
   verifyBrandOwnershipInDb,
 } from "@/lib/auth/session";
 import { getLeadsForBrand } from "@/lib/leads/queries";
-import { buildGroundedOutreachDraft } from "@/lib/leads/scoring";
 import { leadOutreachRequestSchema } from "@/lib/validations/leads";
 
 const leadIdSchema = z.uuid();
@@ -128,13 +128,14 @@ export async function POST(
       attributionCode = attr?.code ?? null;
     }
 
-    const draft = buildGroundedOutreachDraft({
+    const draft = await draftOutreachWithAgent({
       companyName: lead.companyName,
       channel: input.channel,
       brandName: brandRow.name,
       toneOfVoice: brandRow.toneOfVoice,
       facts,
       attributionCode,
+      scoreReason: lead.scoreReason,
     });
 
     await db.transaction(async (tx) => {
@@ -167,6 +168,8 @@ export async function POST(
         outputJson: {
           factCount: draft.citedFacts.length,
           status: "pending",
+          drafterMode: draft.mode,
+          model: draft.model,
         },
         latencyMs: Date.now() - startedAt,
       });

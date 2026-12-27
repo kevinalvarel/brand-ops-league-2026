@@ -94,12 +94,15 @@ export function BrandHubProfileView({
   const [showOnboardBanner, setShowOnboardBanner] = useState(justOnboarded);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [extractingUrl, setExtractingUrl] = useState(false);
 
   const {
     register,
     control,
     handleSubmit,
     reset,
+    getValues,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<BrandProfileUpdateInput>({
     resolver: zodResolver(brandProfileUpdateSchema),
@@ -118,6 +121,61 @@ export function BrandHubProfileView({
     setServerError(null);
     setSaveFeedback(null);
     setEditing(true);
+  }
+
+  async function handleExtractFromUrl() {
+    const rawUrl = (getValues("websiteUrl") ?? "").trim();
+    if (!rawUrl) {
+      setServerError("Isi URL situs web perusahaan terlebih dahulu.");
+      return;
+    }
+    setExtractingUrl(true);
+    setServerError(null);
+    setSaveFeedback(null);
+    try {
+      const response = await fetch("/api/brands/extract-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ websiteUrl: rawUrl }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+        profile?: {
+          name: string;
+          industry: CompanyIndustryValue;
+          bio: string;
+          targetAudience: string;
+          businessEmail: string;
+          businessPhone: string;
+        };
+        mode?: string;
+      } | null;
+
+      if (!response.ok || !data?.profile) {
+        setServerError(data?.error ?? "Gagal mengekstrak profil dari URL.");
+        return;
+      }
+
+      setValue("name", data.profile.name, { shouldValidate: true });
+      setValue("industry", data.profile.industry, { shouldValidate: true });
+      setValue("bio", data.profile.bio, { shouldValidate: true });
+      setValue("targetAudience", data.profile.targetAudience, {
+        shouldValidate: true,
+      });
+      if (data.profile.businessEmail) {
+        setValue("businessEmail", data.profile.businessEmail);
+      }
+      if (data.profile.businessPhone) {
+        setValue("businessPhone", data.profile.businessPhone);
+      }
+      setSaveFeedback(
+        `Kandidat profil berhasil diimpor dari situs (${data.mode === "agent_gemini" ? "Gemini AI" : "Fallback"}). Klik Simpan Perubahan untuk menerapkan.`,
+      );
+    } catch {
+      setServerError("Koneksi terputus saat mengekstrak URL.");
+    } finally {
+      setExtractingUrl(false);
+    }
   }
 
   async function onSubmit(values: BrandProfileUpdateInput) {
@@ -275,16 +333,28 @@ export function BrandHubProfileView({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="bh-website">Situs web</Label>
-                  <Input
-                    aria-invalid={Boolean(errors.websiteUrl)}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    className="h-11 md:h-10"
-                    id="bh-website"
-                    spellCheck={false}
-                    type="url"
-                    {...register("websiteUrl")}
-                  />
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      aria-invalid={Boolean(errors.websiteUrl)}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      className="h-11 flex-1 md:h-10"
+                      id="bh-website"
+                      spellCheck={false}
+                      type="url"
+                      {...register("websiteUrl")}
+                    />
+                    <Button
+                      className="min-h-11 shrink-0 md:min-h-10"
+                      disabled={extractingUrl}
+                      onClick={() => void handleExtractFromUrl()}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      {extractingUrl ? "Mengekstrak..." : "Impor dari URL"}
+                    </Button>
+                  </div>
                   {errors.websiteUrl ? (
                     <p className="text-destructive text-xs">
                       {errors.websiteUrl.message}

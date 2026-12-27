@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { getDbTx } from "@/db";
 import { brandFacts, executionTraces, leads } from "@/db/schema";
+import { scoreLeadWithAgent } from "@/lib/agents/lead-scorer";
 import {
   getActiveBrand,
   getCurrentSession,
@@ -98,32 +99,59 @@ export async function POST(request: Request) {
   };
 
   let importedCount = 0;
+  let aiScoredCount = 0;
   if (csvResult.rows.length > 0) {
-    await db.transaction(async (tx) => {
-      const inserted = await tx
-        .insert(leads)
-        .values(
-          csvResult.rows.map((row) => {
-            const scored = scoreLeadCandidate(
-              {
-                companyName: row.companyName,
-                contactEmail: row.contactEmail,
-                contactPhone: row.contactPhone,
-                sourceUrl: row.sourceUrl,
-              },
-              scoringContext
-            );
-            return {
-              brandId: activeBrand.id,
+    // Score up to 5 imported rows with Gemini to keep CSV imports fast and within quota.
+    const scoredRows = await Promise.all(
+      csvResult.rows.map(async (row, index) => {
+        if (index < 5) {
+          const scored = await scoreLeadWithAgent(
+            {
               companyName: row.companyName,
               contactEmail: row.contactEmail,
               contactPhone: row.contactPhone,
               sourceUrl: row.sourceUrl,
-              score: scored.score,
-              scoreReason: scored.reason,
-            };
-          })
-        )
+            },
+            scoringContext,
+          );
+          if (scored.mode === "agent_gemini") {
+            aiScoredCount += 1;
+          }
+          return {
+            brandId: activeBrand.id,
+            companyName: row.companyName,
+            contactEmail: row.contactEmail,
+            contactPhone: row.contactPhone,
+            sourceUrl: row.sourceUrl,
+            score: scored.score,
+            scoreReason: scored.reason,
+          };
+        }
+        const scored = scoreLeadCandidate(
+          {
+            companyName: row.companyName,
+            contactEmail: row.contactEmail,
+            contactPhone: row.contactPhone,
+            sourceUrl: row.sourceUrl,
+          },
+          scoringContext,
+        );
+        return {
+          brandId: activeBrand.id,
+          companyName: row.companyName,
+          contactEmail: row.contactEmail,
+          contactPhone: row.contactPhone,
+          sourceUrl: row.sourceUrl,
+          score: scored.score,
+          scoreReason: scored.reason,
+        };
+      }),
+    );
+
+    await db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(leads)
+        .values(scoredRows)
         .returning({ id: leads.id });
 
       importedCount = inserted.length;
@@ -139,6 +167,7 @@ export async function POST(request: Request) {
         },
         outputJson: {
           importedCount,
+          aiScoredCount,
         },
         latencyMs: Date.now() - startedAt,
       });

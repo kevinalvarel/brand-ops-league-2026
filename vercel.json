@@ -1,0 +1,31 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "functions": {
+    "app/api/campaigns/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/content/[id]/check-claims/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/content/[id]/media-job/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/content/[id]/variations/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/inbox/simulate/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/leads/scrape/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/analytics/analyze/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/brands/extract-url/route.ts": {
+      "maxDuration": 30
+    }
+  }
+}
+

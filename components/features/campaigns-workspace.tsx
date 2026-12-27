@@ -576,6 +576,11 @@ export function CampaignsWorkspace({
                         >
                           {getCampaignStatusLabel(activeCampaign.status)}
                         </Badge>
+                        <Badge variant="outline">
+                          {activeCampaign.plan.plannerMode === "agent_gemini"
+                            ? "Gemini AI"
+                            : "Mode Deterministik"}
+                        </Badge>
                       </div>
                       <CardDescription>
                         Target segmen: {activeCampaign.plan.targetIndustry}

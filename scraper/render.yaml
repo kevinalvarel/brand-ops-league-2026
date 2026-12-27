@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: brandops-scraper
+    runtime: docker
+    rootDir: scraper
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: SCRAPER_INTERNAL_SECRET
+        sync: false
+      - key: REQUEST_TIMEOUT_SECONDS
+        value: "5.0"
+      - key: MAX_RESPONSE_BYTES
+        value: "524288"
+

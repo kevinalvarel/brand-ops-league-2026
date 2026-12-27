@@ -12,16 +12,14 @@ import {
   leads,
   messages,
 } from "@/db/schema";
+import { classifyInboundWithAgent } from "@/lib/agents/inbox-classifier";
 import {
   getActiveBrand,
   getCurrentSession,
   verifyBrandOwnershipInDb,
 } from "@/lib/auth/session";
 import { getInboxThreadsForBrand } from "@/lib/inbox/queries";
-import {
-  classifyInboundMessage,
-  simulateInboundSchema,
-} from "@/lib/validations/inbox";
+import { simulateInboundSchema } from "@/lib/validations/inbox";
 
 export async function POST(request: Request) {
   const session = await getCurrentSession();
@@ -96,12 +94,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const classification = classifyInboundMessage(
-    parsed.data.message,
-    factRows,
-    parsed.data.presetTier
-  );
   const startedAt = Date.now();
+  const classification = await classifyInboundWithAgent({
+    messageText: parsed.data.message,
+    channel: parsed.data.channel,
+    brandName: activeBrand.name,
+    toneOfVoice: activeBrand.toneOfVoice,
+    facts: factRows,
+    presetTier: parsed.data.presetTier,
+  });
   const now = new Date();
   const citedFactIds = classification.citedFacts.map((f) => f.id);
 
@@ -190,6 +191,11 @@ export async function POST(request: Request) {
         riskLevel: classification.riskLevel,
         factCount: citedFactIds.length,
         automationPaused: brandRow.automationPaused,
+        classifierMode: classification.mode,
+        model: classification.model,
+        ...(classification.guardrailOverride
+          ? { guardrailOverride: classification.guardrailOverride }
+          : {}),
       },
       latencyMs: Date.now() - startedAt,
     });

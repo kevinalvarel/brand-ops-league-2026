@@ -123,15 +123,17 @@ export function classifyInboundMessage(
   const resolvedTier: "aman" | "sensitif" | "berisiko" =
     presetTier !== "auto"
       ? presetTier
-      : /(komplain|terlambat|rusak|rugi|ganti rugi|batal|hukum|somasi|kecewa|penipuan)/.test(
+      : /(komplain|keluhan|terlambat|rusak|hilang|rugi|ganti rugi|refund|batal|hukum|somasi|kecewa|penipuan|lapor|ekspor|impor|bea cukai)/.test(
             lower
           )
         ? "berisiko"
-        : /(harga|tarif|diskon|potongan|kontrak|penawaran|biaya|jadwal|meeting|rapat|ton)/.test(
-              lower
-            )
-          ? "sensitif"
-          : "aman";
+        : /asuransi/.test(lower) && !/(diskon|kontrak|penawaran|meeting|rapat)/.test(lower)
+          ? "aman"
+          : /(harga|tarif|diskon|potongan|kontrak|penawaran|biaya|jadwal|meeting|rapat|ton|proposal|tender|termin)/.test(
+                lower
+              )
+            ? "sensitif"
+            : "aman";
 
   if (resolvedTier === "berisiko") {
     return {
