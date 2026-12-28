@@ -1,21 +1,34 @@
 import "server-only";
 
 export function getServerEnv() {
-  const databaseUrl = process.env.DATABASE_URL;
-  const oauthEncryptionKey = process.env.OAUTH_ENCRYPTION_KEY;
+  const rawDatabaseUrl = process.env.DATABASE_URL?.trim();
+  const rawEncryptionKey = process.env.OAUTH_ENCRYPTION_KEY?.trim();
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const hasExternalDb =
+    Boolean(rawDatabaseUrl) && !rawDatabaseUrl!.includes("ep-xxx");
+  const requireProdSecrets =
+    process.env.VERCEL === "1" ||
+    (process.env.NODE_ENV === "production" && hasExternalDb);
 
-  if (!databaseUrl) {
+  if (process.env.VERCEL === "1" && !hasExternalDb) {
     throw new Error("DATABASE_URL is required.");
   }
 
-  if (!oauthEncryptionKey) {
+  if (requireProdSecrets && !rawEncryptionKey) {
     throw new Error("OAUTH_ENCRYPTION_KEY is required.");
   }
 
+  const databaseUrl =
+    rawDatabaseUrl && !rawDatabaseUrl.includes("ep-xxx")
+      ? rawDatabaseUrl
+      : "pglite://.brandops/pglite";
+  const oauthEncryptionKey =
+    rawEncryptionKey ||
+    "6272616e646f70732d6c6f63616c2d6465762d6f617574682d6b65792d333262";
+
   return {
     databaseUrl,
-    directUrl: process.env.DIRECT_URL ?? databaseUrl,
+    directUrl: process.env.DIRECT_URL?.trim() || databaseUrl,
     oauthEncryptionKey,
     appUrl,
     isProduction: process.env.NODE_ENV === "production",

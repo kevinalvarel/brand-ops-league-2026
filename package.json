@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@electric-sql/pglite": "^0.6.4",
     "@hookform/resolvers": "^7.0.29",
     "@hugeicons/core-free-icons": "^4.5.1",
     "@hugeicons/react": "^1.1.11",

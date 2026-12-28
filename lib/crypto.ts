@@ -28,10 +28,23 @@ export function parseEncryptionKey(rawKey: string): Buffer {
   return keyBuffer;
 }
 
+// shortcut: deterministic 32-byte key only for zero-config local dev when OAUTH_ENCRYPTION_KEY is unset; set OAUTH_ENCRYPTION_KEY in production.
+const LOCAL_DEV_OAUTH_KEY =
+  "6272616e646f70732d6c6f63616c2d6465762d6f617574682d6b65792d333262";
+
 function getKeyFromEnv(overrideKey?: string): Buffer {
-  const raw = overrideKey ?? process.env.OAUTH_ENCRYPTION_KEY;
+  const raw = overrideKey ?? process.env.OAUTH_ENCRYPTION_KEY?.trim();
   if (!raw) {
-    throw new Error("OAUTH_ENCRYPTION_KEY is not configured.");
+    const hasExternalDb =
+      Boolean(process.env.DATABASE_URL?.trim()) &&
+      !process.env.DATABASE_URL!.includes("ep-xxx");
+    if (
+      process.env.VERCEL === "1" ||
+      (process.env.NODE_ENV === "production" && hasExternalDb)
+    ) {
+      throw new Error("OAUTH_ENCRYPTION_KEY is not configured.");
+    }
+    return parseEncryptionKey(LOCAL_DEV_OAUTH_KEY);
   }
   return parseEncryptionKey(raw);
 }
