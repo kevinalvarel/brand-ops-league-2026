@@ -113,9 +113,10 @@ bun run db:seed:reset
 1. **Next.js Fullstack + AI Agents (Vercel):**
    - Impor root repository ke Vercel (`vercel.json` sudah mengatur `maxDuration: 30` untuk endpoint AI).
    - Isi seluruh env dari `.env.example` pada Project Settings Vercel, termasuk `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`, `OAUTH_ENCRYPTION_KEY`, `GEMINI_API_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `SCRAPER_SERVICE_URL`, dan `SCRAPER_INTERNAL_SECRET`.
-2. **Python Safe Scraper (Railway / Render):**
-   - Deploy direktori `scraper/` menggunakan `scraper/Dockerfile` (atau blueprint `scraper/render.yaml`).
-   - Atur `SCRAPER_INTERNAL_SECRET` yang sama dengan variabel di Vercel dan pastikan endpoint `GET /health` mengembalikan `{"status":"ok"}`.
+2. **Python Safe Scraper (Vercel atau Railway / Render):**
+   - **Vercel (Disarankan, gratis tanpa sleep):** Buat project Vercel terpisah dari repo yang sama dengan **Root Directory** = `scraper` (sudah dilengkapi `scraper/api/index.py` dan `scraper/vercel.json`), lalu isi env `SCRAPER_INTERNAL_SECRET` dan nonaktifkan/filter Git deploy bila perlu.
+   - **Railway / Render (Alternatif):** Deploy direktori `scraper/` menggunakan `scraper/Dockerfile` (atau blueprint `scraper/render.yaml`).
+   - Pastikan nilai `SCRAPER_INTERNAL_SECRET` sama persis dengan yang diisi di project Next.js Vercel, dan verifikasi `GET /health` mengembalikan `{"status":"ok","service":"brandops-scraper"}`.
 
 ---
 

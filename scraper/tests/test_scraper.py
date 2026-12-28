@@ -127,3 +127,13 @@ def test_scrape_leads_endpoint_skips_ssrf_url(client: TestClient) -> None:
     assert len(body["skipped"]) == 1
     assert "anti-SSRF" in body["skipped"][0]["reason"]
 
+
+def test_vercel_entrypoint_exports_fastapi_app() -> None:
+    from api.index import app as vercel_app
+
+    with TestClient(vercel_app) as test_client:
+        response = test_client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
