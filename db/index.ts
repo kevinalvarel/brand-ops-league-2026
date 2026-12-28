@@ -1,19 +1,20 @@
 import { existsSync, mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import type { PGlite } from "@electric-sql/pglite";
 import { neon, neonConfig, Pool as NeonPool } from "@neondatabase/serverless";
 import { eq } from "drizzle-orm";
 import { drizzle as drizzleNeonHttp } from "drizzle-orm/neon-http";
 import { drizzle as drizzleNeonServerless } from "drizzle-orm/neon-serverless";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
-import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
-import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
 import { Pool as PgPool } from "pg";
 import ws from "ws";
 
 import { hashPassword } from "../lib/auth/password";
 import * as schema from "./schema";
 import { seedSyntheticBrand } from "./synthetic-seed";
+
+const nodeRequire = createRequire(import.meta.url);
 
 type DriverMode = "neon" | "pg" | "pglite";
 
@@ -63,6 +64,13 @@ const cache = globalForDb.__brandopsDb ?? {};
 globalForDb.__brandopsDb = cache;
 
 async function ensurePgliteInitialized(rawClient: PGlite): Promise<void> {
+  const { drizzle: drizzlePglite } = nodeRequire(
+    "drizzle-orm/pglite"
+  ) as typeof import("drizzle-orm/pglite");
+  const { migrate: migratePglite } = nodeRequire(
+    "drizzle-orm/pglite/migrator"
+  ) as typeof import("drizzle-orm/pglite/migrator");
+
   await rawClient.waitReady;
 
   const tableCheck = await rawClient.query<{ tbl: string | null }>(
@@ -134,6 +142,13 @@ function createPgliteClients(): { db: AppDatabase; dbTx: AppDatabase } {
     // Vercel serverless filesystem is ephemeral; require an external Postgres DB there.
     getRequiredDatabaseUrl();
   }
+
+  const { PGlite } = nodeRequire(
+    "@electric-sql/pglite"
+  ) as typeof import("@electric-sql/pglite");
+  const { drizzle: drizzlePglite } = nodeRequire(
+    "drizzle-orm/pglite"
+  ) as typeof import("drizzle-orm/pglite");
 
   const dataDir =
     process.env.PGLITE_DATA_DIR?.trim() ||
