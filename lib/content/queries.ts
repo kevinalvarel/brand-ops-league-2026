@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import {
@@ -54,6 +54,26 @@ export interface StudioCampaignRef {
   status: string;
 }
 
+function enrichFactLink(
+  link: typeof draftFactLinks.$inferSelect,
+  factMap: Map<string, StudioFactRef>,
+): StudioDraftFactLink {
+  const fact = factMap.get(link.factId);
+  return {
+    id: link.id,
+    draftId: link.draftId,
+    factId: link.factId,
+    factCategory: fact?.category ?? "umum",
+    factKey: fact?.key ?? "fakta_terhapus",
+    factValue: fact?.value ?? "Fakta sumber telah dihapus dari Brand Hub.",
+    factSourceUrl: fact?.sourceUrl ?? null,
+    factVersionUsed: link.factVersionUsed,
+    currentVersion: fact?.version ?? link.factVersionUsed,
+    claimText: link.claimText,
+    status: link.status,
+  };
+}
+
 export async function getContentStudioData(brandId: string): Promise<{
   drafts: StudioDraftItem[];
   facts: StudioFactRef[];
@@ -97,12 +117,16 @@ export async function getContentStudioData(brandId: string): Promise<{
       db
         .select({
           id: approvalRequests.id,
-          actionType: approvalRequests.actionType,
           payloadJson: approvalRequests.payloadJson,
-          status: approvalRequests.status,
         })
         .from(approvalRequests)
-        .where(eq(approvalRequests.brandId, brandId)),
+        .where(
+          and(
+            eq(approvalRequests.brandId, brandId),
+            eq(approvalRequests.actionType, "publish_post"),
+            eq(approvalRequests.status, "pending"),
+          ),
+        ),
     ]);
 
   const factMap = new Map(factRows.map((f) => [f.id, f]));
@@ -110,12 +134,6 @@ export async function getContentStudioData(brandId: string): Promise<{
 
   const pendingApprovalByDraft = new Map<string, string>();
   for (const approval of approvalRows) {
-    if (
-      approval.actionType !== "publish_post" ||
-      approval.status !== "pending"
-    ) {
-      continue;
-    }
     const payload = approval.payloadJson as { draftId?: unknown };
     if (typeof payload.draftId === "string") {
       pendingApprovalByDraft.set(payload.draftId, approval.id);
@@ -124,20 +142,7 @@ export async function getContentStudioData(brandId: string): Promise<{
 
   const linksByDraft = new Map<string, StudioDraftFactLink[]>();
   for (const link of linkRows) {
-    const fact = factMap.get(link.factId);
-    const enriched: StudioDraftFactLink = {
-      id: link.id,
-      draftId: link.draftId,
-      factId: link.factId,
-      factCategory: fact?.category ?? "umum",
-      factKey: fact?.key ?? "fakta_terhapus",
-      factValue: fact?.value ?? "Fakta sumber telah dihapus dari Brand Hub.",
-      factSourceUrl: fact?.sourceUrl ?? null,
-      factVersionUsed: link.factVersionUsed,
-      currentVersion: fact?.version ?? link.factVersionUsed,
-      claimText: link.claimText,
-      status: link.status,
-    };
+    const enriched = enrichFactLink(link, factMap);
     const list = linksByDraft.get(link.draftId) ?? [];
     list.push(enriched);
     linksByDraft.set(link.draftId, list);
@@ -167,3 +172,93 @@ export async function getContentStudioData(brandId: string): Promise<{
   };
 }
 
+export async function getContentDraftById(
+  brandId: string,
+  draftId: string,
+): Promise<StudioDraftItem | null> {
+  const db = getDb();
+
+  const [[draft], linkRows, factRows, approvalRows] = await Promise.all([
+    db
+      .select()
+      .from(contentDrafts)
+      .where(
+        and(eq(contentDrafts.id, draftId), eq(contentDrafts.brandId, brandId)),
+      )
+      .limit(1),
+    db
+      .select()
+      .from(draftFactLinks)
+      .where(
+        and(
+          eq(draftFactLinks.draftId, draftId),
+          eq(draftFactLinks.brandId, brandId),
+        ),
+      )
+      .orderBy(asc(draftFactLinks.createdAt)),
+    db
+      .select({
+        id: brandFacts.id,
+        category: brandFacts.category,
+        key: brandFacts.key,
+        value: brandFacts.value,
+        version: brandFacts.version,
+        sourceUrl: brandFacts.sourceUrl,
+      })
+      .from(brandFacts)
+      .where(eq(brandFacts.brandId, brandId)),
+    db
+      .select({
+        id: approvalRequests.id,
+        payloadJson: approvalRequests.payloadJson,
+      })
+      .from(approvalRequests)
+      .where(
+        and(
+          eq(approvalRequests.brandId, brandId),
+          eq(approvalRequests.actionType, "publish_post"),
+          eq(approvalRequests.status, "pending"),
+        ),
+      ),
+  ]);
+
+  if (!draft) {
+    return null;
+  }
+
+  const campaignRow = draft.campaignId
+    ? await db
+        .select({ prompt: campaigns.prompt })
+        .from(campaigns)
+        .where(
+          and(
+            eq(campaigns.id, draft.campaignId),
+            eq(campaigns.brandId, brandId),
+          ),
+        )
+        .limit(1)
+        .then((r) => r[0] ?? null)
+    : null;
+
+  const factMap = new Map(factRows.map((f) => [f.id, f]));
+  const pendingApproval = approvalRows.find(
+    (a) => (a.payloadJson as { draftId?: unknown }).draftId === draft.id,
+  );
+
+  return {
+    id: draft.id,
+    campaignId: draft.campaignId,
+    campaignPrompt: campaignRow?.prompt ?? null,
+    channel: draft.channel,
+    caption: draft.caption,
+    mediaJobId: draft.mediaJobId,
+    mediaUrl: draft.mediaUrl,
+    status: draft.status,
+    claimStatus: draft.claimStatus,
+    approvalStatus: draft.approvalStatus,
+    pendingApprovalId: pendingApproval?.id ?? null,
+    scheduledAt: draft.scheduledAt ? draft.scheduledAt.toISOString() : null,
+    updatedAt: draft.updatedAt.toISOString(),
+    factLinks: linkRows.map((link) => enrichFactLink(link, factMap)),
+  };
+}

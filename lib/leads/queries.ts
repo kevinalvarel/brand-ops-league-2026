@@ -1,6 +1,6 @@
 import "server-only";
 
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import {
@@ -40,6 +40,46 @@ export interface LeadItem {
   createdAt: string;
 }
 
+function parseOutreachApproval(
+  approval: {
+    id: string;
+    status: "pending" | "approved" | "rejected";
+    payloadJson: unknown;
+    createdAt: Date;
+  },
+  factMap: Map<string, LeadCitedFact>,
+): { leadId: string; draft: LeadOutreachDraft } | null {
+  const payload = approval.payloadJson as {
+    leadId?: unknown;
+    channel?: unknown;
+    subject?: unknown;
+    body?: unknown;
+    factIds?: unknown;
+  };
+  if (typeof payload.leadId !== "string" || typeof payload.body !== "string") {
+    return null;
+  }
+
+  const factIds = Array.isArray(payload.factIds)
+    ? payload.factIds.filter((id): id is string => typeof id === "string")
+    : [];
+
+  return {
+    leadId: payload.leadId,
+    draft: {
+      approvalId: approval.id,
+      channel: payload.channel === "whatsapp" ? "whatsapp" : "email",
+      subject: typeof payload.subject === "string" ? payload.subject : null,
+      body: payload.body,
+      status: approval.status,
+      citedFacts: factIds
+        .map((id) => factMap.get(id))
+        .filter((f): f is LeadCitedFact => Boolean(f)),
+      createdAt: approval.createdAt.toISOString(),
+    },
+  };
+}
+
 export async function getLeadsForBrand(brandId: string): Promise<{
   leads: LeadItem[];
   factsCount: number;
@@ -69,9 +109,19 @@ export async function getLeadsForBrand(brandId: string): Promise<{
       .from(brandFacts)
       .where(eq(brandFacts.brandId, brandId)),
     db
-      .select()
+      .select({
+        id: approvalRequests.id,
+        status: approvalRequests.status,
+        payloadJson: approvalRequests.payloadJson,
+        createdAt: approvalRequests.createdAt,
+      })
       .from(approvalRequests)
-      .where(eq(approvalRequests.brandId, brandId))
+      .where(
+        and(
+          eq(approvalRequests.brandId, brandId),
+          eq(approvalRequests.actionType, "send_outreach"),
+        ),
+      )
       .orderBy(desc(approvalRequests.createdAt)),
   ]);
 
@@ -80,39 +130,10 @@ export async function getLeadsForBrand(brandId: string): Promise<{
 
   const latestOutreachByLead = new Map<string, LeadOutreachDraft>();
   for (const approval of approvalRows) {
-    if (approval.actionType !== "send_outreach") {
-      continue;
+    const parsed = parseOutreachApproval(approval, factMap);
+    if (parsed && !latestOutreachByLead.has(parsed.leadId)) {
+      latestOutreachByLead.set(parsed.leadId, parsed.draft);
     }
-    const payload = approval.payloadJson as {
-      leadId?: unknown;
-      channel?: unknown;
-      subject?: unknown;
-      body?: unknown;
-      factIds?: unknown;
-    };
-    if (
-      typeof payload.leadId !== "string" ||
-      typeof payload.body !== "string" ||
-      latestOutreachByLead.has(payload.leadId)
-    ) {
-      continue;
-    }
-
-    const factIds = Array.isArray(payload.factIds)
-      ? payload.factIds.filter((id): id is string => typeof id === "string")
-      : [];
-
-    latestOutreachByLead.set(payload.leadId, {
-      approvalId: approval.id,
-      channel: payload.channel === "whatsapp" ? "whatsapp" : "email",
-      subject: typeof payload.subject === "string" ? payload.subject : null,
-      body: payload.body,
-      status: approval.status,
-      citedFacts: factIds
-        .map((id) => factMap.get(id))
-        .filter((f): f is LeadCitedFact => Boolean(f)),
-      createdAt: approval.createdAt.toISOString(),
-    });
   }
 
   return {
@@ -134,3 +155,76 @@ export async function getLeadsForBrand(brandId: string): Promise<{
   };
 }
 
+export async function getLeadItemById(
+  brandId: string,
+  leadId: string,
+): Promise<LeadItem | null> {
+  const db = getDb();
+  const [[lead], factRows, approvalRows] = await Promise.all([
+    db
+      .select()
+      .from(leads)
+      .where(and(eq(leads.id, leadId), eq(leads.brandId, brandId)))
+      .limit(1),
+    db
+      .select({
+        id: brandFacts.id,
+        key: brandFacts.key,
+        version: brandFacts.version,
+        value: brandFacts.value,
+      })
+      .from(brandFacts)
+      .where(eq(brandFacts.brandId, brandId)),
+    db
+      .select({
+        id: approvalRequests.id,
+        status: approvalRequests.status,
+        payloadJson: approvalRequests.payloadJson,
+        createdAt: approvalRequests.createdAt,
+      })
+      .from(approvalRequests)
+      .where(
+        and(
+          eq(approvalRequests.brandId, brandId),
+          eq(approvalRequests.actionType, "send_outreach"),
+        ),
+      )
+      .orderBy(desc(approvalRequests.createdAt)),
+  ]);
+
+  if (!lead) {
+    return null;
+  }
+
+  const attr = lead.attributionLinkId
+    ? await db
+        .select({ code: attributionLinks.code })
+        .from(attributionLinks)
+        .where(eq(attributionLinks.id, lead.attributionLinkId))
+        .limit(1)
+        .then((r) => r[0] ?? null)
+    : null;
+
+  const factMap = new Map(factRows.map((f) => [f.id, f]));
+  let outreachDraft: LeadOutreachDraft | null = null;
+  for (const approval of approvalRows) {
+    const parsed = parseOutreachApproval(approval, factMap);
+    if (parsed && parsed.leadId === lead.id) {
+      outreachDraft = parsed.draft;
+      break;
+    }
+  }
+
+  return {
+    id: lead.id,
+    companyName: lead.companyName,
+    contactEmail: lead.contactEmail,
+    contactPhone: lead.contactPhone,
+    sourceUrl: lead.sourceUrl,
+    score: lead.score,
+    scoreReason: lead.scoreReason,
+    attributionCode: attr?.code ?? null,
+    outreachDraft,
+    createdAt: lead.createdAt.toISOString(),
+  };
+}

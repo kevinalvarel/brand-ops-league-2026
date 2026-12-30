@@ -1,39 +1,53 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
+/**
+ * Constant-time HMAC-SHA256 verifier for inbound WhatsApp and Email webhooks.
+ */
+export class WebhookSignatureVerifier {
+  public static verifyHmacSha256(params: {
+    rawBody: string;
+    headerSignature: string | null;
+    secret: string;
+    requireSha256Prefix?: boolean;
+  }): boolean {
+    if (!params.headerSignature || !params.secret) {
+      return false;
+    }
+
+    let providedHex = params.headerSignature.trim().toLowerCase();
+    if (providedHex.startsWith("sha256=")) {
+      providedHex = providedHex.slice("sha256=".length);
+    } else if (params.requireSha256Prefix) {
+      return false;
+    }
+
+    if (!/^[0-9a-f]{64}$/.test(providedHex)) {
+      return false;
+    }
+
+    const expectedHex = createHmac("sha256", params.secret)
+      .update(params.rawBody, "utf8")
+      .digest("hex");
+
+    const providedBuf = Buffer.from(providedHex, "hex");
+    const expectedBuf = Buffer.from(expectedHex, "hex");
+
+    if (providedBuf.length !== expectedBuf.length) {
+      return false;
+    }
+
+    return timingSafeEqual(providedBuf, expectedBuf);
+  }
+}
+
 export function verifyHmacSha256Signature(params: {
   rawBody: string;
   headerSignature: string | null;
   secret: string;
   requireSha256Prefix?: boolean;
 }): boolean {
-  if (!params.headerSignature || !params.secret) {
-    return false;
-  }
-
-  let providedHex = params.headerSignature.trim().toLowerCase();
-  if (providedHex.startsWith("sha256=")) {
-    providedHex = providedHex.slice("sha256=".length);
-  } else if (params.requireSha256Prefix) {
-    return false;
-  }
-
-  if (!/^[0-9a-f]{64}$/.test(providedHex)) {
-    return false;
-  }
-
-  const expectedHex = createHmac("sha256", params.secret)
-    .update(params.rawBody, "utf8")
-    .digest("hex");
-
-  const providedBuf = Buffer.from(providedHex, "hex");
-  const expectedBuf = Buffer.from(expectedHex, "hex");
-
-  if (providedBuf.length !== expectedBuf.length) {
-    return false;
-  }
-
-  return timingSafeEqual(providedBuf, expectedBuf);
+  return WebhookSignatureVerifier.verifyHmacSha256(params);
 }
 
 export const whatsappWebhookPayloadSchema = z.object({
@@ -53,4 +67,3 @@ export const emailWebhookPayloadSchema = z.object({
   subject: z.string().trim().max(200).optional(),
   body: z.string().trim().min(1).max(5000),
 });
-

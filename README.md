@@ -35,18 +35,41 @@ Proyek ini disusun sebagai **monorepo hybrid**:
 
 ```text
 brand-ops/
-├── app/              # Next.js App Router (UI + Core API Route Handlers + /r/[code])
-├── components/       # Komponen shadcn/ui (Base UI), form RHF+Zod, dan workspace modul
-├── db/               # Skema Drizzle ORM, migrasi, dan seeder data sintetis juri
+├── app/
+│   ├── (auth)/ & (app)/ # Next.js App Router UI & Workspace
+│   ├── r/[code]/          # Redirect atribusi klik konten organik
+│   └── api/               # Route Handlers tipis (delegasi via ApiController ke Service Layer)
+├── components/            # Komponen shadcn/ui (Base UI), form RHF+Zod, dan workspace modul
+├── db/                    # Skema Drizzle ORM, migrasi, dan seeder data sintetis juri
 ├── lib/
-│   ├── agents/       # AI Agents Next.js (Gemini client, planner, claim-checker, asset, inbox, scorer, analyst, extractor)
-│   ├── guardrails/   # Engine guardrail server-side (Crisis, Claim, Opt-out, WA 24h, Publish backoff)
-│   ├── scraper-client.ts # Typed HTTP client ke Python /scraper (+ fallback lokal)
-│   └── validations/  # Skema Zod bersama (form client, API server, structured output AI)
-├── scraper/          # Service Python FastAPI khusus Safe Web Scraping (Dockerfile & render.yaml)
-├── scripts/          # Skrip benchmark metrik PRD (scripts/benchmark-prd.ts)
-└── docs/             # PRD, Arsitektur, Roadmap, dan Implementation Plans
+│   ├── server/            # ApiController, hierarki AppHttpError, dan ExecutionTracer
+│   ├── agents/            # Framework BaseAgent + GeminiClient (planner, claim-checker, asset, inbox, scorer, analyst, extractor)
+│   ├── guardrails/        # GuardrailEngine (Crisis, Claim, Opt-out, WA 24h, Publish backoff)
+│   ├── approvals/         # ApprovalService (Strategy Pattern per actionType) & queries
+│   ├── brand-hub/         # BrandHubService, fact-invalidation, consistency
+│   ├── campaigns/         # CampaignService & queries
+│   ├── content/           # ContentStudioService & queries
+│   ├── inbox/             # InboundWebhookProcessor (WA & Email), InboxService & queries
+│   ├── leads/             # LeadService, LocalSafeScraper, csv-parser, scoring & queries
+│   ├── publisher/         # PublisherService, LinkedInChannelPublisher & queries
+│   ├── oauth/             # OAuthProviderRegistry & SignedOAuthStateManager
+│   ├── webhooks/          # WebhookSignatureVerifier (HMAC-SHA256)
+│   ├── crypto.ts          # TokenCipher (AES-256-GCM + key buffer caching)
+│   ├── rate-limit.ts      # RateLimiter & UpstashKvStore (REST + bounded memory fallback)
+│   ├── scraper-client.ts  # ScraperServiceClient ke Python /scraper (+ fallback lokal)
+│   └── validations/       # Skema Zod bersama (form client, API server, structured output AI)
+├── scraper/               # Service Python FastAPI OOP (SafeScraperService, UrlSecurityValidator, RobotsPolicy, HtmlPageExtractor)
+├── scripts/               # Skrip benchmark metrik PRD (scripts/benchmark-prd.ts)
+└── docs/                  # PRD, Arsitektur, Roadmap, dan Implementation Plans
 ```
+
+### Pola Arsitektur OOP & Efisiensi Backend
+
+Backend Next.js dan layanan `/scraper` menerapkan pemisahan tanggung jawab berlapis:
+- **HTTP Controller (`lib/server/api-handler.ts` & `errors.ts`):** `ApiController` menangani autentikasi sesi, verifikasi kepemilikan brand di DB, parsing JSON, validasi Zod, *rate limit* / kuota tamu, serta serialisasi `AppHttpError` secara seragam di seluruh Route Handler.
+- **Domain Services:** Logika bisnis, transaksi atomik Drizzle, dan pencatatan `ExecutionTracer` dienkapsulasi pada `BrandHubService`, `CampaignService`, `ContentStudioService`, `ApprovalService`, `PublisherService`, `LeadService`, `InboxService`, dan `InboundWebhookProcessor`.
+- **AI Agents (`BaseAgent` Template Method):** Seluruh agen mewarisi `BaseAgent<TInput, TSchema, TResult>` untuk standarisasi *pre-guard*, pembungkusan `<untrusted_data>`, validasi `citedFactIds`, dan *fallback* deterministik.
+- **Efisiensi Query:** Query daftar memfilter `actionType`/`status` langsung di SQL, mutasi mengembalikan *single-item lookup* tanpa memindai ulang seluruh tabel brand, dan operasi *batch* (onboarding & lead scraping) menghindari query N+1 serta menjalankan AI scoring secara konkuren.
 
 ---
 

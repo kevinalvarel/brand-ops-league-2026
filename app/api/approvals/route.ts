@@ -1,27 +1,18 @@
 import { NextResponse } from "next/server";
 
-import { getActiveBrand, getCurrentSession } from "@/lib/auth/session";
 import { getApprovalsForBrand } from "@/lib/approvals/queries";
+import { ApiController } from "@/lib/server/api-handler";
 
 export async function GET() {
-  const session = await getCurrentSession();
-  if (!session) {
-    return NextResponse.json({ error: "Belum masuk." }, { status: 401 });
-  }
-
-  const activeBrand = getActiveBrand(session);
-  if (!activeBrand) {
-    return NextResponse.json(
-      { error: "Brand aktif tidak ditemukan." },
-      { status: 404 }
-    );
-  }
-
-  const approvals = await getApprovalsForBrand(activeBrand.id);
-  return NextResponse.json({
-    brandId: activeBrand.id,
-    automationPaused: activeBrand.automationPaused,
-    approvals,
+  return ApiController.handle(async () => {
+    const { brand } = await ApiController.requireActiveBrand({
+      verifyDbOwnership: false,
+    });
+    const approvals = await getApprovalsForBrand(brand.id);
+    return NextResponse.json({
+      brandId: brand.id,
+      automationPaused: brand.automationPaused,
+      approvals,
+    });
   });
 }
-

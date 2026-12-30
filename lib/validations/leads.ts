@@ -102,4 +102,5 @@ export function parseTargetUrlsInput(raw: string): {
 export type CreateManualLeadInput = z.infer<typeof createManualLeadSchema>;
 export type CsvImportInput = z.infer<typeof csvImportSchema>;
 export type ScrapeLeadsInput = z.infer<typeof scrapeLeadsSchema>;
+export type LeadOutreachRequestInput = z.infer<typeof leadOutreachRequestSchema>;
 

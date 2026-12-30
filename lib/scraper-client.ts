@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import {
-  safeScrapeBrandUrl,
-  safeScrapePublicUrl,
+  defaultLocalSafeScraper,
+  type LocalSafeScraper,
   type SafeBrandScrapeOutcome,
   type SafeScrapeOutcome,
 } from "@/lib/leads/safe-scraper";
@@ -47,24 +47,39 @@ export interface BrandUrlScrapeServiceResult {
   scraperSource: "python_service" | "local_fallback";
 }
 
-function getScraperConfig(): { baseUrl: string; secret: string } | null {
-  const baseUrl = process.env.SCRAPER_SERVICE_URL?.trim();
-  const secret = process.env.SCRAPER_INTERNAL_SECRET?.trim();
-  if (!baseUrl || !secret) {
-    return null;
-  }
-  return { baseUrl: baseUrl.replace(/\/+$/, ""), secret };
-}
+/**
+ * Typed HTTP client for the stateless Python `/scraper` microservice with
+ * transparent fallback to `LocalSafeScraper` when unavailable.
+ */
+export class ScraperServiceClient {
+  constructor(
+    private readonly localFallback: LocalSafeScraper = defaultLocalSafeScraper,
+  ) {}
 
-export async function scrapeLeadsViaService(params: {
-  urls: string[];
-  brandId: string;
-  requestId?: string;
-}): Promise<LeadsScrapeServiceResult> {
-  const config = getScraperConfig();
-  if (config) {
+  private getConfig(): { baseUrl: string; secret: string } | null {
+    const baseUrl = process.env.SCRAPER_SERVICE_URL?.trim();
+    const secret = process.env.SCRAPER_INTERNAL_SECRET?.trim();
+    if (!baseUrl || !secret) {
+      return null;
+    }
+    return { baseUrl: baseUrl.replace(/\/+$/, ""), secret };
+  }
+
+  private async postInternal<TSchema extends z.ZodType>(params: {
+    path: string;
+    body: Record<string, unknown>;
+    schema: TSchema;
+    brandId: string;
+    requestId?: string;
+    timeoutMs: number;
+  }): Promise<z.infer<TSchema> | null> {
+    const config = this.getConfig();
+    if (!config) {
+      return null;
+    }
+
     try {
-      const response = await fetch(`${config.baseUrl}/internal/scrape/leads`, {
+      const response = await fetch(`${config.baseUrl}${params.path}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -72,44 +87,105 @@ export async function scrapeLeadsViaService(params: {
           "X-Brand-Id": params.brandId,
           "X-Request-Id": params.requestId ?? randomUUID(),
         },
-        body: JSON.stringify({
-          target_urls: params.urls.slice(0, 5),
-          respect_robots: true,
-        }),
-        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify(params.body),
+        signal: AbortSignal.timeout(params.timeoutMs),
       });
 
-      if (response.ok) {
-        const json = (await response.json()) as unknown;
-        const parsed = pythonLeadsResponseSchema.safeParse(json);
-        if (parsed.success) {
-          const outcomes: SafeScrapeOutcome[] = [
-            ...parsed.data.results.map((item) => ({
-              ok: true,
-              sourceUrl: item.source_url,
-              companyName: item.company_name,
-              contactEmail: item.contact_email ?? null,
-              contactPhone: item.contact_phone ?? null,
-              excerpt: item.excerpt,
-            })),
-            ...parsed.data.skipped.map((item) => ({
-              ok: false,
-              sourceUrl: item.url,
-              skipReason: item.reason,
-            })),
-          ];
-          return { outcomes, scraperSource: "python_service" };
-        }
+      if (!response.ok) {
+        return null;
       }
+
+      const json = (await response.json()) as unknown;
+      const parsed = params.schema.safeParse(json);
+      return parsed.success ? parsed.data : null;
     } catch {
-      // Fall back to local safe scraper when Python /scraper is unavailable.
+      return null;
     }
   }
 
-  const outcomes = await Promise.all(
-    params.urls.slice(0, 5).map((url) => safeScrapePublicUrl(url)),
-  );
-  return { outcomes, scraperSource: "local_fallback" };
+  public async scrapeLeads(params: {
+    urls: string[];
+    brandId: string;
+    requestId?: string;
+  }): Promise<LeadsScrapeServiceResult> {
+    const targetUrls = params.urls.slice(0, 5);
+    const remote = await this.postInternal({
+      path: "/internal/scrape/leads",
+      body: { target_urls: targetUrls, respect_robots: true },
+      schema: pythonLeadsResponseSchema,
+      brandId: params.brandId,
+      requestId: params.requestId,
+      timeoutMs: 15_000,
+    });
+
+    if (remote) {
+      const outcomes: SafeScrapeOutcome[] = [
+        ...remote.results.map((item) => ({
+          ok: true,
+          sourceUrl: item.source_url,
+          companyName: item.company_name,
+          contactEmail: item.contact_email ?? null,
+          contactPhone: item.contact_phone ?? null,
+          excerpt: item.excerpt,
+        })),
+        ...remote.skipped.map((item) => ({
+          ok: false,
+          sourceUrl: item.url,
+          skipReason: item.reason,
+        })),
+      ];
+      return { outcomes, scraperSource: "python_service" };
+    }
+
+    const outcomes = await Promise.all(
+      targetUrls.map((url) => this.localFallback.scrapePublicUrl(url)),
+    );
+    return { outcomes, scraperSource: "local_fallback" };
+  }
+
+  public async scrapeBrandUrl(params: {
+    websiteUrl: string;
+    brandId: string;
+    requestId?: string;
+  }): Promise<BrandUrlScrapeServiceResult> {
+    const remote = await this.postInternal({
+      path: "/internal/scrape/brand-url",
+      body: { website_url: params.websiteUrl },
+      schema: pythonBrandUrlResponseSchema,
+      brandId: params.brandId,
+      requestId: params.requestId,
+      timeoutMs: 12_000,
+    });
+
+    if (remote) {
+      return {
+        outcome: {
+          ok: remote.ok,
+          sourceUrl: remote.source_url,
+          title: remote.title ?? undefined,
+          description: remote.description ?? null,
+          contactEmail: remote.contact_email ?? null,
+          contactPhone: remote.contact_phone ?? null,
+          pageExcerpts: remote.page_excerpts,
+          skipReason: remote.skip_reason ?? undefined,
+        },
+        scraperSource: "python_service",
+      };
+    }
+
+    const outcome = await this.localFallback.scrapeBrandUrl(params.websiteUrl);
+    return { outcome, scraperSource: "local_fallback" };
+  }
+}
+
+export const defaultScraperClient = new ScraperServiceClient();
+
+export async function scrapeLeadsViaService(params: {
+  urls: string[];
+  brandId: string;
+  requestId?: string;
+}): Promise<LeadsScrapeServiceResult> {
+  return defaultScraperClient.scrapeLeads(params);
 }
 
 export async function scrapeBrandUrlViaService(params: {
@@ -117,51 +193,5 @@ export async function scrapeBrandUrlViaService(params: {
   brandId: string;
   requestId?: string;
 }): Promise<BrandUrlScrapeServiceResult> {
-  const config = getScraperConfig();
-  if (config) {
-    try {
-      const response = await fetch(
-        `${config.baseUrl}/internal/scrape/brand-url`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Internal-Secret": config.secret,
-            "X-Brand-Id": params.brandId,
-            "X-Request-Id": params.requestId ?? randomUUID(),
-          },
-          body: JSON.stringify({
-            website_url: params.websiteUrl,
-          }),
-          signal: AbortSignal.timeout(12_000),
-        },
-      );
-
-      if (response.ok) {
-        const json = (await response.json()) as unknown;
-        const parsed = pythonBrandUrlResponseSchema.safeParse(json);
-        if (parsed.success) {
-          return {
-            outcome: {
-              ok: parsed.data.ok,
-              sourceUrl: parsed.data.source_url,
-              title: parsed.data.title ?? undefined,
-              description: parsed.data.description ?? null,
-              contactEmail: parsed.data.contact_email ?? null,
-              contactPhone: parsed.data.contact_phone ?? null,
-              pageExcerpts: parsed.data.page_excerpts,
-              skipReason: parsed.data.skip_reason ?? undefined,
-            },
-            scraperSource: "python_service",
-          };
-        }
-      }
-    } catch {
-      // Fall back to local safe scraper.
-    }
-  }
-
-  const outcome = await safeScrapeBrandUrl(params.websiteUrl);
-  return { outcome, scraperSource: "local_fallback" };
+  return defaultScraperClient.scrapeBrandUrl(params);
 }
-

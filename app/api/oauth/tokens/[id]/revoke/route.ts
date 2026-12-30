@@ -1,99 +1,98 @@
-import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { z } from "zod";
 
 import { getDbTx } from "@/db";
-import { executionTraces, oauthTokens } from "@/db/schema";
-import { getCurrentSession } from "@/lib/auth/session";
-
-const tokenIdSchema = z.uuid();
+import { oauthTokens } from "@/db/schema";
+import { verifyBrandOwnershipInDb } from "@/lib/auth/session";
+import { ApiController } from "@/lib/server/api-handler";
+import {
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+} from "@/lib/server/errors";
+import { defaultExecutionTracer } from "@/lib/server/execution-tracer";
 
 export async function POST(
   _request: Request,
-  context: { params: Promise<{ id: string }> }
+  context: { params: Promise<{ id: string }> },
 ) {
-  const session = await getCurrentSession();
-  if (!session) {
-    return NextResponse.json({ error: "Belum masuk." }, { status: 401 });
-  }
-
-  if (!session.activeBrandId) {
-    return NextResponse.json(
-      { error: "Tidak ada brand aktif." },
-      { status: 400 }
-    );
-  }
-
-  const { id } = await context.params;
-  if (!tokenIdSchema.safeParse(id).success) {
-    return NextResponse.json({ error: "ID token tidak valid." }, { status: 400 });
-  }
-
-  const activeBrandId = session.activeBrandId;
-  const startedAt = Date.now();
-
-  const revoked = await getDbTx().transaction(async (tx) => {
-    const [existing] = await tx
-      .select({
-        id: oauthTokens.id,
-        provider: oauthTokens.provider,
-        revokedAt: oauthTokens.revokedAt,
-      })
-      .from(oauthTokens)
-      .where(
-        and(eq(oauthTokens.id, id), eq(oauthTokens.brandId, activeBrandId))
-      )
-      .limit(1);
-
-    if (!existing) {
-      return null;
+  return ApiController.handle(async () => {
+    const session = await ApiController.requireSession();
+    if (!session.activeBrandId) {
+      throw new BadRequestError("Tidak ada brand aktif.");
     }
 
-    if (existing.revokedAt) {
-      return {
-        id: existing.id,
-        revokedAt: existing.revokedAt.toISOString(),
-        alreadyRevoked: true,
-      };
+    const { id } = await context.params;
+    ApiController.validateUuid(id, "ID token tidak valid.");
+
+    const activeBrandId = session.activeBrandId;
+    const hasAccess = await verifyBrandOwnershipInDb(session, activeBrandId);
+    if (!hasAccess) {
+      throw new ForbiddenError("Brand tidak dapat diakses.");
     }
 
-    const now = new Date();
-    await tx
-      .update(oauthTokens)
-      .set({
-        revokedAt: now,
-        encryptedAccessToken: null,
-        encryptedRefreshToken: null,
-        updatedAt: now,
-      })
-      .where(
-        and(eq(oauthTokens.id, id), eq(oauthTokens.brandId, activeBrandId))
+    const startedAt = Date.now();
+    const revoked = await getDbTx().transaction(async (tx) => {
+      const [existing] = await tx
+        .select({
+          id: oauthTokens.id,
+          provider: oauthTokens.provider,
+          revokedAt: oauthTokens.revokedAt,
+        })
+        .from(oauthTokens)
+        .where(
+          and(eq(oauthTokens.id, id), eq(oauthTokens.brandId, activeBrandId)),
+        )
+        .limit(1);
+
+      if (!existing) {
+        return null;
+      }
+
+      if (existing.revokedAt) {
+        return {
+          id: existing.id,
+          revokedAt: existing.revokedAt.toISOString(),
+          alreadyRevoked: true,
+        };
+      }
+
+      const now = new Date();
+      await tx
+        .update(oauthTokens)
+        .set({
+          revokedAt: now,
+          encryptedAccessToken: null,
+          encryptedRefreshToken: null,
+          updatedAt: now,
+        })
+        .where(
+          and(eq(oauthTokens.id, id), eq(oauthTokens.brandId, activeBrandId)),
+        );
+
+      await defaultExecutionTracer.record(
+        {
+          brandId: activeBrandId,
+          runPrefix: "revoke",
+          toolName: "revoke_oauth_token",
+          inputJson: { tokenId: id, provider: existing.provider },
+          outputJson: { revokedAt: now.toISOString() },
+          startedAtMs: startedAt,
+        },
+        tx,
       );
 
-    await tx.insert(executionTraces).values({
-      brandId: activeBrandId,
-      runId: `revoke-${randomBytes(4).toString("hex")}`,
-      toolName: "revoke_oauth_token",
-      inputJson: { tokenId: id, provider: existing.provider },
-      outputJson: { revokedAt: now.toISOString() },
-      latencyMs: Date.now() - startedAt,
+      return {
+        id: existing.id,
+        revokedAt: now.toISOString(),
+        alreadyRevoked: false,
+      };
     });
 
-    return {
-      id: existing.id,
-      revokedAt: now.toISOString(),
-      alreadyRevoked: false,
-    };
+    if (!revoked) {
+      throw new NotFoundError("Token OAuth tidak ditemukan.");
+    }
+
+    return NextResponse.json(revoked);
   });
-
-  if (!revoked) {
-    return NextResponse.json(
-      { error: "Token OAuth tidak ditemukan." },
-      { status: 404 }
-    );
-  }
-
-  return NextResponse.json(revoked);
 }
-

@@ -63,39 +63,39 @@ export async function getCampaignsData(brandId: string): Promise<{
         .from(brandFacts)
         .where(eq(brandFacts.brandId, brandId)),
       db
-        .select()
+        .select({
+          id: approvalRequests.id,
+          payloadJson: approvalRequests.payloadJson,
+        })
         .from(approvalRequests)
-        .where(eq(approvalRequests.brandId, brandId)),
+        .where(
+          and(
+            eq(approvalRequests.brandId, brandId),
+            eq(approvalRequests.actionType, "plan_campaign"),
+            eq(approvalRequests.status, "pending"),
+          ),
+        ),
       db
         .select({
           provider: oauthTokens.provider,
         })
         .from(oauthTokens)
         .where(
-          and(
-            eq(oauthTokens.brandId, brandId),
-            isNull(oauthTokens.revokedAt)
-          )
+          and(eq(oauthTokens.brandId, brandId), isNull(oauthTokens.revokedAt)),
         ),
     ]);
 
   const draftCountMap = new Map(
     draftCounts
       .filter((r): r is { campaignId: string; draftCount: number } =>
-        Boolean(r.campaignId)
+        Boolean(r.campaignId),
       )
-      .map((r) => [r.campaignId, Number(r.draftCount)])
+      .map((r) => [r.campaignId, Number(r.draftCount)]),
   );
   const factMap = new Map(factRows.map((f) => [f.id, f]));
 
   const pendingApprovalByCampaign = new Map<string, string>();
   for (const approval of approvalRows) {
-    if (
-      approval.actionType !== "plan_campaign" ||
-      approval.status !== "pending"
-    ) {
-      continue;
-    }
     const payload = approval.payloadJson as { campaignId?: unknown };
     if (typeof payload.campaignId === "string") {
       pendingApprovalByCampaign.set(payload.campaignId, approval.id);
@@ -111,7 +111,7 @@ export async function getCampaignsData(brandId: string): Promise<{
           : row.provider,
         simulated,
       };
-    }
+    },
   );
 
   return {
@@ -129,7 +129,7 @@ export async function getCampaignsData(brandId: string): Promise<{
         citedFacts: plan.citedFactIds
           .map((id) => factMap.get(id))
           .filter(
-            (f): f is { id: string; key: string; version: number } => Boolean(f)
+            (f): f is { id: string; key: string; version: number } => Boolean(f),
           ),
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
@@ -138,3 +138,72 @@ export async function getCampaignsData(brandId: string): Promise<{
   };
 }
 
+export async function getCampaignItemById(
+  brandId: string,
+  campaignId: string,
+): Promise<CampaignItem | null> {
+  const db = getDb();
+  const [[row], [countRow], factRows, approvalRows] = await Promise.all([
+    db
+      .select()
+      .from(campaigns)
+      .where(and(eq(campaigns.id, campaignId), eq(campaigns.brandId, brandId)))
+      .limit(1),
+    db
+      .select({ draftCount: sql<number>`count(*)::int` })
+      .from(contentDrafts)
+      .where(
+        and(
+          eq(contentDrafts.brandId, brandId),
+          eq(contentDrafts.campaignId, campaignId),
+        ),
+      ),
+    db
+      .select({
+        id: brandFacts.id,
+        key: brandFacts.key,
+        version: brandFacts.version,
+      })
+      .from(brandFacts)
+      .where(eq(brandFacts.brandId, brandId)),
+    db
+      .select({
+        id: approvalRequests.id,
+        payloadJson: approvalRequests.payloadJson,
+      })
+      .from(approvalRequests)
+      .where(
+        and(
+          eq(approvalRequests.brandId, brandId),
+          eq(approvalRequests.actionType, "plan_campaign"),
+          eq(approvalRequests.status, "pending"),
+        ),
+      ),
+  ]);
+
+  if (!row) {
+    return null;
+  }
+
+  const factMap = new Map(factRows.map((f) => [f.id, f]));
+  const pendingApproval = approvalRows.find(
+    (a) => (a.payloadJson as { campaignId?: unknown }).campaignId === row.id,
+  );
+  const plan = normalizeCampaignPlanJson(row.planJson);
+
+  return {
+    id: row.id,
+    prompt: row.prompt,
+    status: row.status,
+    plan,
+    draftCount: Number(countRow?.draftCount ?? 0),
+    pendingApprovalId: pendingApproval?.id ?? null,
+    citedFacts: plan.citedFactIds
+      .map((id) => factMap.get(id))
+      .filter(
+        (f): f is { id: string; key: string; version: number } => Boolean(f),
+      ),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
