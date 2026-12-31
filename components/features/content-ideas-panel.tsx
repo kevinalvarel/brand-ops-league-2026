@@ -3,10 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
+import { type ThinkingStep } from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -80,33 +78,32 @@ export function ContentIdeasPanel() {
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold">Saran konten berikutnya</h3>
-        <div className="flex flex-wrap items-center gap-2">
-          {ideas ? (
-            <Badge variant="outline">
-              {mode === "agent_gemini" ? "Gemini AI" : "Disusun dari fakta"}
-            </Badge>
-          ) : null}
-          <Button
-            className="min-h-11 sm:min-h-8"
-            disabled={busy !== null}
-            onClick={() => void suggest()}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            {busy === "ideas" ? "Menyusun..." : "Sarankan 3 konten"}
-          </Button>
+      <AgentThinkingSwitch
+        active={busy === "ideas"}
+        steps={IDEA_STEPS}
+        title="Menyusun 3 saran konten berikutnya"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-base font-semibold">Saran konten berikutnya</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            {ideas ? (
+              <Badge variant="outline">
+                {mode === "agent_gemini" ? "Gemini AI" : "Disusun dari fakta"}
+              </Badge>
+            ) : null}
+            <Button
+              className="min-h-11 sm:min-h-8"
+              disabled={busy !== null}
+              onClick={() => void suggest()}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Sarankan 3 konten
+            </Button>
+          </div>
         </div>
-      </div>
-      {busy === "ideas" ? (
-        <ThinkingSteps
-          active
-          steps={IDEA_STEPS}
-          title="Menyusun 3 saran konten berikutnya"
-        />
-      ) : null}
+      </AgentThinkingSwitch>
       {error ? (
         <p className="text-destructive text-sm" role="alert">
           {error}

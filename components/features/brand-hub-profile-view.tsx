@@ -11,10 +11,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
+import { type ThinkingStep } from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -351,36 +349,34 @@ export function BrandHubProfileView({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="bh-website">Situs web</Label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Input
-                      aria-invalid={Boolean(errors.websiteUrl)}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      className="h-11 flex-1 md:h-10"
-                      id="bh-website"
-                      spellCheck={false}
-                      type="url"
-                      {...register("websiteUrl")}
-                    />
-                    <Button
-                      className="min-h-11 shrink-0 md:min-h-10"
-                      disabled={extractingUrl}
-                      onClick={() => void handleExtractFromUrl()}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      {extractingUrl ? "Mengekstrak..." : "Impor dari URL"}
-                    </Button>
-                  </div>
-                  {extractingUrl ? (
-                    <ThinkingSteps
-                      active
-                      className="mt-2"
-                      steps={EXTRACT_URL_STEPS}
-                      title="Mengekstrak data dari situs"
-                    />
-                  ) : null}
+                  <AgentThinkingSwitch
+                    active={extractingUrl}
+                    steps={EXTRACT_URL_STEPS}
+                    title="Mengekstrak data dari situs"
+                  >
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        aria-invalid={Boolean(errors.websiteUrl)}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        className="h-11 flex-1 md:h-10"
+                        id="bh-website"
+                        spellCheck={false}
+                        type="url"
+                        {...register("websiteUrl")}
+                      />
+                      <Button
+                        className="min-h-11 shrink-0 md:min-h-10"
+                        disabled={extractingUrl}
+                        onClick={() => void handleExtractFromUrl()}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        Impor dari URL
+                      </Button>
+                    </div>
+                  </AgentThinkingSwitch>
                   {errors.websiteUrl ? (
                     <p className="text-destructive text-xs">
                       {errors.websiteUrl.message}

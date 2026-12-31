@@ -21,12 +21,10 @@ import {
 import { EndorseClaimsField } from "@/components/features/endorse-claims-field";
 import { useForm } from "react-hook-form";
 
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
 import { CompanySearchPanel } from "@/components/features/company-search-panel";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
+import { type ThinkingStep } from "@/components/features/thinking-step";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1359,14 +1357,6 @@ export function LeadsWorkspace({
                   ) : null}
                 </div>
 
-                {scrapeForm.formState.isSubmitting ? (
-                  <ThinkingSteps
-                    active
-                    steps={SCRAPE_STEPS}
-                    title="Safe Scraper & AI sedang memproses URL"
-                  />
-                ) : null}
-
                 <div className="flex justify-end">
                   <Button
                     className="min-h-11 sm:min-h-9"
@@ -1427,64 +1417,60 @@ export function LeadsWorkspace({
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form
-                className="space-y-4"
-                noValidate
-                onSubmit={scrapeForm.handleSubmit(handleScrapeSubmit)}
+              <AgentThinkingSwitch
+                active={scrapeForm.formState.isSubmitting}
+                steps={SCRAPE_STEPS}
+                title="Safe Scraper & AI sedang memproses URL"
               >
-                <div className="space-y-1.5">
-                  <Label htmlFor="scrape-urls">
-                    Daftar URL target (1 sampai 5 URL, pisahkan per baris)
-                  </Label>
-                  <Textarea
-                    aria-invalid={Boolean(scrapeForm.formState.errors.urlsText)}
-                    className="min-h-28 font-mono text-xs"
-                    id="scrape-urls"
-                    placeholder={
-                      "https://perusahaan-target.id/kontak\nhttps://mitra-b2b.co.id"
-                    }
-                    {...scrapeForm.register("urlsText")}
-                  />
-                  {scrapeForm.formState.errors.urlsText ? (
-                    <p className="text-destructive text-xs">
-                      {scrapeForm.formState.errors.urlsText.message}
-                    </p>
-                  ) : null}
-                </div>
+                <form
+                  className="space-y-4"
+                  noValidate
+                  onSubmit={scrapeForm.handleSubmit(handleScrapeSubmit)}
+                >
+                  <div className="space-y-1.5">
+                    <Label htmlFor="scrape-urls">
+                      Daftar URL target (1 sampai 5 URL, pisahkan per baris)
+                    </Label>
+                    <Textarea
+                      aria-invalid={Boolean(scrapeForm.formState.errors.urlsText)}
+                      className="min-h-28 font-mono text-xs"
+                      id="scrape-urls"
+                      placeholder={
+                        "https://perusahaan-target.id/kontak\nhttps://mitra-b2b.co.id"
+                      }
+                      {...scrapeForm.register("urlsText")}
+                    />
+                    {scrapeForm.formState.errors.urlsText ? (
+                      <p className="text-destructive text-xs">
+                        {scrapeForm.formState.errors.urlsText.message}
+                      </p>
+                    ) : null}
+                  </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="scrape-keywords">
-                    Kata kunci ICP tambahan (opsional)
-                  </Label>
-                  <Input
-                    className="h-11 md:h-9"
-                    id="scrape-keywords"
-                    placeholder="Contoh: distributor, manufaktur, kargo, gudang"
-                    {...scrapeForm.register("icpKeywords")}
-                  />
-                </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="scrape-keywords">
+                      Kata kunci ICP tambahan (opsional)
+                    </Label>
+                    <Input
+                      className="h-11 md:h-9"
+                      id="scrape-keywords"
+                      placeholder="Contoh: distributor, manufaktur, kargo, gudang"
+                      {...scrapeForm.register("icpKeywords")}
+                    />
+                  </div>
 
-                {scrapeForm.formState.isSubmitting ? (
-                  <ThinkingSteps
-                    active
-                    steps={SCRAPE_STEPS}
-                    title="Safe Scraper & AI sedang memproses URL"
-                  />
-                ) : null}
-
-                <div className="flex justify-end">
-                  <Button
-                    className="min-h-11 sm:min-h-9"
-                    disabled={scrapeForm.formState.isSubmitting}
-                    size="sm"
-                    type="submit"
-                  >
-                    {scrapeForm.formState.isSubmitting
-                      ? "Memeriksa robots.txt & Mengekstrak..."
-                      : "Jalankan Safe Scraper"}
-                  </Button>
-                </div>
-              </form>
+                  <div className="flex justify-end">
+                    <Button
+                      className="min-h-11 sm:min-h-9"
+                      disabled={scrapeForm.formState.isSubmitting}
+                      size="sm"
+                      type="submit"
+                    >
+                      Jalankan Safe Scraper
+                    </Button>
+                  </div>
+                </form>
+              </AgentThinkingSwitch>
 
               {scrapeSkipped.length > 0 ? (
                 <div className="border-border mt-5 space-y-2 rounded-xl border p-4 text-xs">

@@ -14,12 +14,10 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
 import { FollowUpPanel } from "@/components/features/follow-up-panel";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
+import { type ThinkingStep } from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -383,102 +381,98 @@ export function InboxWorkspace({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form
-              className="space-y-4"
-              noValidate
-              onSubmit={simulatorForm.handleSubmit(handleSimulateInbound)}
+            <AgentThinkingSwitch
+              active={simulatorForm.formState.isSubmitting}
+              steps={INBOX_CLASSIFY_STEPS}
+              title="Inbox Agent sedang mengklasifikasikan pesan"
             >
-              <div className="grid gap-4 sm:grid-cols-3">
+              <form
+                className="space-y-4"
+                noValidate
+                onSubmit={simulatorForm.handleSubmit(handleSimulateInbound)}
+              >
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sim-company">Nama perusahaan pengirim</Label>
+                    <Input
+                      aria-invalid={Boolean(
+                        simulatorForm.formState.errors.companyName
+                      )}
+                      className="h-11 md:h-9"
+                      id="sim-company"
+                      placeholder="Contoh: PT Sejahtera Logistik"
+                      {...simulatorForm.register("companyName")}
+                    />
+                    {simulatorForm.formState.errors.companyName ? (
+                      <p className="text-destructive text-xs">
+                        {simulatorForm.formState.errors.companyName.message}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sim-channel">Kanal</Label>
+                    <select
+                      className={selectClassName}
+                      id="sim-channel"
+                      {...simulatorForm.register("channel")}
+                    >
+                      <option value="whatsapp">WhatsApp Business</option>
+                      <option value="email">Email Bisnis</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sim-tier">Mode klasifikasi</Label>
+                    <select
+                      className={selectClassName}
+                      id="sim-tier"
+                      {...simulatorForm.register("presetTier")}
+                    >
+                      <option value="auto">Otomatis dari isi pesan</option>
+                      <option value="aman">Paksa tingkat Aman</option>
+                      <option value="sensitif">Paksa tingkat Sensitif</option>
+                      <option value="berisiko">Paksa tingkat Berisiko</option>
+                    </select>
+                  </div>
+                </div>
+
                 <div className="space-y-1.5">
-                  <Label htmlFor="sim-company">Nama perusahaan pengirim</Label>
-                  <Input
-                    aria-invalid={Boolean(
-                      simulatorForm.formState.errors.companyName
-                    )}
-                    className="h-11 md:h-9"
-                    id="sim-company"
-                    placeholder="Contoh: PT Sejahtera Logistik"
-                    {...simulatorForm.register("companyName")}
+                  <Label htmlFor="sim-message">Isi pesan pelanggan</Label>
+                  <Textarea
+                    aria-invalid={Boolean(simulatorForm.formState.errors.message)}
+                    id="sim-message"
+                    placeholder="Contoh: Apakah ada harga khusus untuk kontrak rutin 12 ton/bulan?"
+                    {...simulatorForm.register("message")}
                   />
-                  {simulatorForm.formState.errors.companyName ? (
+                  {simulatorForm.formState.errors.message ? (
                     <p className="text-destructive text-xs">
-                      {simulatorForm.formState.errors.companyName.message}
+                      {simulatorForm.formState.errors.message.message}
                     </p>
                   ) : null}
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="sim-channel">Kanal</Label>
-                  <select
-                    className={selectClassName}
-                    id="sim-channel"
-                    {...simulatorForm.register("channel")}
+                <div className="flex justify-end gap-2">
+                  <Button
+                    className="min-h-11 sm:min-h-9"
+                    onClick={() => setShowSimulator(false)}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
                   >
-                    <option value="whatsapp">WhatsApp Business</option>
-                    <option value="email">Email Bisnis</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="sim-tier">Mode klasifikasi</Label>
-                  <select
-                    className={selectClassName}
-                    id="sim-tier"
-                    {...simulatorForm.register("presetTier")}
+                    Batal
+                  </Button>
+                  <Button
+                    className="min-h-11 sm:min-h-9"
+                    disabled={simulatorForm.formState.isSubmitting}
+                    size="sm"
+                    type="submit"
                   >
-                    <option value="auto">Otomatis dari isi pesan</option>
-                    <option value="aman">Paksa tingkat Aman</option>
-                    <option value="sensitif">Paksa tingkat Sensitif</option>
-                    <option value="berisiko">Paksa tingkat Berisiko</option>
-                  </select>
+                    Kirim ke Simulasi Inbox
+                  </Button>
                 </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="sim-message">Isi pesan pelanggan</Label>
-                <Textarea
-                  aria-invalid={Boolean(simulatorForm.formState.errors.message)}
-                  id="sim-message"
-                  placeholder="Contoh: Apakah ada harga khusus untuk kontrak rutin 12 ton/bulan?"
-                  {...simulatorForm.register("message")}
-                />
-                {simulatorForm.formState.errors.message ? (
-                  <p className="text-destructive text-xs">
-                    {simulatorForm.formState.errors.message.message}
-                  </p>
-                ) : null}
-              </div>
-
-              {simulatorForm.formState.isSubmitting ? (
-                <ThinkingSteps
-                  active
-                  steps={INBOX_CLASSIFY_STEPS}
-                  title="Inbox Agent sedang mengklasifikasikan pesan"
-                />
-              ) : null}
-
-              <div className="flex justify-end gap-2">
-                <Button
-                  className="min-h-11 sm:min-h-9"
-                  onClick={() => setShowSimulator(false)}
-                  size="sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  Batal
-                </Button>
-                <Button
-                  className="min-h-11 sm:min-h-9"
-                  disabled={simulatorForm.formState.isSubmitting}
-                  size="sm"
-                  type="submit"
-                >
-                  {simulatorForm.formState.isSubmitting
-                    ? "Memproses..."
-                    : "Kirim ke Simulasi Inbox"}
-                </Button>
-              </div>
-            </form>
+              </form>
+            </AgentThinkingSwitch>
           </CardContent>
         </Card>
       ) : null}

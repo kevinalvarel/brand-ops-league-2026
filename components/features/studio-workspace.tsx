@@ -9,12 +9,21 @@ import {
   Image01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
+import { DraftReviewPanel } from "@/components/features/draft-review-panel";
+import {
+  ImageGeneration,
+  type ImageGenerationStatus,
+} from "@/components/features/generating-image";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
+import { type ThinkingStep } from "@/components/features/thinking-step";
+import { VideoPanel } from "@/components/features/video-panel";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,16 +34,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  ImageGeneration,
-  type ImageGenerationStatus,
-} from "@/components/features/generating-image";
-import { DraftReviewPanel } from "@/components/features/draft-review-panel";
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
-import { VideoPanel } from "@/components/features/video-panel";
+import { EASE_OUT } from "@/components/ui/image-generation-utils/ease";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -1210,59 +1210,56 @@ export function StudioWorkspace({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      className="min-h-11 sm:min-h-9"
-                      disabled={busyAction !== null}
-                      onClick={handleSaveDraft}
-                      size="sm"
-                      type="button"
-                    >
-                      {busyAction === "save"
-                        ? "Menyimpan..."
-                        : "Simpan Perubahan"}
-                    </Button>
-                    <Button
-                      className="min-h-11 sm:min-h-9"
-                      disabled={busyAction !== null}
-                      onClick={() => handleRunClaimCheck(activeDraft.id)}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      {busyAction === "check_claims"
-                        ? "Memeriksa..."
-                        : "Jalankan Cek Klaim"}
-                    </Button>
-                    <Button
-                      className="min-h-11 sm:min-h-9"
-                      disabled={busyAction !== null}
-                      onClick={() => void handleGenerateVariations()}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      {busyAction === "variations"
-                        ? "Menyusun Variasi..."
-                        : "Buat 3 Variasi Caption"}
-                    </Button>
-                  </div>
-
-                  {busyAction === "check_claims" ? (
-                    <ThinkingSteps
-                      active
-                      steps={CLAIM_CHECK_STEPS}
-                      title="Cek Klaim sedang memeriksa caption"
-                    />
-                  ) : null}
-
-                  {busyAction === "variations" ? (
-                    <ThinkingSteps
-                      active
-                      steps={VARIATION_STEPS}
-                      title="Menyusun 3 variasi caption"
-                    />
-                  ) : null}
+                  <AgentThinkingSwitch
+                    active={
+                      busyAction === "check_claims" ||
+                      busyAction === "variations"
+                    }
+                    steps={
+                      busyAction === "variations"
+                        ? VARIATION_STEPS
+                        : CLAIM_CHECK_STEPS
+                    }
+                    title={
+                      busyAction === "variations"
+                        ? "Menyusun 3 variasi caption"
+                        : "Cek Klaim sedang memeriksa caption"
+                    }
+                  >
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        className="min-h-11 sm:min-h-9"
+                        disabled={busyAction !== null}
+                        onClick={handleSaveDraft}
+                        size="sm"
+                        type="button"
+                      >
+                        {busyAction === "save"
+                          ? "Menyimpan..."
+                          : "Simpan Perubahan"}
+                      </Button>
+                      <Button
+                        className="min-h-11 sm:min-h-9"
+                        disabled={busyAction !== null}
+                        onClick={() => handleRunClaimCheck(activeDraft.id)}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        Jalankan Cek Klaim
+                      </Button>
+                      <Button
+                        className="min-h-11 sm:min-h-9"
+                        disabled={busyAction !== null}
+                        onClick={() => void handleGenerateVariations()}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        Buat 3 Variasi Caption
+                      </Button>
+                    </div>
+                  </AgentThinkingSwitch>
 
                   {captionVariations.length > 0 ? (
                     <div className="border-border bg-muted/20 space-y-2.5 rounded-xl border p-3.5">
@@ -1425,26 +1422,37 @@ export function StudioWorkspace({
                       </div>
                     )}
 
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <Input
-                        className="h-11 flex-1 md:h-9"
-                        onChange={(event) => setMediaBrief(event.target.value)}
-                        placeholder="Arahan visual singkat (mis. suasana gudang pallet modern)..."
-                        value={mediaBrief}
-                      />
-                      <Button
-                        className="min-h-11 shrink-0 sm:min-h-9"
-                        disabled={busyAction !== null}
-                        onClick={handleQueueMediaJob}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        {busyAction === "media_job"
-                          ? "Membuat Gambar..."
-                          : "Buat Aset Gambar"}
-                      </Button>
-                    </div>
+                    <AnimatePresence initial={false} mode="wait">
+                      {busyAction === "media_job" ? null : (
+                        <motion.div
+                          animate={{ opacity: 1, y: 0 }}
+                          className="flex flex-col gap-2 sm:flex-row"
+                          exit={{ opacity: 0, y: -6 }}
+                          initial={{ opacity: 0, y: 8 }}
+                          key="media-prompt-input"
+                          transition={{ duration: 0.22, ease: EASE_OUT }}
+                        >
+                          <Input
+                            className="h-11 flex-1 md:h-9"
+                            onChange={(event) =>
+                              setMediaBrief(event.target.value)
+                            }
+                            placeholder="Arahan visual singkat (mis. suasana gudang pallet modern)..."
+                            value={mediaBrief}
+                          />
+                          <Button
+                            className="min-h-11 shrink-0 sm:min-h-9"
+                            disabled={busyAction !== null}
+                            onClick={handleQueueMediaJob}
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                          >
+                            Buat Aset Gambar
+                          </Button>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
 
                   <Separator />
@@ -1594,29 +1602,26 @@ export function StudioWorkspace({
                     </CardDescription>
                   </div>
 
-                  <Button
-                    className="min-h-11 shrink-0 sm:min-h-9"
-                    disabled={busyAction !== null}
-                    onClick={() => handleRunClaimCheck(activeDraft.id)}
-                    size="sm"
-                    type="button"
-                    variant="outline"
+                  <AgentThinkingSwitch
+                    active={busyAction === "check_claims"}
+                    className="max-w-xs"
+                    steps={CLAIM_CHECK_STEPS}
+                    title="Cek Klaim sedang memeriksa"
                   >
-                    {busyAction === "check_claims"
-                      ? "Memeriksa..."
-                      : "Pindai Ulang Klaim"}
-                  </Button>
+                    <Button
+                      className="min-h-11 shrink-0 sm:min-h-9"
+                      disabled={busyAction !== null}
+                      onClick={() => handleRunClaimCheck(activeDraft.id)}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      Pindai Ulang Klaim
+                    </Button>
+                  </AgentThinkingSwitch>
                 </CardHeader>
 
                 <CardContent className="space-y-5">
-                  {busyAction === "check_claims" ? (
-                    <ThinkingSteps
-                      active
-                      steps={CLAIM_CHECK_STEPS}
-                      title="Cek Klaim sedang memeriksa caption"
-                    />
-                  ) : null}
-
                   <div className="bg-muted/30 border-border space-y-2 rounded-xl border p-4">
                     <p className="text-muted-foreground text-xs font-medium">
                       Pratinjau Caption (

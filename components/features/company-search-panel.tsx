@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
+import { type ThinkingStep } from "@/components/features/thinking-step";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -88,38 +86,37 @@ export function CompanySearchPanel({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <form
-          className="flex flex-col gap-2 sm:flex-row sm:items-end"
-          onSubmit={(event) => void search(event)}
+        <AgentThinkingSwitch
+          active={busy}
+          steps={DISCOVER_STEPS}
+          title="Mencari perusahaan B2B di web"
         >
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <Label htmlFor="company-query">Perusahaan seperti apa</Label>
-            <Input
-              className="h-11 md:h-9"
-              id="company-query"
-              maxLength={200}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Contoh: distributor makanan di Surabaya"
-              required
-              value={query}
-            />
-          </div>
-          <Button
-            className="min-h-11 sm:min-h-9"
-            disabled={busy}
-            size="sm"
-            type="submit"
+          <form
+            className="flex flex-col gap-2 sm:flex-row sm:items-end"
+            onSubmit={(event) => void search(event)}
           >
-            {busy ? "Mencari..." : "Cari perusahaan"}
-          </Button>
-        </form>
-        {busy ? (
-          <ThinkingSteps
-            active
-            steps={DISCOVER_STEPS}
-            title="Mencari perusahaan B2B di web"
-          />
-        ) : null}
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Label htmlFor="company-query">Perusahaan seperti apa</Label>
+              <Input
+                className="h-11 md:h-9"
+                id="company-query"
+                maxLength={200}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Contoh: distributor makanan di Surabaya"
+                required
+                value={query}
+              />
+            </div>
+            <Button
+              className="min-h-11 sm:min-h-9"
+              disabled={busy}
+              size="sm"
+              type="submit"
+            >
+              Cari perusahaan
+            </Button>
+          </form>
+        </AgentThinkingSwitch>
         {error ? (
           <p className="text-destructive text-sm" role="alert">
             {error}

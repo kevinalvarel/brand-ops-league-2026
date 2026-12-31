@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
+import { type ThinkingStep } from "@/components/features/thinking-step";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -85,22 +83,21 @@ export function BrandRulesView({
         </CardHeader>
         <CardContent className="space-y-4">
           {correctionCount > 0 ? (
-            <Button
-              className="min-h-11 sm:min-h-9"
-              disabled={busy}
-              onClick={() => void send("POST")}
-              size="sm"
-              type="button"
-            >
-              {busy ? "Memproses..." : "Usulkan aturan"}
-            </Button>
-          ) : null}
-          {busy ? (
-            <ThinkingSteps
-              active
+            <AgentThinkingSwitch
+              active={busy}
               steps={RULE_STEPS}
               title="Menganalisis koreksi menjadi usulan aturan"
-            />
+            >
+              <Button
+                className="min-h-11 sm:min-h-9"
+                disabled={busy}
+                onClick={() => void send("POST")}
+                size="sm"
+                type="button"
+              >
+                Usulkan aturan
+              </Button>
+            </AgentThinkingSwitch>
           ) : null}
           <p aria-live="polite" className="text-muted-foreground text-sm">
             {notice}

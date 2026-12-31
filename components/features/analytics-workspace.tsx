@@ -14,11 +14,9 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { ContentIdeasPanel } from "@/components/features/content-ideas-panel";
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
+import { type ThinkingStep } from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -616,40 +614,36 @@ export function AnalyticsWorkspace({
         </TabsContent>
 
         <TabsContent className="mt-4 space-y-4" value="suggestions">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-muted-foreground text-xs">
-              Rekomendasi revisi kampanye disusun dari data klik tautan{" "}
-              <code className="font-mono">/r/[code]</code>, prospek, dan status
-              transaksi nyata brand Anda.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">
-                {analysisMode === "agent_gemini"
-                  ? "Gemini AI"
-                  : "Basis Data Nyata"}
-              </Badge>
-              <Button
-                className="min-h-11 sm:min-h-8"
-                disabled={analyzingAi}
-                onClick={() => void handleRunAiAnalysis()}
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                {analyzingAi
-                  ? "Menganalisis..."
-                  : "Analisis Ulang dengan Gemini"}
-              </Button>
+          <AgentThinkingSwitch
+            active={analyzingAi}
+            steps={ANALYZE_STEPS}
+            title="Analyst Agent sedang mengevaluasi funnel"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-muted-foreground text-xs">
+                Rekomendasi revisi kampanye disusun dari data klik tautan{" "}
+                <code className="font-mono">/r/[code]</code>, prospek, dan
+                status transaksi nyata brand Anda.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">
+                  {analysisMode === "agent_gemini"
+                    ? "Gemini AI"
+                    : "Basis Data Nyata"}
+                </Badge>
+                <Button
+                  className="min-h-11 sm:min-h-8"
+                  disabled={analyzingAi}
+                  onClick={() => void handleRunAiAnalysis()}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Analisis Ulang dengan Gemini
+                </Button>
+              </div>
             </div>
-          </div>
-
-          {analyzingAi ? (
-            <ThinkingSteps
-              active
-              steps={ANALYZE_STEPS}
-              title="Analyst Agent sedang mengevaluasi funnel"
-            />
-          ) : null}
+          </AgentThinkingSwitch>
 
           <div className="grid gap-4 md:grid-cols-2">
             {data.suggestions.map((suggestion) => (

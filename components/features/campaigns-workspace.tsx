@@ -12,11 +12,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
+import { type ThinkingStep } from "@/components/features/thinking-step";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -341,23 +339,25 @@ export function CampaignsWorkspace({
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle>Buat Rencana Kampanye Baru</CardTitle>
-                <Badge variant="outline">
-                  Mode Demo (Planner Aturan Brand Hub)
-                </Badge>
+                <Badge variant="outline">Gemini AI + Brand Hub</Badge>
               </div>
               <CardDescription>
-                Orkestrasi rencana berbasis Gemini API melalui{" "}
-                <code className="font-mono">/agent</code> terhubung pada Fase 2.
-                Saat ini sistem menyusun sub-tugas deterministik dari fakta
-                Brand Hub Anda.
+                Agen menyusun sub-tugas dan kerangka konten per kanal berdasarkan
+                fakta Brand Hub Anda, lalu menunggu persetujuan sebelum
+                eksekusi.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form
-                className="space-y-5"
-                noValidate
-                onSubmit={briefForm.handleSubmit(handleCreateCampaign)}
+              <AgentThinkingSwitch
+                active={briefForm.formState.isSubmitting}
+                steps={CAMPAIGN_PLAN_STEPS}
+                title="Agen sedang menyusun rencana kampanye"
               >
+                <form
+                  className="space-y-5"
+                  noValidate
+                  onSubmit={briefForm.handleSubmit(handleCreateCampaign)}
+                >
                 <div className="space-y-1.5">
                   <Label htmlFor="camp-prompt">Instruksi atau tujuan kampanye</Label>
                   <Textarea
@@ -500,27 +500,18 @@ export function CampaignsWorkspace({
                   )}
                 />
 
-                {briefForm.formState.isSubmitting ? (
-                  <ThinkingSteps
-                    active
-                    steps={CAMPAIGN_PLAN_STEPS}
-                    title="Agen sedang menyusun rencana kampanye"
-                  />
-                ) : null}
-
-                <div className="flex justify-end pt-2">
-                  <Button
-                    className="min-h-11 w-full sm:min-h-9 sm:w-auto"
-                    disabled={briefForm.formState.isSubmitting}
-                    size="sm"
-                    type="submit"
-                  >
-                    {briefForm.formState.isSubmitting
-                      ? "Menyusun Rencana..."
-                      : "Buat Rencana Sub-tugas"}
-                  </Button>
-                </div>
-              </form>
+                  <div className="flex justify-end pt-2">
+                    <Button
+                      className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                      disabled={briefForm.formState.isSubmitting}
+                      size="sm"
+                      type="submit"
+                    >
+                      Buat Rencana Sub-tugas
+                    </Button>
+                  </div>
+                </form>
+              </AgentThinkingSwitch>
             </CardContent>
           </Card>
         </TabsContent>

@@ -16,11 +16,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
 import { BrandOpsLogo } from "@/components/features/brandops-logo";
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
+import { type ThinkingStep } from "@/components/features/thinking-step";
 import { Stepper } from "@/components/notra-ui/stepper/components/stepper";
 import type { StepperStep } from "@/components/notra-ui/stepper/types/stepper";
 import { Badge } from "@/components/ui/badge";
@@ -620,36 +618,42 @@ export function OnboardingWizard({
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="onb-website">Situs web perusahaan</Label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Input
-                      aria-describedby={
-                        errors.websiteUrl
-                          ? "onb-website-error"
-                          : "onb-website-hint"
-                      }
-                      aria-invalid={Boolean(errors.websiteUrl)}
-                      autoCapitalize="none"
-                      autoComplete="url"
-                      autoCorrect="off"
-                      className="h-11 flex-1 md:h-10"
-                      enterKeyHint="next"
-                      id="onb-website"
-                      placeholder="https://perusahaan.id"
-                      spellCheck={false}
-                      type="url"
-                      {...register("websiteUrl")}
-                    />
-                    <Button
-                      className="min-h-11 shrink-0 md:min-h-10"
-                      disabled={extractingUrl}
-                      onClick={() => void handleExtractFromUrl()}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      {extractingUrl ? "Mengekstrak..." : "Impor dari URL"}
-                    </Button>
-                  </div>
+                  <AgentThinkingSwitch
+                    active={extractingUrl}
+                    steps={EXTRACT_URL_STEPS}
+                    title="Mengimpor profil & fakta dari situs"
+                  >
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        aria-describedby={
+                          errors.websiteUrl
+                            ? "onb-website-error"
+                            : "onb-website-hint"
+                        }
+                        aria-invalid={Boolean(errors.websiteUrl)}
+                        autoCapitalize="none"
+                        autoComplete="url"
+                        autoCorrect="off"
+                        className="h-11 flex-1 md:h-10"
+                        enterKeyHint="next"
+                        id="onb-website"
+                        placeholder="https://perusahaan.id"
+                        spellCheck={false}
+                        type="url"
+                        {...register("websiteUrl")}
+                      />
+                      <Button
+                        className="min-h-11 shrink-0 md:min-h-10"
+                        disabled={extractingUrl}
+                        onClick={() => void handleExtractFromUrl()}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        Impor dari URL
+                      </Button>
+                    </div>
+                  </AgentThinkingSwitch>
                   <p
                     className="text-muted-foreground text-xs"
                     id="onb-website-hint"
@@ -657,13 +661,6 @@ export function OnboardingWizard({
                     Opsional. Isi URL publik untuk mengekstrak profil &amp; fakta
                     awal secara aman (patuh robots.txt &amp; anti-SSRF).
                   </p>
-                  {extractingUrl ? (
-                    <ThinkingSteps
-                      active
-                      steps={EXTRACT_URL_STEPS}
-                      title="Mengimpor profil & fakta dari situs"
-                    />
-                  ) : null}
                   {extractNotice ? (
                     <p className="text-emerald-700 dark:text-emerald-400 text-xs">
                       {extractNotice}

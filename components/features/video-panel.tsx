@@ -2,10 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
+import { type ThinkingStep } from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -137,51 +135,50 @@ export function VideoPanel({ draftId }: { draftId: string }) {
       {job?.status === "failed" ? (
         <p className="text-destructive text-sm break-words">{job.error}</p>
       ) : null}
-      {busy || processing ? (
-        <ThinkingSteps
-          active
-          steps={VIDEO_STEPS}
-          title={
-            processing
-              ? "Video sedang diproses (cek otomatis tiap 5 detik)"
-              : "Menyiapkan pembuatan video"
-          }
-        />
-      ) : null}
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
-        <div className="space-y-1.5">
-          <Label htmlFor="video-brief">Arahan video (opsional)</Label>
-          <Input
-            className="h-11 md:h-9"
-            id="video-brief"
-            maxLength={400}
-            onChange={(event) => setBrief(event.target.value)}
-            value={brief}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="video-ratio">Rasio</Label>
-          <select
-            className="border-input bg-background focus-visible:ring-ring/50 h-11 w-full cursor-pointer rounded-lg border px-3 text-sm outline-none focus-visible:ring-3 md:h-9"
-            id="video-ratio"
-            onChange={(event) => setAspectRatio(event.target.value)}
-            value={aspectRatio}
+      <AgentThinkingSwitch
+        active={busy || processing}
+        steps={VIDEO_STEPS}
+        title={
+          processing
+            ? "Video sedang diproses (cek otomatis tiap 5 detik)"
+            : "Menyiapkan pembuatan video"
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+          <div className="space-y-1.5">
+            <Label htmlFor="video-brief">Arahan video (opsional)</Label>
+            <Input
+              className="h-11 md:h-9"
+              id="video-brief"
+              maxLength={400}
+              onChange={(event) => setBrief(event.target.value)}
+              value={brief}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="video-ratio">Rasio</Label>
+            <select
+              className="border-input bg-background focus-visible:ring-ring/50 h-11 w-full cursor-pointer rounded-lg border px-3 text-sm outline-none focus-visible:ring-3 md:h-9"
+              id="video-ratio"
+              onChange={(event) => setAspectRatio(event.target.value)}
+              value={aspectRatio}
+            >
+              <option value="9:16">9:16 (tegak)</option>
+              <option value="16:9">16:9 (lebar)</option>
+            </select>
+          </div>
+          <Button
+            className="min-h-11 sm:min-h-9"
+            disabled={busy || processing || !state}
+            onClick={() => void create()}
+            size="sm"
+            type="button"
+            variant="outline"
           >
-            <option value="9:16">9:16 (tegak)</option>
-            <option value="16:9">16:9 (lebar)</option>
-          </select>
+            {isModel ? "Buat Video" : "Buat Storyboard"}
+          </Button>
         </div>
-        <Button
-          className="min-h-11 sm:min-h-9"
-          disabled={busy || processing || !state}
-          onClick={() => void create()}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          {busy ? "Memproses..." : isModel ? "Buat Video" : "Buat Storyboard"}
-        </Button>
-      </div>
+      </AgentThinkingSwitch>
     </div>
   );
 }

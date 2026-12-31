@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 
-import {
-  ThinkingSteps,
-  type ThinkingStep,
-} from "@/components/features/thinking-step";
+import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
+import { type ThinkingStep } from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -93,32 +91,31 @@ export function DraftReviewPanel({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          className="min-h-11 sm:min-h-9"
-          disabled={busy}
-          onClick={() => void run()}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          {busy ? "Menguji..." : "Uji Sebelum Terbit"}
-        </Button>
-        <p className="text-muted-foreground text-xs">
-          Saran penyuntingan, bukan prediksi performa.
-        </p>
-      </div>
+      <AgentThinkingSwitch
+        active={busy}
+        steps={REVIEW_STEPS}
+        title="Menguji kelayakan draf sebelum terbit"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            className="min-h-11 sm:min-h-9"
+            disabled={busy}
+            onClick={() => void run()}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Uji Sebelum Terbit
+          </Button>
+          <p className="text-muted-foreground text-xs">
+            Saran penyuntingan, bukan prediksi performa.
+          </p>
+        </div>
+      </AgentThinkingSwitch>
       {error ? (
         <p className="text-destructive text-sm" role="alert">
           {error}
         </p>
-      ) : null}
-      {busy ? (
-        <ThinkingSteps
-          active
-          steps={REVIEW_STEPS}
-          title="Menguji kelayakan draf sebelum terbit"
-        />
       ) : null}
       <p aria-live="polite" className="text-muted-foreground text-xs">
         {applied
