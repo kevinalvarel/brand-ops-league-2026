@@ -775,7 +775,7 @@ export function LeadsWorkspace({
           ) : (
             <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
               {/* Left: Responsive Leads Table (desktop) + Cards (mobile) */}
-              <div className="space-y-3">
+              <div className="min-w-0 space-y-3">
                 <div className="hidden md:block">
                   <Card className="py-0">
                     <div

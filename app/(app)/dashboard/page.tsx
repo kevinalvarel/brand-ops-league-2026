@@ -1,3 +1,10 @@
+import {
+  ArrowUpRight01Icon,
+  InboxIcon,
+  Megaphone01Icon,
+  TaskDone01Icon,
+} from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { asc, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -6,7 +13,6 @@ import { DailyBriefCard } from "@/components/features/daily-brief-card";
 import {
   ActivityCard,
   FunnelCard,
-  ModuleShortcuts,
   PipelineCard,
 } from "@/components/features/dashboard-overview";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
@@ -35,17 +41,23 @@ import { getDailyBrief } from "@/lib/dashboard/daily-brief";
 import { getDashboardOverview } from "@/lib/dashboard/overview";
 import { formatDay } from "@/lib/dashboard/series";
 import {
-  getChannelLabel,
   getCompanySizeLabel,
   getIndustryLabel,
 } from "@/lib/validations/onboarding";
 
 function DashboardSkeleton() {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
-      <Skeleton className="h-28 w-full rounded-xl" />
-      <Skeleton className="h-56 w-full rounded-xl" />
-      <Skeleton className="h-44 w-full rounded-xl" />
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-7 md:py-8">
+      <Skeleton className="h-20 w-full rounded-2xl" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Skeleton className="h-36 rounded-2xl" />
+        <Skeleton className="h-36 rounded-2xl" />
+        <Skeleton className="h-36 rounded-2xl" />
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Skeleton className="h-72 rounded-2xl lg:col-span-7" />
+        <Skeleton className="h-72 rounded-2xl lg:col-span-5" />
+      </div>
     </div>
   );
 }
@@ -55,22 +67,17 @@ async function DashboardContent() {
 
   if (!session) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl p-4 sm:p-6">
-        <Card className="w-full">
+      <div className="mx-auto flex w-full max-w-3xl px-4 py-8 md:px-7">
+        <Card className="w-full rounded-2xl">
           <CardHeader>
             <CardTitle>Ruang Kerja BrandOps</CardTitle>
             <CardDescription>
-              Autentikasi belum diterapkan. Anda dapat langsung menjelajahi
-              modul lewat sidebar atau memuat data sintetis NusaLogistik B2B ke
-              PostgreSQL.
+              Masuk dengan akun Anda atau muat data sintetis NusaLogistik B2B
+              lewat Mode Tamu untuk mencoba seluruh alur.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <GuestEntryButton label="Muat Data Sintetis (Mode Tamu)" />
-            <p className="text-muted-foreground text-xs">
-              Membutuhkan PostgreSQL aktif dan migrasi Drizzle sudah
-              dijalankan.
-            </p>
           </CardContent>
         </Card>
       </div>
@@ -83,13 +90,13 @@ async function DashboardContent() {
 
   if (!activeBrand) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl p-4 sm:p-6">
-        <Card className="w-full">
+      <div className="mx-auto flex w-full max-w-3xl px-4 py-8 md:px-7">
+        <Card className="w-full rounded-2xl">
           <CardHeader>
             <CardTitle>Belum Ada Brand</CardTitle>
             <CardDescription>
               Sesi ini belum memiliki profil brand aktif. Keluar lalu masuk
-              kembali untuk membuat brand awal.
+              kembali untuk menyiapkan brand awal.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -109,91 +116,109 @@ async function DashboardContent() {
     analytics,
     overview,
   ] = await Promise.all([
-      db
-        .select({
-          id: brandFacts.id,
-          category: brandFacts.category,
-          key: brandFacts.key,
-          value: brandFacts.value,
-          version: brandFacts.version,
-        })
-        .from(brandFacts)
-        .where(eq(brandFacts.brandId, activeBrand.id))
-        .orderBy(asc(brandFacts.category), asc(brandFacts.key)),
-      db
-        .select({
-          id: contentDrafts.id,
-          channel: contentDrafts.channel,
-          status: contentDrafts.status,
-          claimStatus: contentDrafts.claimStatus,
-          caption: contentDrafts.caption,
-        })
-        .from(contentDrafts)
-        .where(eq(contentDrafts.brandId, activeBrand.id))
-        .orderBy(desc(contentDrafts.createdAt)),
-      db
-        .select({
-          id: leads.id,
-          companyName: leads.companyName,
-          score: leads.score,
-        })
-        .from(leads)
-        .where(eq(leads.brandId, activeBrand.id))
-        .orderBy(desc(leads.score)),
-      db
-        .select({ id: conversations.id })
-        .from(conversations)
-        .where(eq(conversations.brandId, activeBrand.id)),
-      db
-        .select({
-          id: approvalRequests.id,
-          actionType: approvalRequests.actionType,
-          status: approvalRequests.status,
-        })
-        .from(approvalRequests)
-        .where(eq(approvalRequests.brandId, activeBrand.id)),
-      db
-        .select({
-          id: executionTraces.id,
-          runId: executionTraces.runId,
-          toolName: executionTraces.toolName,
-          latencyMs: executionTraces.latencyMs,
-          createdAt: executionTraces.createdAt,
-        })
-        .from(executionTraces)
-        .where(eq(executionTraces.brandId, activeBrand.id))
-        .orderBy(desc(executionTraces.createdAt))
-        .limit(5),
-      getDailyBrief({
-        brandId: activeBrand.id,
-        isGuest: session.isGuest,
-        sessionId: session.sessionId,
-      }),
-      getAnalyticsData(activeBrand.id),
-      getDashboardOverview(activeBrand.id),
-    ]);
+    db
+      .select({
+        id: brandFacts.id,
+        category: brandFacts.category,
+        key: brandFacts.key,
+        value: brandFacts.value,
+        version: brandFacts.version,
+      })
+      .from(brandFacts)
+      .where(eq(brandFacts.brandId, activeBrand.id))
+      .orderBy(asc(brandFacts.category), asc(brandFacts.key)),
+    db
+      .select({
+        id: contentDrafts.id,
+        channel: contentDrafts.channel,
+        status: contentDrafts.status,
+        claimStatus: contentDrafts.claimStatus,
+        caption: contentDrafts.caption,
+      })
+      .from(contentDrafts)
+      .where(eq(contentDrafts.brandId, activeBrand.id))
+      .orderBy(desc(contentDrafts.createdAt)),
+    db
+      .select({
+        id: leads.id,
+        companyName: leads.companyName,
+        score: leads.score,
+      })
+      .from(leads)
+      .where(eq(leads.brandId, activeBrand.id))
+      .orderBy(desc(leads.score)),
+    db
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(eq(conversations.brandId, activeBrand.id)),
+    db
+      .select({
+        id: approvalRequests.id,
+        actionType: approvalRequests.actionType,
+        status: approvalRequests.status,
+      })
+      .from(approvalRequests)
+      .where(eq(approvalRequests.brandId, activeBrand.id)),
+    db
+      .select({
+        id: executionTraces.id,
+        runId: executionTraces.runId,
+        toolName: executionTraces.toolName,
+        latencyMs: executionTraces.latencyMs,
+        createdAt: executionTraces.createdAt,
+      })
+      .from(executionTraces)
+      .where(eq(executionTraces.brandId, activeBrand.id))
+      .orderBy(desc(executionTraces.createdAt))
+      .limit(5),
+    getDailyBrief({
+      brandId: activeBrand.id,
+      isGuest: session.isGuest,
+      sessionId: session.sessionId,
+    }),
+    getAnalyticsData(activeBrand.id),
+    getDashboardOverview(activeBrand.id),
+  ]);
 
   const waitingApprovalCount = pendingApprovals.filter(
     (item) => item.status === "pending",
   ).length;
-  const n = (value: number) => value.toLocaleString("id-ID");
-  const shortcutDetails: Record<string, string> = {
-    "/brand-hub": `${n(facts.length)} fakta`,
-    "/campaigns": `${n(overview.activeCampaigns)} aktif`,
-    "/studio": `${n(drafts.length)} draf`,
-    "/approvals": `${n(waitingApprovalCount)} menunggu`,
-    "/publisher": `${n(drafts.filter((draft) => draft.status === "scheduled").length)} terjadwal`,
-    "/leads": `${n(leadRows.length)} prospek`,
-    "/inbox": `${n(conversationRows.length)} percakapan`,
-    "/analytics": `${n(analytics.summary.totalClicks)} klik`,
-    "/settings": "Kanal dan token",
-  };
+  const heldDraftCount = drafts.filter((d) => d.status === "on_hold").length;
+  const warmLeadCount = leadRows.filter((l) => l.score >= 75).length;
+
+  const priorityActions = [
+    {
+      title: "Persetujuan & Cek Klaim",
+      description:
+        waitingApprovalCount > 0 || heldDraftCount > 0
+          ? `${waitingApprovalCount} menunggu persetujuan, ${heldDraftCount} draf ditahan klaim`
+          : "Semua klaim konten dan persetujuan dalam kondisi bersih",
+      metric: `${waitingApprovalCount} antrean`,
+      href: heldDraftCount > 0 ? "/studio/claims" : "/approvals",
+      icon: TaskDone01Icon,
+    },
+    {
+      title: "Kampanye & Content Studio",
+      description: `${overview.activeCampaigns} kampanye aktif dan ${drafts.length} draf konten terhubung ke Brand Hub`,
+      metric: `${drafts.length} draf`,
+      href: "/campaigns/brief",
+      icon: Megaphone01Icon,
+    },
+    {
+      title: "Inbox & Lead Finder",
+      description: `${conversationRows.length} percakapan aktif dan ${warmLeadCount} prospek hangat siap ditindaklanjuti`,
+      metric: `${leadRows.length} prospek`,
+      href: "/inbox",
+      icon: InboxIcon,
+    },
+  ] as const;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <p className="text-muted-foreground text-sm">
+    <div className="mx-auto w-full max-w-6xl space-y-8 px-4 py-6 md:px-7 md:py-8">
+      {/* Brand command header */}
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <p className="text-muted-foreground text-xs font-medium">
             <time dateTime={overview.today}>
               {formatDay(overview.today, {
                 weekday: "long",
@@ -203,18 +228,10 @@ async function DashboardContent() {
               })}
             </time>
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold tracking-tight">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-2xl font-semibold tracking-tight">
               {activeBrand.name}
             </h2>
-            {activeBrand.industry ? (
-              <Badge variant="secondary">
-                {getIndustryLabel(activeBrand.industry)}
-              </Badge>
-            ) : null}
-            {activeBrand.isGuestDemo ? (
-              <Badge variant="outline">Data Sintetis Demo</Badge>
-            ) : null}
             <Badge
               variant={activeBrand.automationPaused ? "destructive" : "secondary"}
             >
@@ -223,206 +240,250 @@ async function DashboardContent() {
                 : "Otomatisasi Aktif"}
             </Badge>
           </div>
-          {activeBrand.bio ? (
-            <p className="text-muted-foreground max-w-3xl text-sm leading-relaxed">
-              {activeBrand.bio}
-            </p>
-          ) : null}
-          <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            {activeBrand.companySize ? (
-              <span>Tim: {getCompanySizeLabel(activeBrand.companySize)}</span>
-            ) : null}
-            {activeBrand.location ? (
-              <span>Lokasi: {activeBrand.location}</span>
-            ) : null}
-            {activeBrand.primaryChannels.length > 0 ? (
-              <span>
-                Kanal:{" "}
-                {activeBrand.primaryChannels.map(getChannelLabel).join(", ")}
-              </span>
-            ) : null}
-          </div>
+          <p className="text-muted-foreground text-sm">
+            {[
+              activeBrand.industry ? getIndustryLabel(activeBrand.industry) : null,
+              activeBrand.companySize
+                ? `Tim ${getCompanySizeLabel(activeBrand.companySize)}`
+                : null,
+              activeBrand.location ?? null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
         </div>
 
         <div className="flex shrink-0 flex-wrap gap-2">
           <Button
-            className="min-h-11 sm:min-h-9"
+            className="min-h-11 rounded-full px-5 sm:min-h-9"
             nativeButton={false}
-            render={<Link href="/brand-hub/profile" />}
+            render={<Link href="/campaigns/brief" />}
             size="sm"
-            variant="outline"
           >
-            Buka Brand Hub
+            Buat Kampanye
           </Button>
           <Button
-            className="min-h-11 sm:min-h-9"
+            className="min-h-11 rounded-full px-4 sm:min-h-9"
             nativeButton={false}
-            render={<Link href="/onboarding?edit=1" />}
+            render={<Link href="/brand-hub/facts" />}
             size="sm"
-            variant="ghost"
+            variant="secondary"
           >
-            Ubah Profil
-          </Button>
-          <Button
-            className="min-h-11 sm:min-h-9"
-            nativeButton={false}
-            render={<Link href="/settings" />}
-            size="sm"
-            variant="ghost"
-          >
-            Pengaturan
+            Kelola Brand Hub
           </Button>
         </div>
       </section>
 
-      <ModuleShortcuts details={shortcutDetails} />
+      {/* Watermelon-style 3 priority action cards */}
+      <section
+        aria-label="Alur utama ruang kerja"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+      >
+        {priorityActions.map((action) => (
+          <Link
+            className="bg-background/70 border-border hover:bg-secondary focus-visible:ring-ring group flex flex-col justify-between gap-6 rounded-2xl border p-5 transition-colors outline-none focus-visible:ring-2"
+            href={action.href}
+            key={action.title}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="bg-secondary group-hover:bg-card border-border flex size-11 items-center justify-center rounded-xl border transition-colors">
+                <HugeiconsIcon
+                  aria-hidden="true"
+                  className="text-foreground size-5"
+                  icon={action.icon}
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="bg-secondary group-hover:bg-card rounded-lg px-2.5 py-1 font-mono text-xs font-semibold transition-colors">
+                  {action.metric}
+                </span>
+                <HugeiconsIcon
+                  aria-hidden="true"
+                  className="text-muted-foreground size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  icon={ArrowUpRight01Icon}
+                />
+              </div>
+            </div>
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <DailyBriefCard brief={brief} isGuest={session.isGuest} />
-        <FunnelCard summary={analytics.summary} />
+            <div className="space-y-1">
+              <p className="text-foreground font-semibold tracking-tight">
+                {action.title}
+              </p>
+              <p className="text-muted-foreground text-sm leading-relaxed">
+                {action.description}
+              </p>
+            </div>
+          </Link>
+        ))}
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <ActivityCard overview={overview} />
-        <PipelineCard
-          draftStatuses={drafts.map((draft) => draft.status)}
-          leadScores={leadRows.map((lead) => lead.score)}
-        />
+      {/* Asymmetric operational split */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="flex flex-col gap-6 lg:col-span-7">
+          <DailyBriefCard brief={brief} isGuest={session.isGuest} />
+          <FunnelCard summary={analytics.summary} />
+        </div>
+        <div className="flex flex-col gap-6 lg:col-span-5">
+          <ActivityCard overview={overview} />
+          <PipelineCard
+            draftStatuses={drafts.map((draft) => draft.status)}
+            leadScores={leadRows.map((lead) => lead.score)}
+          />
+        </div>
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Fakta Brand Hub</CardTitle>
-            <CardDescription>
-              Sumber tunggal untuk verifikasi klaim di konten dan balasan.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {facts.length === 0 ? (
+      {/* Bottom split: Brand Hub facts & recent workspace activity */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="bg-background/60 border-border flex flex-col gap-5 rounded-2xl border p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold tracking-tight">
+                Fakta Brand Hub ({facts.length})
+              </h2>
               <p className="text-muted-foreground text-sm">
-                Belum ada fakta tercatat. Pengelolaan penuh Brand Hub tersedia
-                pada Tahap 2.
+                Sumber kebenaran tunggal untuk verifikasi klaim konten dan
+                balasan.
+              </p>
+            </div>
+            <Button
+              className="min-h-11 rounded-full sm:min-h-9"
+              nativeButton={false}
+              render={<Link href="/brand-hub/facts" />}
+              size="sm"
+              variant="secondary"
+            >
+              Ubah Fakta
+            </Button>
+          </div>
+
+          {facts.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              Belum ada fakta tercatat. Tambahkan produk, harga, dan FAQ di
+              Brand Hub.
+            </p>
+          ) : (
+            <dl className="divide-border divide-y">
+              {facts.map((fact) => (
+                <div
+                  className="space-y-1 py-3 first:pt-0 last:pb-0"
+                  key={fact.id}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground text-xs font-medium">
+                      {fact.category} / {fact.key}
+                    </dt>
+                    <span className="bg-secondary rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium">
+                      v{fact.version}
+                    </span>
+                  </div>
+                  <dd className="text-sm leading-snug">{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+
+        <div className="bg-background/60 border-border flex flex-col gap-6 rounded-2xl border p-5 sm:p-6">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold tracking-tight">
+                Draf konten terkini
+              </h2>
+              <Link
+                className="text-muted-foreground hover:text-foreground text-xs font-medium underline underline-offset-4"
+                href="/studio"
+              >
+                Buka Studio
+              </Link>
+            </div>
+            {drafts.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                Belum ada draf konten untuk brand ini.
               </p>
             ) : (
-              <dl className="divide-border divide-y">
-                {facts.map((fact) => (
-                  <div
-                    className="space-y-1 py-3 first:pt-0 last:pb-0"
-                    key={fact.id}
+              <ul className="space-y-2">
+                {drafts.slice(0, 3).map((draft) => (
+                  <li
+                    className="bg-secondary flex flex-col gap-1.5 rounded-xl p-3"
+                    key={draft.id}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        {fact.category} / {fact.key}
-                      </dt>
-                      <span className="text-muted-foreground font-mono text-xs">
-                        v{fact.version}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline">{draft.channel}</Badge>
+                      <Badge variant="secondary">{draft.claimStatus}</Badge>
+                      <span className="text-muted-foreground ml-auto font-mono text-[11px]">
+                        {draft.status}
                       </span>
                     </div>
-                    <dd className="text-sm leading-snug">{fact.value}</dd>
-                  </div>
+                    <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
+                      {draft.caption}
+                    </p>
+                  </li>
                 ))}
-              </dl>
+              </ul>
             )}
-          </CardContent>
-        </Card>
+          </div>
 
-        <div className="flex flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Draf & Prospek Terkini</CardTitle>
-              <CardDescription>
-                Cuplikan relasi data yang sudah terisolasi per brand_id.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Draf Konten
-                </h3>
-                {drafts.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
-                    Belum ada draf konten untuk brand ini.
-                  </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {drafts.map((draft) => (
-                      <li
-                        className="border-border flex flex-col gap-1 border-b pb-2 last:border-b-0 last:pb-0"
-                        key={draft.id}
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline">{draft.channel}</Badge>
-                          <Badge variant="secondary">{draft.claimStatus}</Badge>
-                        </div>
-                        <p className="text-muted-foreground line-clamp-2 text-xs">
-                          {draft.caption}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+          <div className="border-border space-y-3 border-t pt-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold tracking-tight">
+                Prospek prioritas
+              </h2>
+              <Link
+                className="text-muted-foreground hover:text-foreground text-xs font-medium underline underline-offset-4"
+                href="/leads"
+              >
+                Buka Lead Finder
+              </Link>
+            </div>
+            {leadRows.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                Belum ada prospek untuk brand ini.
+              </p>
+            ) : (
+              <ul className="divide-border divide-y">
+                {leadRows.slice(0, 4).map((lead) => (
+                  <li
+                    className="flex items-center justify-between gap-2 py-2 text-sm first:pt-0 last:pb-0"
+                    key={lead.id}
+                  >
+                    <span className="truncate font-medium">
+                      {lead.companyName}
+                    </span>
+                    <span className="bg-secondary rounded-md px-2 py-0.5 font-mono text-xs font-semibold">
+                      skor {lead.score}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
-              <div className="space-y-2">
-                <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Prospek
-                </h3>
-                {leadRows.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
-                    Belum ada prospek untuk brand ini.
-                  </p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {leadRows.map((lead) => (
-                      <li
-                        className="flex items-center justify-between gap-2 text-sm"
-                        key={lead.id}
-                      >
-                        <span className="truncate">{lead.companyName}</span>
-                        <span className="text-muted-foreground font-mono text-xs">
-                          skor {lead.score}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Jejak Aktivitas Sistem</CardTitle>
-              <CardDescription>
-                5 catatan terbaru pada tabel execution_traces (termasuk Tombol
-                Krisis dan pencabutan token).
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {traces.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  Belum ada catatan trace untuk brand ini.
-                </p>
-              ) : (
-                <ul className="divide-border divide-y">
-                  {traces.map((trace) => (
-                    <li
-                      className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0"
-                      key={trace.id}
-                    >
-                      <span className="font-mono font-medium">
-                        {trace.toolName}
-                      </span>
-                      <span className="text-muted-foreground font-mono">
-                        {trace.runId} ({trace.latencyMs} ms)
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+          <div className="border-border space-y-2.5 border-t pt-5">
+            <h2 className="text-base font-semibold tracking-tight">
+              Jejak aktivitas sistem
+            </h2>
+            {traces.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                Belum ada catatan trace untuk brand ini.
+              </p>
+            ) : (
+              <ul className="divide-border divide-y">
+                {traces.map((trace) => (
+                  <li
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0"
+                    key={trace.id}
+                  >
+                    <span className="font-mono font-medium">
+                      {trace.toolName}
+                    </span>
+                    <span className="text-muted-foreground font-mono">
+                      {trace.runId} ({trace.latencyMs} ms)
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </section>
     </div>

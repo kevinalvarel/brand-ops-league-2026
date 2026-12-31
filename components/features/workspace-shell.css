@@ -1,0 +1,112 @@
+/* Scoped Anthropic-inspired warm cream palette + Watermelon framed canvas utilities */
+.brandops-shell,
+body:has(.brandops-shell) [data-mobile="true"][data-sidebar="sidebar"],
+body:has(.brandops-shell) [data-slot="dropdown-menu-content"],
+body:has(.brandops-shell) [data-slot="sheet-content"],
+body:has(.brandops-shell) [data-slot="tooltip-content"] {
+  --radius: 0.625rem;
+  --background: #faf9f5;
+  --foreground: #141413;
+  --card: #fdfcf9;
+  --card-foreground: #141413;
+  --popover: #fdfcf9;
+  --popover-foreground: #141413;
+  --primary: #1f1e1c;
+  --primary-foreground: #faf9f5;
+  --secondary: #f2efe8;
+  --secondary-foreground: #1f1e1c;
+  --muted: #f2efe8;
+  --muted-foreground: #5c5a54;
+  --accent: #ede9e0;
+  --accent-foreground: #141413;
+  --destructive: #b91c1c;
+  --border: #e6e2d8;
+  --input: #ded9cd;
+  --input-addon-foreground: #78746b;
+  --ring: #c45d3e;
+  --chart-1: #c45d3e;
+  --chart-2: #5c5a54;
+  --chart-3: #8c7b6b;
+  --chart-4: #a68a64;
+  --chart-5: #2f2e2b;
+  --sidebar: #faf9f5;
+  --sidebar-foreground: #141413;
+  --sidebar-primary: #1f1e1c;
+  --sidebar-primary-foreground: #faf9f5;
+  --sidebar-accent: #f0ece2;
+  --sidebar-accent-foreground: #141413;
+  --sidebar-border: #e6e2d8;
+  --sidebar-ring: #c45d3e;
+
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.dark .brandops-shell,
+.dark body:has(.brandops-shell) [data-mobile="true"][data-sidebar="sidebar"],
+.dark body:has(.brandops-shell) [data-slot="dropdown-menu-content"],
+.dark body:has(.brandops-shell) [data-slot="sheet-content"],
+.dark body:has(.brandops-shell) [data-slot="tooltip-content"] {
+  --background: #141413;
+  --foreground: #f5f3ee;
+  --card: #1c1b19;
+  --card-foreground: #f5f3ee;
+  --popover: #1c1b19;
+  --popover-foreground: #f5f3ee;
+  --primary: #f5f3ee;
+  --primary-foreground: #141413;
+  --secondary: #262522;
+  --secondary-foreground: #f5f3ee;
+  --muted: #262522;
+  --muted-foreground: #aba79e;
+  --accent: #2c2b27;
+  --accent-foreground: #f5f3ee;
+  --destructive: #ef4444;
+  --border: rgb(245 243 238 / 12%);
+  --input: rgb(245 243 238 / 16%);
+  --input-addon-foreground: #969289;
+  --ring: #d97757;
+  --chart-1: #d97757;
+  --chart-2: #a8a29e;
+  --chart-3: #8c867c;
+  --chart-4: #c4a484;
+  --chart-5: #e5e1d8;
+  --sidebar: #141413;
+  --sidebar-foreground: #f5f3ee;
+  --sidebar-primary: #f5f3ee;
+  --sidebar-primary-foreground: #141413;
+  --sidebar-accent: #262522;
+  --sidebar-accent-foreground: #f5f3ee;
+  --sidebar-border: rgb(245 243 238 / 12%);
+  --sidebar-ring: #d97757;
+}
+
+.brandops-shell .no-scrollbar,
+.brandops-shell.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.brandops-shell .no-scrollbar::-webkit-scrollbar,
+.brandops-shell.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.brandops-shell .text-xxs {
+  font-size: 0.6875rem;
+}
+
+.brandops-shell .text-input-addon-foreground {
+  color: var(--input-addon-foreground);
+}
+
+/* Prevent CSS Grid 1fr columns from expanding past viewport on tables, URLs, and code blocks */
+.brandops-shell main .grid > * {
+  min-width: 0;
+}
+
+.brandops-shell main pre,
+.brandops-shell main code {
+  overflow-wrap: anywhere;
+}
+

@@ -2,13 +2,6 @@ import Link from "next/link";
 
 import { BRANDOPS_NAV_GROUPS } from "@/components/notra-ui/navigations/app-sidebar/constants/brandops-nav";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import type { AnalyticsData } from "@/lib/analytics/queries";
 import type { DashboardOverview } from "@/lib/dashboard/overview";
 import { formatDay } from "@/lib/dashboard/series";
@@ -19,7 +12,6 @@ const numberFormat = new Intl.NumberFormat("id-ID");
 const fmt = (value: number) => numberFormat.format(value);
 const SHORT_DAY = { day: "numeric", month: "short" } as const;
 
-/** Every module except the dashboard, as compact links with one real number each. */
 export function ModuleShortcuts({
   details,
 }: {
@@ -32,7 +24,7 @@ export function ModuleShortcuts({
           (item) => (
             <li key={item.href}>
               <Link
-                className="border-border hover:bg-muted focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm transition-colors outline-none focus-visible:ring-2"
+                className="bg-secondary hover:bg-accent focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm transition-colors outline-none focus-visible:ring-2"
                 href={item.href}
               >
                 <span
@@ -75,70 +67,78 @@ export function FunnelCard({
   const max = Math.max(...stages.map((stage) => stage.value));
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Dari klik konten sampai transaksi</CardTitle>
-        <CardDescription>
-          Seluruh periode, angkanya sama dengan halaman Analytics.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-4">
-        {max === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            Belum ada klik atau prospek dari tautan berkode. Tautan dibuat saat
-            konten diterbitkan dari Publisher.
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {stages.map((stage) => (
-              <li key={stage.label}>
-                <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span>{stage.label}</span>
-                  <span className="font-mono font-semibold">
-                    {fmt(stage.value)}
-                  </span>
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="bg-muted mt-1.5 h-2 overflow-hidden rounded-full"
-                >
-                  <div
-                    className={cn(
-                      "h-full rounded-full",
-                      stage.won ? "bg-emerald-600" : "bg-chart-2",
-                    )}
-                    style={{
-                      width: stage.value
-                        ? `${Math.max(2, (stage.value / max) * 100)}%`
-                        : 0,
-                    }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        {deals > 0 ? (
-          <p className="text-muted-foreground text-xs">
-            Nilai transaksi terbuka dan menang:{" "}
-            <span className="text-foreground font-medium">
-              {formatRupiahId(summary.pipelineValue)}
-            </span>
-          </p>
-        ) : null}
-        <div className="mt-auto">
-          <Button
-            className="min-h-11 sm:min-h-9"
-            nativeButton={false}
-            render={<Link href={max === 0 ? "/publisher" : "/analytics"} />}
-            size="sm"
-            variant="outline"
+    <section
+      aria-labelledby="funnel-heading"
+      className="bg-background/60 border-border flex flex-col gap-5 rounded-2xl border p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h2
+            className="text-base font-semibold tracking-tight"
+            id="funnel-heading"
           >
-            {max === 0 ? "Buka Publisher" : "Lihat rincian di Analytics"}
-          </Button>
+            Dari klik konten sampai transaksi
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Seluruh periode, disinkronkan dengan halaman Analytics.
+          </p>
         </div>
-      </CardContent>
-    </Card>
+        <Button
+          className="min-h-11 rounded-full sm:min-h-9"
+          nativeButton={false}
+          render={<Link href={max === 0 ? "/publisher" : "/analytics"} />}
+          size="sm"
+          variant="secondary"
+        >
+          {max === 0 ? "Buka Publisher" : "Lihat Analytics"}
+        </Button>
+      </div>
+
+      {max === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          Belum ada klik atau prospek dari tautan berkode. Tautan dibuat saat
+          konten diterbitkan dari Publisher.
+        </p>
+      ) : (
+        <ul className="space-y-3.5">
+          {stages.map((stage) => (
+            <li key={stage.label}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span>{stage.label}</span>
+                <span className="font-mono font-semibold">
+                  {fmt(stage.value)}
+                </span>
+              </div>
+              <div
+                aria-hidden="true"
+                className="bg-secondary mt-1.5 h-2 overflow-hidden rounded-full"
+              >
+                <div
+                  className={cn(
+                    "h-full rounded-full",
+                    stage.won ? "bg-emerald-600" : "bg-chart-1",
+                  )}
+                  style={{
+                    width: stage.value
+                      ? `${Math.max(3, (stage.value / max) * 100)}%`
+                      : 0,
+                  }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {deals > 0 ? (
+        <p className="text-muted-foreground border-border border-t pt-3.5 text-xs">
+          Nilai transaksi terbuka dan menang:{" "}
+          <span className="text-foreground font-mono font-semibold">
+            {formatRupiahId(summary.pipelineValue)}
+          </span>
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -157,58 +157,65 @@ export function ActivityCard({ overview }: { overview: DashboardOverview }) {
   const empty = rows.every((row) => row.values.every((value) => value === 0));
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Aktivitas per hari, 14 hari terakhir</CardTitle>
-        <CardDescription>
-          {formatDay(days[0], SHORT_DAY)} sampai hari ini, dihitung dalam WIB.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {empty ? (
-          <p className="text-muted-foreground text-sm">
-            Belum ada pesan masuk, prospek baru, atau konten terbit dalam 14
-            hari terakhir.
-          </p>
-        ) : (
-          <>
-            {rows.map((row) => (
-              <ActivityRow key={row.key} label={row.label} values={row.values} />
-            ))}
-            <div
-              aria-hidden="true"
-              className="text-muted-foreground flex justify-between text-xs"
-            >
-              <span>{formatDay(days[0], SHORT_DAY)}</span>
-              <span>Hari ini</span>
-            </div>
-            <table className="sr-only">
-              <caption>Aktivitas per hari, 14 hari terakhir</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Tanggal</th>
+    <section
+      aria-labelledby="activity-heading"
+      className="bg-background/60 border-border flex flex-col gap-5 rounded-2xl border p-5 sm:p-6"
+    >
+      <div className="space-y-1">
+        <h2
+          className="text-base font-semibold tracking-tight"
+          id="activity-heading"
+        >
+          Aktivitas 14 hari terakhir
+        </h2>
+        <p className="text-muted-foreground text-sm">
+          {formatDay(days[0], SHORT_DAY)} sampai hari ini (WIB).
+        </p>
+      </div>
+
+      {empty ? (
+        <p className="text-muted-foreground text-sm">
+          Belum ada pesan masuk, prospek baru, atau konten terbit dalam 14 hari
+          terakhir.
+        </p>
+      ) : (
+        <div className="space-y-4">
+          {rows.map((row) => (
+            <ActivityRow key={row.key} label={row.label} values={row.values} />
+          ))}
+          <div
+            aria-hidden="true"
+            className="text-muted-foreground flex justify-between text-xs"
+          >
+            <span>{formatDay(days[0], SHORT_DAY)}</span>
+            <span>Hari ini</span>
+          </div>
+          <table className="sr-only">
+            <caption>Aktivitas per hari, 14 hari terakhir</caption>
+            <thead>
+              <tr>
+                <th scope="col">Tanggal</th>
+                {rows.map((row) => (
+                  <th key={row.key} scope="col">
+                    {row.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {days.map((day, index) => (
+                <tr key={day}>
+                  <th scope="row">{formatDay(day, SHORT_DAY)}</th>
                   {rows.map((row) => (
-                    <th key={row.key} scope="col">
-                      {row.label}
-                    </th>
+                    <td key={row.key}>{row.values[index]}</td>
                   ))}
                 </tr>
-              </thead>
-              <tbody>
-                {days.map((day, index) => (
-                  <tr key={day}>
-                    <th scope="row">{formatDay(day, SHORT_DAY)}</th>
-                    {rows.map((row) => (
-                      <td key={row.key}>{row.values[index]}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
-      </CardContent>
-    </Card>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -226,25 +233,24 @@ function ActivityRow({ label, values }: { label: string; values: number[] }) {
           <span className="text-foreground font-mono font-semibold">
             {fmt(sum)}
           </span>
-          {peak > 0 ? `, puncak ${fmt(peak)} sehari` : ""}
+          {peak > 0 ? `, puncak ${fmt(peak)}/hari` : ""}
         </span>
       </div>
-      {/* Each row has its own scale; exact values are in the screen reader table. */}
       <div
         aria-hidden="true"
-        className="border-border mt-1.5 flex h-10 items-end gap-0.5 border-b sm:gap-1"
+        className="border-border mt-1.5 flex h-9 items-end gap-0.5 border-b sm:gap-1"
       >
         {values.map((value, index) => (
           <div
             className={cn(
               "flex-1 rounded-t-sm",
-              value === 0 ? "" : index === last ? "bg-primary" : "bg-chart-2",
+              value === 0 ? "" : index === last ? "bg-chart-1" : "bg-chart-2",
             )}
             key={index}
             style={
               value === 0
                 ? undefined
-                : { height: `${Math.max(10, (value / peak) * 100)}%` }
+                : { height: `${Math.max(12, (value / peak) * 100)}%` }
             }
           />
         ))}
@@ -262,8 +268,10 @@ interface Segment {
 function StackedBar({ segments }: { segments: Segment[] }) {
   return (
     <>
-      {/* Gaps keep neighbouring segments apart, so each only needs contrast with the card. */}
-      <div aria-hidden="true" className="flex h-3 gap-0.5 overflow-hidden rounded-full">
+      <div
+        aria-hidden="true"
+        className="bg-secondary flex h-2.5 gap-0.5 overflow-hidden rounded-full"
+      >
         {segments
           .filter((segment) => segment.count > 0)
           .map((segment) => (
@@ -279,10 +287,15 @@ function StackedBar({ segments }: { segments: Segment[] }) {
           <li className="flex items-center gap-1.5" key={segment.label}>
             <span
               aria-hidden="true"
-              className={cn("size-2.5 shrink-0 rounded-full", segment.className)}
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                segment.className,
+              )}
             />
             <span>{segment.label}</span>
-            <span className="font-mono font-semibold">{fmt(segment.count)}</span>
+            <span className="font-mono font-semibold">
+              {fmt(segment.count)}
+            </span>
           </li>
         ))}
       </ul>
@@ -294,18 +307,32 @@ const DRAFT_STAGES = [
   { status: "draft", label: "Draf", className: "bg-chart-2" },
   { status: "on_hold", label: "Ditahan", className: "bg-destructive" },
   { status: "ready", label: "Siap", className: "bg-amber-600" },
-  { status: "scheduled", label: "Terjadwal", className: "bg-chart-5" },
+  { status: "scheduled", label: "Terjadwal", className: "bg-chart-1" },
   { status: "published", label: "Terbit", className: "bg-emerald-600" },
 ] as const;
 
-// Same thresholds and colors as the score badges in Lead Finder.
 const LEAD_BANDS = [
-  { label: "Hangat (75 ke atas)", min: 75, max: 101, className: "bg-emerald-600" },
-  { label: "Sedang (50 sampai 74)", min: 50, max: 75, className: "bg-amber-600" },
-  { label: "Dingin (di bawah 50)", min: 0, max: 50, className: "bg-chart-2" },
+  {
+    label: "Hangat (75+)",
+    min: 75,
+    max: 101,
+    className: "bg-emerald-600",
+  },
+  {
+    label: "Sedang (50 sampai 74)",
+    min: 50,
+    max: 75,
+    className: "bg-amber-600",
+  },
+  {
+    label: "Dingin (< 50)",
+    min: 0,
+    max: 50,
+    className: "bg-chart-2",
+  },
 ] as const;
 
-const inlineLink = "text-primary font-medium underline underline-offset-4";
+const inlineLink = "text-foreground font-medium underline underline-offset-4";
 
 export function PipelineCard({
   draftStatuses,
@@ -315,63 +342,74 @@ export function PipelineCard({
   leadScores: number[];
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Posisi draf dan prospek saat ini</CardTitle>
-        <CardDescription>
-          Di tahap mana draf berada, dan berapa prospek yang layak dihubungi
-          lebih dulu.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-6">
-        <section className="space-y-2.5">
-          <h3 className="text-sm font-medium">Draf konten per tahap</h3>
-          {draftStatuses.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              Belum ada draf. Buat dari{" "}
-              <Link className={inlineLink} href="/campaigns">
-                Kampanye
-              </Link>{" "}
-              atau{" "}
-              <Link className={inlineLink} href="/studio">
-                Content Studio
-              </Link>
-              .
-            </p>
-          ) : (
-            <StackedBar
-              segments={DRAFT_STAGES.map((stage) => ({
-                label: stage.label,
-                className: stage.className,
-                count: draftStatuses.filter((status) => status === stage.status)
-                  .length,
-              }))}
-            />
-          )}
-        </section>
-        <section className="mt-auto space-y-2.5">
-          <h3 className="text-sm font-medium">Prospek menurut skor</h3>
-          {leadScores.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              Belum ada prospek. Tambahkan lewat{" "}
-              <Link className={inlineLink} href="/leads">
-                Lead Finder
-              </Link>
-              .
-            </p>
-          ) : (
-            <StackedBar
-              segments={LEAD_BANDS.map((band) => ({
-                label: band.label,
-                className: band.className,
-                count: leadScores.filter(
-                  (score) => score >= band.min && score < band.max,
-                ).length,
-              }))}
-            />
-          )}
-        </section>
-      </CardContent>
-    </Card>
+    <section
+      aria-labelledby="pipeline-heading"
+      className="bg-background/60 border-border flex flex-col gap-5 rounded-2xl border p-5 sm:p-6"
+    >
+      <div className="space-y-1">
+        <h2
+          className="text-base font-semibold tracking-tight"
+          id="pipeline-heading"
+        >
+          Posisi draf dan prospek
+        </h2>
+        <p className="text-muted-foreground text-sm">
+          Distribusi status konten dan prioritas prospek saat ini.
+        </p>
+      </div>
+
+      <div className="space-y-2.5">
+        <h3 className="text-xs font-medium text-muted-foreground">
+          Draf konten per tahap
+        </h3>
+        {draftStatuses.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            Belum ada draf. Buat dari{" "}
+            <Link className={inlineLink} href="/campaigns">
+              Kampanye
+            </Link>{" "}
+            atau{" "}
+            <Link className={inlineLink} href="/studio">
+              Content Studio
+            </Link>
+            .
+          </p>
+        ) : (
+          <StackedBar
+            segments={DRAFT_STAGES.map((stage) => ({
+              label: stage.label,
+              className: stage.className,
+              count: draftStatuses.filter((status) => status === stage.status)
+                .length,
+            }))}
+          />
+        )}
+      </div>
+
+      <div className="border-border space-y-2.5 border-t pt-4">
+        <h3 className="text-xs font-medium text-muted-foreground">
+          Prospek menurut skor ICP
+        </h3>
+        {leadScores.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            Belum ada prospek. Tambahkan lewat{" "}
+            <Link className={inlineLink} href="/leads">
+              Lead Finder
+            </Link>
+            .
+          </p>
+        ) : (
+          <StackedBar
+            segments={LEAD_BANDS.map((band) => ({
+              label: band.label,
+              className: band.className,
+              count: leadScores.filter(
+                (score) => score >= band.min && score < band.max,
+              ).length,
+            }))}
+          />
+        )}
+      </div>
+    </section>
   );
 }
