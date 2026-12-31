@@ -24,6 +24,7 @@ brand-ops/ (Monorepo)
 │   ├── (auth)/              # Halaman Login & Register
 │   ├── onboarding/          # Wizard Onboarding Data Perusahaan
 │   ├── r/[code]/            # Redirect atribusi klik
+│   ├── kontak/[code]/       # Formulir kontak publik tujuan tautan berkode
 │   └── (app)/               # Workspace UI (Dashboard, Brand Hub, Kampanye, Studio, Approvals, Publisher, Leads, Inbox, Analytics, Pengaturan)
 ├── db/                      # Skema Drizzle ORM, migrasi SQL, dan seeder data sintetis
 ├── lib/
@@ -31,7 +32,11 @@ brand-ops/ (Monorepo)
 │   ├── guardrails/          # Engine guardrail server-side (Crisis, Claim, Opt-out, WA 24h, Publish backoff)
 │   ├── validations/         # Skema Zod bersama (form client, API server, structured output LLM)
 │   ├── oauth/               # OAuth 2.0 flow & anti-CSRF state
-│   ├── publisher/           # Adapter publikasi kanal nyata (LinkedIn P0)
+│   ├── publisher/           # LinkedIn (P0), X (P1), dan penjadwal
+│   ├── messaging/           # WhatsApp Cloud API & email Resend
+│   ├── follow-ups/          # Follow-up terjadwal (P1)
+│   ├── media/               # Video & storyboard (P1)
+│   ├── dashboard/           # Ringkasan Harian & data grafik (P1)
 │   ├── webhooks/            # Verifikasi HMAC-SHA256 WhatsApp & Email
 │   ├── rate-limit.ts        # Upstash Redis REST rate limiter & kuota tamu (+ fallback in-memory)
 │   ├── scraper-client.ts    # Typed HTTP client dari Next.js ke Python /scraper (Fase 2)
@@ -74,6 +79,8 @@ Semua tabel operasional wajib memiliki `brand_id` untuk isolasi data per brand d
 | `attribution_links` & `deals` | `code`, `draft_id`, `clicks`, `lead_id`, `deal_status` (`open`/`won`/`lost`)                                                                                                                      | Tautan berkode untuk **Jejak Konten ke Transaksi**                            |
 | `oauth_tokens`                | `id`, `brand_id`, `provider`, `encrypted_access_token`, `encrypted_refresh_token`, `revoked_at`                                                                                                   | Penyimpanan token OAuth terenkripsi & bisa dicabut                            |
 
+Tambahan P1: `follow_ups` (follow-up terjadwal per percakapan), `brand_rules` (aturan `proposed`, `active`, atau `dismissed`), dan kolom `content_drafts.video_job`. Koreksi pengguna dicatat di `execution_traces` (`tool_name = user_correction`).
+
 ---
 
 ## 3. Kontrak Guardrail & Tool Agen
@@ -88,7 +95,7 @@ Semua tabel operasional wajib memiliki `brand_id` untuk isolasi data per brand d
 ### Daftar Tool P0 vs P1
 
 - **P0 (Wajib):** `get_brand_facts`, `plan_campaign`, `check_claims`, `generate_asset`, `publish_post`, `find_leads` (via Python `/scraper`), `score_lead`, `send_message`, `analyze_performance`, `trace_attribution`, `pause_automation`.
-- **P1 (Opsional jika P0 stabil):** `review_draft`, `propose_brand_rule`, `daily_brief`.
+- **P1 (sudah diimplementasikan):** `review_draft`, `propose_brand_rule`, `daily_brief`.
 
 ---
 
@@ -189,13 +196,18 @@ Fokus utama Fase 2 adalah mengaktifkan seluruh **AI Agents langsung di server Ne
 
 ## 6. Roadmap Teknis P1 & Pasca-Rilis
 
-### P1 (Dikerjakan Hanya Jika Seluruh Fase 0 sampai Fase 2 Stabil)
+### P1 (selesai, diuji lokal dengan penyedia eksternal tiruan)
 
-- **Content Studio (Next.js + Gemini Video):** Pipeline generasi video pendek dengan batas kuota ketat di Upstash Redis.
-- **Uji Sebelum Terbit (`review_draft` di Next.js `lib/agents/`):** Evaluator multi-kriteria (gaya bahasa, klaim berisiko, format kanal, keberatan persona pembeli) sebelum masuk persetujuan.
-- **Agen Belajar dari Koreksi (`propose_brand_rule` di Next.js `lib/agents/`):** Analisis diff suntingan/penolakan dari `approval_requests` untuk mengusulkan aturan baru per brand (aktif setelah disetujui).
-- **Ringkasan Harian (`daily_brief` via Vercel Cron / Next.js Route):** Agregasi harian draf menunggu, prospek hangat, pesan belum terjawab, dan sisa kuota model.
-- **Integrasi Tambahan:** Pembaruan profil via API yang mengizinkan, kanal publikasi tambahan, _follow-up_ terjadwal Inbox Agent, dan ekspansi sumber scraping di `/scraper`.
+Rincian dan hasil uji: [p1-fitur-lanjutan-prd.md](./plan/p1-fitur-lanjutan-prd.md) dan [p1-visualisasi-dashboard.md](./plan/p1-visualisasi-dashboard.md).
+
+- [x] Video pendek (Gemini Omni, atau storyboard bila model tidak diisi) dengan batas harian per brand.
+- [x] Uji Sebelum Terbit (`review_draft`).
+- [x] Agen Belajar dari Koreksi (`propose_brand_rule`), aturan aktif setelah disetujui.
+- [x] Ringkasan Harian (`daily_brief`) di Dashboard, dibaca langsung dari database.
+- [x] Follow-up terjadwal, saran konten berikutnya, pencarian perusahaan dengan Google Search, kanal X, dan pembaruan profil WhatsApp lewat API.
+- [x] Visualisasi Dashboard.
+
+Belum diuji ke layanan sungguhan: panggilan Gemini untuk fitur P1, posting X, pembaruan profil WhatsApp, migrasi `0003` di Neon, serta cron di Vercel.
 
 ### Pasca-Rilis (Skala Produk)
 

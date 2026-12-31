@@ -8,7 +8,7 @@
 ## 1. Prinsip Desain Arsitektur
 
 1. **Server-Side Guardrails (Zero Trust terhadap LLM):** Keputusan apakah sebuah aksi boleh dieksekusi (`publish_post`, `send_message` sensitif, `plan_campaign`) ditegakkan oleh kode server deterministik di Next.js/PostgreSQL, bukan oleh prompt atau output LLM.
-2. **AI Agents Native di Next.js:** Seluruh orkestrasi agen AI dan pemanggilan Gemini API (`plan_campaign`, `check_claims`, klasifikasi Inbox 3 tingkat, `score_lead`, `generate_asset`, `analyze_performance`) dijalankan langsung di server Next.js (`lib/agents/*` & `app/api/*`) dengan validasi output terstruktur via Zod agar latensi rendah, berbagi skema Drizzle/TypeScript secara langsung, dan mudah di-deploy di Vercel.
+2. **AI Agents Native di Next.js:** Seluruh orkestrasi agen AI dan pemanggilan Gemini API (`plan_campaign`, `check_claims`, klasifikasi Inbox 3 tingkat, `score_lead`, `generate_asset`, `analyze_performance`, `review_draft`, `propose_brand_rule`, saran konten) dijalankan langsung di server Next.js (`lib/agents/*` & `app/api/*`) dengan validasi output terstruktur via Zod agar latensi rendah, berbagi skema Drizzle/TypeScript secara langsung, dan mudah di-deploy di Vercel.
 3. **Python Khusus Scraping (`/scraper`):** Layanan Python FastAPI dipisahkan khusus untuk tugas *web scraping* aman (`find_leads` dan impor profil/fakta awal dari URL situs perusahaan) agar isolasi jaringan anti-SSRF, parsing HTML kompleks, dan kepatuhan `robots.txt` tidak membebani runtime serverless Next.js.
 4. **Fact-Grounded & Reactive Invalidation:** Setiap klaim pada konten dan balasan ditautkan secara relasional ke `brand_facts` beserta `version`-nya. Perubahan satu fakta otomatis menahan (`on_hold`) seluruh draf dan jadwal yang terdampak.
 5. **Multi-Brand Isolation & Idempotent Side-Effects:** Seluruh entitas operasional diikat oleh `brand_id` (mendukung hapus total UU PDP) dan setiap aksi keluar (unggah konten, kirim email/WhatsApp, webhook masuk) memakai `idempotency_key`.
@@ -25,11 +25,11 @@
 | **Form & Validasi** | **React Hook Form** + **Zod** (`@hookform/resolvers/zod`) | *Single source of truth* skema validasi di `lib/validations/*` untuk form client, Route Handler server, dan *structured output* Gemini API |
 | **ORM & Migrasi** | **Drizzle ORM** + `drizzle-kit` | Ringan, *serverless-friendly*, *type-safe* penuh dengan TypeScript, dan mendukung driver resmi Neon |
 | **Database** | **Neon Serverless PostgreSQL** | PostgreSQL terkelola dengan *connection pooling* (PgBouncer), *autoscaling*, dan *database branching* |
-| **Cache, Rate Limit & Job State** | **Upstash Redis Serverless** (REST API) | *Rate limiting*, kuota sesi tamu, serta penyimpanan status antrean media & jadwal unggah tanpa koneksi TCP dan tanpa Docker |
+| **Cache, Rate Limit & Job State** | **Upstash Redis Serverless** (REST API) | *Rate limiting*, kuota sesi tamu, dan status job gambar. Jadwal unggah dan follow-up disimpan di PostgreSQL |
 | **Model AI** | Gemini API (dipanggil langsung dari server Next.js via SDK / REST) | Perencanaan kampanye, cek klaim, klasifikasi pesan 3 tingkat, skor prospek, generasi konten/gambar |
 | **Layanan Scraping Khusus (`/scraper`)** | Python 3.12+, **FastAPI**, **Pydantic v2** | Khusus *safe web scraping* (DNS anti-SSRF, `robots.txt`, ekstraksi HTML/kontak publik & metadata profil perusahaan) |
-| **Integrasi Eksternal** | OAuth 2.0 (LinkedIn, Instagram Graph, Google, Meta WhatsApp), Email Webhook | Publikasi konten dan percakapan dua arah dengan kepatuhan jendela 24 jam WhatsApp |
-| **Deployment** | Vercel (Next.js fullstack + AI Agents) + Railway/Render (Python `/scraper`) + Neon + Upstash | Topologi ringan: hampir seluruh beban aplikasi & AI berjalan serverless di Vercel, Python hanya aktif saat scraping |
+| **Integrasi Eksternal** | OAuth 2.0 (LinkedIn, X dengan PKCE, Instagram Graph, Google, Meta), WhatsApp Cloud API, Resend, webhook Email & WhatsApp | Publikasi konten dan percakapan dua arah dengan kepatuhan jendela 24 jam WhatsApp |
+| **Deployment** | Vercel (Next.js fullstack + AI Agents, dan project terpisah untuk `/scraper`; Railway/Render sebagai alternatif) + Neon + Upstash | Topologi ringan: hampir seluruh beban aplikasi & AI berjalan serverless di Vercel, Python hanya aktif saat scraping |
 
 ---
 
@@ -99,9 +99,10 @@ brand-ops/
 ├── app/
 │   ├── (auth)/                      # Login, register, dan entry mode tamu
 │   ├── onboarding/                  # Wizard onboarding data perusahaan
+│   ├── kontak/[code]/               # Formulir kontak publik tujuan tautan berkode
 │   ├── (app)/
 │   │   ├── layout.tsx               # Shell utama: sidebar terkelompok, switcher akun, Tombol Krisis, Trace drawer
-│   │   ├── dashboard/               # Ringkasan brand, fakta, draf, prospek, trace
+│   │   ├── dashboard/               # Ringkasan Harian, pintasan modul, grafik funnel & aktivitas
 │   │   ├── brand-hub/               # Profil brand, fakta berversi, cek konsistensi
 │   │   ├── campaigns/               # Instruksi kampanye & rencana sub-tugas
 │   │   ├── studio/                  # Kalender konten, editor caption, status gambar, Cek Klaim
@@ -125,6 +126,10 @@ brand-ops/
 │       ├── inbox/                   # Thread percakapan, AI classifier & balasan, opt-out, eskalasi
 │       ├── webhooks/                # Receiver Email & WhatsApp (HMAC + jendela 24 jam)
 │       ├── analytics/               # Atribusi, deals, & AI analyze_performance
+│       ├── brand-rules/             # Usulan & persetujuan aturan tulisan
+│       ├── channels/                # Kredensial kanal pesan & profil WhatsApp
+│       ├── public/inquiry/          # Penerima formulir kontak publik
+│       ├── cron/tick/               # Jadwal unggah & follow-up (Bearer CRON_SECRET)
 │       └── traces/                  # Pembacaan execution_traces per brand
 ├── components/
 │   ├── ui/                          # Komponen shadcn/ui berbasis Base UI (@base-ui/react)
@@ -132,7 +137,7 @@ brand-ops/
 │   └── features/                    # Workspace per modul, CrisisControl, ExecutionTraceDrawer, OAuthVaultCard
 ├── db/
 │   ├── index.ts                     # Koneksi Drizzle ORM ke Neon (HTTP + WebSocket pool) & pg lokal
-│   ├── schema/                      # Definisi tabel Drizzle per domain (brands, content, inbox, leads, audit)
+│   ├── schema/                      # Definisi tabel Drizzle (auth, brands, content, leads-inbox, audit, assist)
 │   ├── migrations/                  # Output migrasi drizzle-kit
 │   └── synthetic-seed.ts            # Seeder data sintetis untuk mode tamu
 ├── lib/
@@ -140,7 +145,13 @@ brand-ops/
 │   ├── validations/                 # Skema Zod bersama (RHF client, Route Handler server, & structured output AI)
 │   ├── guardrails/                  # Engine verifikasi approval, crisis lock, claim lock, WA 24h, publish backoff
 │   ├── oauth/                       # Konfigurasi OAuth 2.0 & signed anti-CSRF state
-│   ├── publisher/                   # Adapter publikasi kanal nyata (LinkedIn P0)
+│   ├── publisher/                   # LinkedIn, X, dan penjadwal
+│   ├── messaging/                   # WhatsApp Cloud API & Resend, opt-out, cek klaim pesan
+│   ├── follow-ups/                  # Follow-up terjadwal
+│   ├── claims/                      # Teks klaim dan tautan fakta per draf
+│   ├── rules/                       # Pencatatan koreksi untuk usulan aturan
+│   ├── media/                       # Video Gemini Omni & storyboard
+│   ├── dashboard/                   # Ringkasan Harian & data grafik
 │   ├── webhooks/                    # Verifikasi HMAC-SHA256 Meta & Email
 │   ├── scraper-client.ts            # Typed HTTP client dari Next.js ke Python /scraper
 │   ├── rate-limit.ts                # Upstash Redis REST rate limiter & kuota tamu (+ fallback in-memory)
@@ -154,6 +165,7 @@ brand-ops/
 │   │   └── extractor.py             # Ekstraksi HTML/kontak publik prospek & profil perusahaan
 │   ├── tests/                       # pytest: anti-SSRF, robots.txt, ekstraksi HTML aman
 │   └── pyproject.toml
+├── instrumentation.ts               # Pewaktu lokal untuk jadwal unggah & follow-up
 ├── drizzle.config.ts                # Konfigurasi drizzle-kit (DIRECT_URL ke Neon)
 ├── components.json                  # Konfigurasi shadcn/ui (preset Base UI)
 ├── proxy.ts                         # Next.js 16 Proxy: proteksi rute sesi
@@ -199,6 +211,8 @@ erDiagram
     LEADS ||--o{ DEALS : "menjadi"
     CONVERSATIONS ||--o{ MESSAGES : "berisi"
     APPROVAL_REQUESTS ||--o{ EXECUTION_TRACES : "terhubung"
+    CONVERSATIONS ||--o{ FOLLOW_UPS : "menjadwalkan"
+    BRANDS ||--o{ BRAND_RULES : "menetapkan"
 ```
 
 ### 5.3 Indeks & Batasan Penting
@@ -208,6 +222,7 @@ erDiagram
 - `attribution_links(code)` **UNIQUE** untuk *lookup* instan pada `GET /r/[code]`.
 - `approval_requests(brand_id, status, created_at)` untuk query cepat antrean Panel Persetujuan.
 - `execution_traces(brand_id, run_id, created_at)` untuk penelusuran kronologis *execution trace*.
+- `follow_ups(brand_id, status, send_at)` dan `brand_rules(brand_id, status)` untuk follow-up jatuh tempo dan aturan aktif.
 - Semua relasi anak dari `brands` menggunakan `ON DELETE CASCADE` agar penghapusan data pengguna (UU PDP) tuntas dan bersih.
 
 ---
@@ -266,7 +281,7 @@ sequenceDiagram
         Gemini-->>API: risk_level + draft_reply + cited_fact_ids + lead_score_delta
         API->>DB: Catat execution_traces
 
-        alt risk_level == "Aman" dan semua klaim bersumber
+        alt risk_level == "Aman", klaim bersumber, dan balas otomatis sudah disetujui brand
             API->>API: Cek jendela 24 jam WA (atau pilih template disetujui)
             API->>Ext: Kirim balasan otomatis (idempotency_key)
             API->>DB: Simpan outbound message + update lead score
@@ -300,6 +315,10 @@ sequenceDiagram
     API->>DB: Deduplikasi & simpan leads + execution_traces
     API-->>User: Daftar prospek tersimpan + alasan dilewati
 ```
+
+### 6.4 Pekerjaan Terjadwal
+
+Di `next dev` dan `next start`, pewaktu di `instrumentation.ts` berjalan tiap menit. Di Vercel, `vercel.json` memanggil `GET /api/cron/tick` sekali sehari dengan `CRON_SECRET`. Keduanya menerbitkan draf yang jatuh tempo (hanya yang disetujui, klaimnya bersumber, dan brand tidak dalam krisis) serta mengirim follow-up yang jatuh tempo.
 
 ---
 
@@ -358,6 +377,7 @@ Skema di `lib/validations/<domain>.ts` menjadi kontrak tunggal untuk:
 ### 9.3 Keandalan
 - **Idempotency:** `publish_post`, `send_message`, dan webhook masuk menyertakan `idempotency_key` unik sehingga percobaan ulang tidak menimbulkan duplikasi.
 - **Retry & Exponential Backoff:** Percobaan ulang publikasi dibatasi maksimal 3 kali dengan jeda eksponensial (`lib/guardrails/policy.ts`); kegagalan permanen dicatat pada `error_message`.
+- **Video:** berkas hasil Gemini Omni diproksi lewat `/api/content/[id]/video/file` sehingga API key tidak sampai ke browser.
 - **Graceful Fallback:** Jika API kanal produksi, kunci `GEMINI_API_KEY`, atau layanan `/scraper` belum aktif, sistem menyediakan fallback deterministik/simulasi yang **berlabel jelas** di UI.
 
 ---
@@ -376,10 +396,15 @@ Skema di `lib/validations/<domain>.ts` menjadi kontrak tunggal untuk:
 | `SCRAPER_SERVICE_URL` | Next.js (`lib/scraper-client.ts`) | Base URL menuju layanan Python `/scraper` (opsional; fallback ke safe scraper lokal Next.js jika belum diisi) |
 | `SCRAPER_INTERNAL_SECRET` | Next.js & `/scraper` | Secret autentikasi antar-service (`X-Internal-Secret`) |
 | `OAUTH_ENCRYPTION_KEY` | Next.js | Kunci 32-byte (64 hex) untuk enkripsi AES-256-GCM token OAuth |
+| `GEMINI_MODEL`, `GEMINI_IMAGE_MODEL` | Next.js | Opsional; bawaan ada di `lib/env.ts` |
+| `GEMINI_VIDEO_MODEL`, `VIDEO_DAILY_LIMIT` | Next.js | Opsional; tanpa model video, Studio menyusun storyboard |
+| `X_CLIENT_ID`, `X_CLIENT_SECRET` | Next.js | Opsional; tanpa keduanya kanal X disimulasikan |
+| `CRON_SECRET` | Next.js | Bearer token `/api/cron/tick` |
+| `DB_DRIVER` | Next.js | Opsional; paksa driver `neon` atau `pg` |
 | `NEXT_PUBLIC_APP_URL` | Next.js | URL publik aplikasi (callback OAuth & tautan berkode `/r/[code]`) |
-| `LINKEDIN_*`, `META_*`, `GOOGLE_*`, `WHATSAPP_*`, `EMAIL_*` | Next.js | Kredensial OAuth 2.0 produksi dan secret verifikasi webhook (opsional untuk demo) |
+| `LINKEDIN_*`, `META_*`, `GOOGLE_*`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, `EMAIL_WEBHOOK_SECRET` | Next.js | Kredensial OAuth 2.0 produksi dan secret verifikasi webhook (opsional untuk demo) |
 
 ### Topologi Deployment
 - **Vercel (Root Monorepo):** Menjalankan seluruh **Next.js 16** (UI + Core Services + AI Agents yang memanggil Gemini API langsung), terhubung ke **Neon Serverless PostgreSQL** dan **Upstash Redis Serverless**.
-- **Railway atau Render (Subdirektori `/scraper`):** Menjalankan 1 proses ringan **Python FastAPI** khusus untuk *safe web scraping* (`uvicorn app.main:app`) saat dipanggil oleh Lead Finder atau impor URL Brand Hub.
+- **Vercel project kedua, Railway, atau Render (Subdirektori `/scraper`):** Menjalankan 1 proses ringan **Python FastAPI** khusus untuk *safe web scraping* (`uvicorn app.main:app`) saat dipanggil oleh Lead Finder atau impor URL Brand Hub.
 - **Neon:** Branch `main` untuk produksi/demo publik dan branch `dev` untuk pengembangan lokal.
