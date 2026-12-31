@@ -96,15 +96,24 @@ export async function GET(
   const startedAt = Date.now();
   let tokenPayload: TokenExchangeResponse;
   try {
+    const { codeVerifier } = verifiedState.payload;
     const tokenResponse = await fetch(config.tokenUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        ...(config.basicAuth
+          ? {
+              Authorization: `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString("base64")}`,
+            }
+          : {}),
+      },
       body: new URLSearchParams({
         grant_type: "authorization_code",
         code,
         redirect_uri: config.redirectUri,
         client_id: config.clientId,
-        client_secret: config.clientSecret,
+        ...(config.basicAuth ? {} : { client_secret: config.clientSecret }),
+        ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
       }),
       signal: AbortSignal.timeout(10_000),
     });

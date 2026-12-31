@@ -217,7 +217,7 @@ export function evaluateBrandConsistency(
 
 export function buildChannelCopyTemplates(
   brand: AccessibleBrand,
-  facts: BrandFactRecord[]
+  facts: Array<Pick<BrandFactRecord, "category" | "value">>
 ): ChannelCopyTemplate[] {
   const channels =
     brand.primaryChannels.length > 0
@@ -330,6 +330,35 @@ export function buildChannelCopyTemplates(
         "Cocok untuk bagian Tentang (About) pada halaman perusahaan LinkedIn.",
     };
   });
+}
+
+export interface WhatsappProfileFields {
+  about: string;
+  description: string;
+  email: string;
+  address: string;
+  websites: string[];
+}
+
+/** Brand Hub values cut to the WhatsApp Business profile limits. */
+export function buildWhatsappProfile(
+  brand: AccessibleBrand,
+  facts: Array<Pick<BrandFactRecord, "category" | "value">>
+): WhatsappProfileFields {
+  const [template] = buildChannelCopyTemplates(
+    { ...brand, primaryChannels: ["whatsapp"] },
+    facts
+  );
+  const email = brand.businessEmail?.trim() ?? "";
+  const website = brand.websiteUrl?.trim() ?? "";
+  return {
+    about: truncateText(brand.bio?.trim() || brand.name, 139),
+    description: truncateText(template.text, 512),
+    email: email.length <= 128 ? email : "",
+    address: truncateText(brand.location?.trim() ?? "", 256),
+    websites:
+      /^https?:\/\//i.test(website) && website.length <= 256 ? [website] : [],
+  };
 }
 
 export interface ProfileDifference {

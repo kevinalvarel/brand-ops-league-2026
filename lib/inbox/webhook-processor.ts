@@ -17,9 +17,11 @@ import {
   type InboxClassifierAgentResult,
 } from "@/lib/agents/inbox-classifier";
 import { findAttributionCode, linkLeadToAttribution } from "@/lib/attribution";
+import { cancelScheduledFollowUps } from "@/lib/follow-ups/follow-up-service";
 import { defaultGuardrails, type GuardrailEngine } from "@/lib/guardrails/policy";
 import { deliverMessage } from "@/lib/messaging/delivery";
 import { isOptOutRequest } from "@/lib/messaging/opt-out";
+import { getActiveRules } from "@/lib/rules/corrections";
 import { ConflictError, NotFoundError } from "@/lib/server/errors";
 import { isGroundedText } from "@/lib/validations/content";
 import {
@@ -131,6 +133,7 @@ export class InboundWebhookProcessor {
           toneOfVoice: brandRow.toneOfVoice,
           facts,
           presetTier: "auto",
+          rules: await getActiveRules(brandRow.id),
         });
 
     const outbox: string[] = [];
@@ -243,6 +246,8 @@ export class InboundWebhookProcessor {
         idempotencyKey: inboundIdempotencyKey,
         createdAt: input.inboundAt,
       });
+
+      await cancelScheduledFollowUps(tx, conv.id, "Pelanggan sudah membalas.");
 
       let actionTaken = "logged_only";
 

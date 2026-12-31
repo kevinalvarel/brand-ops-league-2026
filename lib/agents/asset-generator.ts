@@ -38,6 +38,7 @@ export interface CaptionVariationsInput {
   currentCaption: string;
   facts: StudioFactRef[];
   angle?: string;
+  rules?: string[];
 }
 
 export interface CaptionVariationsResult {
@@ -84,9 +85,12 @@ export class CaptionVariationAgent extends BaseAgent<
         `Kanal: ${input.channel}`,
         `Gaya bahasa: ${input.toneOfVoice ?? "Lugas, berbasis data, ramah B2B"}`,
         `Arahan tambahan: ${input.angle?.trim() || "Tampilkan sudut pandang edukatif, efisiensi operasional, dan ajakan konsultasi"}`,
+        this.serializeRules(input.rules ?? []),
         `Caption saat ini:\n${this.gemini.wrapUntrustedInput("current_caption", input.currentCaption)}`,
         `Fakta resmi brand_facts:\n${this.serializeFacts(input.facts)}`,
-      ].join("\n\n"),
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       schema: aiCaptionVariationsSchema,
       timeoutMs: 12_000,
       temperature: 0.4,

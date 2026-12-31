@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ChannelProfilesCard } from "@/components/features/channel-profiles-card";
+import { WhatsappProfileCard } from "@/components/features/whatsapp-profile-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -194,6 +195,11 @@ export function BrandHubConsistencyView({
           </CardContent>
         </Card>
       </div>
+
+      {brand.primaryChannels.length === 0 ||
+      brand.primaryChannels.includes("whatsapp") ? (
+        <WhatsappProfileCard key={`wa-${brand.id}`} />
+      ) : null}
 
       <ChannelProfilesCard brand={brand} key={brand.id} />
     </div>

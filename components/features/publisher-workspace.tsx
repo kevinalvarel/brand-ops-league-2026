@@ -179,8 +179,8 @@ export function PublisherWorkspace({
           ? "Idempotency guard aktif: draf ini sudah pernah diterbitkan, tidak ada unggahan ganda."
           : mode === "schedule"
             ? "Konten dijadwalkan. Sistem menerbitkannya saat waktunya tiba."
-            : isLive
-              ? "Konten diterbitkan ke LinkedIn beserta tautan atribusi."
+            : isLive && activeDraft
+              ? `Konten diterbitkan ke ${getChannelDisplayLabel(activeDraft.channel)} beserta tautan atribusi.`
               : "Konten ditandai terbit dalam mode simulasi beserta tautan atribusi."
       );
       router.refresh();
@@ -265,8 +265,9 @@ export function PublisherWorkspace({
           Publisher ({brandName})
         </h2>
         <p className="text-muted-foreground text-sm">
-          Hanya draf yang sudah disetujui yang bisa terbit. LinkedIn memposting
-          sungguhan bila akunnya tersambung di Pengaturan. Kanal lain disimulasikan.
+          Hanya draf yang sudah disetujui yang bisa terbit. LinkedIn dan X
+          memposting sungguhan bila akunnya tersambung lewat OAuth di
+          Pengaturan. Kanal lain disimulasikan.
         </p>
       </div>
 
@@ -491,7 +492,7 @@ export function PublisherWorkspace({
                               : activeDraft.status === "published"
                                 ? "Terbit (Idempoten)"
                                 : isLive
-                                  ? "Terbitkan ke LinkedIn"
+                                  ? `Terbitkan ke ${getChannelDisplayLabel(activeDraft.channel)}`
                                   : "Terbitkan (Simulasi)"}
                           </span>
                         </Button>

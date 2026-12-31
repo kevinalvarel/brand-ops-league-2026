@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { InboxWorkspace } from "@/components/features/inbox-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
+import { sendDueFollowUpsAfterResponse } from "@/lib/follow-ups/follow-up-service";
 import { getInboxThreadsForBrand } from "@/lib/inbox/queries";
 
 function InboxSkeleton() {
@@ -29,6 +30,7 @@ async function InboxContent() {
     );
   }
 
+  sendDueFollowUpsAfterResponse(activeBrand.id);
   const threads = await getInboxThreadsForBrand(activeBrand.id);
 
   return (

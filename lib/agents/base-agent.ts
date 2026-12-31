@@ -89,6 +89,12 @@ export abstract class BaseAgent<
       .filter((fact): fact is TFact => Boolean(fact));
   }
 
+  protected serializeRules(rules: string[]): string {
+    return rules.length
+      ? `Aturan brand yang sudah disetujui pemilik, wajib diikuti:\n${JSON.stringify(rules)}`
+      : "";
+  }
+
   protected serializeFacts(
     facts: AgentFactRef[],
     includeVersion = false,

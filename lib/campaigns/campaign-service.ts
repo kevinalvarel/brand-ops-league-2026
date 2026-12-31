@@ -20,6 +20,7 @@ import {
   type CampaignItem,
 } from "@/lib/campaigns/queries";
 import { replaceDraftClaimLinks } from "@/lib/claims/draft-claims";
+import { getActiveRules } from "@/lib/rules/corrections";
 import {
   BadRequestError,
   ConflictError,
@@ -76,6 +77,7 @@ export class CampaignService {
         toneOfVoice: brand.toneOfVoice,
       },
       facts,
+      rules: await getActiveRules(brand.id),
     });
     const plan = agentOutcome.plan;
 

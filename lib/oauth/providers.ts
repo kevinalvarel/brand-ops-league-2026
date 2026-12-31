@@ -1,10 +1,16 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 
 export const OAUTH_FLOW_PROVIDERS = [
   "linkedin",
   "instagram",
   "google",
   "whatsapp",
+  "x",
 ] as const;
 
 export type OAuthFlowProvider = (typeof OAUTH_FLOW_PROVIDERS)[number];
@@ -21,6 +27,9 @@ export interface OAuthProviderConfig {
   clientSecret: string | null;
   redirectUri: string;
   extraAuthParams?: Record<string, string>;
+  pkce?: boolean;
+  /** Client credentials go in a Basic header instead of the form body. */
+  basicAuth?: boolean;
 }
 
 export interface SignedOAuthStatePayload {
@@ -29,6 +38,7 @@ export interface SignedOAuthStatePayload {
   brandId: string;
   sessionId: string;
   exp: number;
+  codeVerifier?: string;
 }
 
 interface ProviderDefinition {
@@ -39,6 +49,8 @@ interface ProviderDefinition {
   clientIdEnv: string;
   clientSecretEnv: string;
   extraAuthParams?: Record<string, string>;
+  pkce?: boolean;
+  basicAuth?: boolean;
 }
 
 const PROVIDER_REGISTRY: Record<OAuthFlowProvider, ProviderDefinition> = {
@@ -78,6 +90,16 @@ const PROVIDER_REGISTRY: Record<OAuthFlowProvider, ProviderDefinition> = {
     clientIdEnv: "META_APP_ID",
     clientSecretEnv: "META_APP_SECRET",
   },
+  x: {
+    label: "X (Twitter)",
+    authorizeUrl: "https://x.com/i/oauth2/authorize",
+    tokenUrl: "https://api.x.com/2/oauth2/token",
+    scopes: ["tweet.read", "tweet.write", "users.read", "offline.access"],
+    clientIdEnv: "X_CLIENT_ID",
+    clientSecretEnv: "X_CLIENT_SECRET",
+    pkce: true,
+    basicAuth: true,
+  },
 };
 
 /**
@@ -106,14 +128,21 @@ export class OAuthProviderRegistry {
       clientSecret: env[def.clientSecretEnv]?.trim() || null,
       redirectUri: `${baseUrl}/api/publish/oauth/${provider}/callback`,
       extraAuthParams: def.extraAuthParams,
+      pkce: def.pkce,
+      basicAuth: def.basicAuth,
     };
   }
 
   public static buildAuthorizationUrl(
     config: OAuthProviderConfig,
     state: string,
+    codeChallenge?: string,
   ): string {
     const url = new URL(config.authorizeUrl);
+    if (codeChallenge) {
+      url.searchParams.set("code_challenge", codeChallenge);
+      url.searchParams.set("code_challenge_method", "S256");
+    }
     url.searchParams.set("response_type", "code");
     url.searchParams.set("client_id", config.clientId ?? "");
     url.searchParams.set("redirect_uri", config.redirectUri);
@@ -140,6 +169,7 @@ export class SignedOAuthStateManager {
     sessionId: string;
     signingSecret: string;
     ttlMs?: number;
+    codeVerifier?: string;
   }): { state: string; cookieValue: string } {
     const state = randomBytes(24).toString("base64url");
     const payload: SignedOAuthStatePayload = {
@@ -148,6 +178,7 @@ export class SignedOAuthStateManager {
       brandId: params.brandId,
       sessionId: params.sessionId,
       exp: Date.now() + (params.ttlMs ?? 10 * 60 * 1000),
+      ...(params.codeVerifier ? { codeVerifier: params.codeVerifier } : {}),
     };
     const encodedPayload = Buffer.from(
       JSON.stringify(payload),
@@ -241,8 +272,20 @@ export function getOAuthProviderConfig(
 export function buildAuthorizationUrl(
   config: OAuthProviderConfig,
   state: string,
+  codeChallenge?: string,
 ): string {
-  return OAuthProviderRegistry.buildAuthorizationUrl(config, state);
+  return OAuthProviderRegistry.buildAuthorizationUrl(
+    config,
+    state,
+    codeChallenge,
+  );
+}
+
+/** RFC 7636 S256 pair. The verifier stays in the signed, httpOnly state cookie. */
+export function createPkcePair(): { verifier: string; challenge: string } {
+  const verifier = randomBytes(32).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  return { verifier, challenge };
 }
 
 export function createSignedOAuthState(params: {
@@ -251,6 +294,7 @@ export function createSignedOAuthState(params: {
   sessionId: string;
   signingSecret: string;
   ttlMs?: number;
+  codeVerifier?: string;
 }): { state: string; cookieValue: string } {
   return SignedOAuthStateManager.create(params);
 }

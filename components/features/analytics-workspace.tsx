@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
+import { ContentIdeasPanel } from "@/components/features/content-ideas-panel";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -648,6 +649,7 @@ export function AnalyticsWorkspace({
               </Card>
             ))}
           </div>
+          <ContentIdeasPanel />
         </TabsContent>
       </Tabs>
     </div>

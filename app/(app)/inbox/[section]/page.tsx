@@ -7,6 +7,7 @@ import {
 } from "@/components/features/inbox-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
+import { sendDueFollowUpsAfterResponse } from "@/lib/follow-ups/follow-up-service";
 import { getInboxThreadsForBrand } from "@/lib/inbox/queries";
 
 const SECTION_FILTER_MAP: Record<string, InboxFilterTab> = {
@@ -50,6 +51,7 @@ async function InboxSectionContent({
     );
   }
 
+  sendDueFollowUpsAfterResponse(activeBrand.id);
   const threads = await getInboxThreadsForBrand(activeBrand.id);
 
   return (

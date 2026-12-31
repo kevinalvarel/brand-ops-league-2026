@@ -1,3 +1,5 @@
+import type { WhatsappProfileFields } from "@/lib/brand-hub/consistency";
+
 export interface SendResult {
   ok: boolean;
   externalId?: string;
@@ -28,7 +30,7 @@ async function postJson(
         typeof data?.error === "object" ? data.error.message : data?.message;
       return {
         ok: false,
-        error: `${service} menolak pesan (HTTP ${response.status})${detail ? `: ${detail.slice(0, 200)}` : ""}.`,
+        error: `${service} menolak permintaan (HTTP ${response.status})${detail ? `: ${detail.slice(0, 200)}` : ""}.`,
       };
     }
     return { ok: true, data };
@@ -66,6 +68,63 @@ export async function sendWhatsapp(params: {
   if (!result.ok) return result;
   const data = result.data as { messages?: Array<{ id?: string }> } | null;
   return { ok: true, externalId: data?.messages?.[0]?.id };
+}
+
+export async function getWhatsappProfile(params: {
+  phoneNumberId: string;
+  accessToken: string;
+}): Promise<
+  { ok: true; profile: WhatsappProfileFields } | { ok: false; error: string }
+> {
+  try {
+    const response = await fetch(
+      `${GRAPH_URL}/${encodeURIComponent(params.phoneNumberId)}/whatsapp_business_profile?fields=about,address,description,email,websites`,
+      {
+        headers: { Authorization: `Bearer ${params.accessToken}` },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    const json = (await response.json().catch(() => null)) as {
+      data?: Array<Partial<WhatsappProfileFields>>;
+    } | null;
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: `Profil WhatsApp tidak bisa dibaca (HTTP ${response.status}).`,
+      };
+    }
+    const profile = json?.data?.[0] ?? {};
+    return {
+      ok: true,
+      profile: {
+        about: profile.about ?? "",
+        description: profile.description ?? "",
+        email: profile.email ?? "",
+        address: profile.address ?? "",
+        websites: profile.websites ?? [],
+      },
+    };
+  } catch {
+    return { ok: false, error: "Koneksi ke WhatsApp gagal. Coba lagi." };
+  }
+}
+
+/** Empty fields are left out so they do not overwrite what the profile already has. */
+export async function updateWhatsappProfile(params: {
+  phoneNumberId: string;
+  accessToken: string;
+  profile: WhatsappProfileFields;
+}): Promise<SendResult> {
+  const fields = Object.fromEntries(
+    Object.entries(params.profile).filter(([, value]) => value.length > 0),
+  );
+  const result = await postJson(
+    `${GRAPH_URL}/${encodeURIComponent(params.phoneNumberId)}/whatsapp_business_profile`,
+    { Authorization: `Bearer ${params.accessToken}` },
+    { messaging_product: "whatsapp", ...fields },
+    "WhatsApp",
+  );
+  return result.ok ? { ok: true } : result;
 }
 
 export async function sendEmail(params: {

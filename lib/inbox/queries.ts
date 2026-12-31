@@ -8,6 +8,7 @@ import {
   attributionLinks,
   brandFacts,
   conversations,
+  followUps,
   leads,
   messages,
 } from "@/db/schema";
@@ -40,6 +41,14 @@ export interface InboxPendingDraft {
   createdAt: string;
 }
 
+export interface InboxFollowUp {
+  id: string;
+  body: string;
+  sendAt: string;
+  status: "scheduled" | "sending" | "sent" | "cancelled" | "failed";
+  note: string | null;
+}
+
 export interface InboxThreadItem {
   id: string;
   channel: "whatsapp" | "email" | "linkedin" | "instagram" | "x";
@@ -56,7 +65,16 @@ export interface InboxThreadItem {
   previewText: string;
   messages: InboxMessageItem[];
   pendingDraft: InboxPendingDraft | null;
+  followUps: InboxFollowUp[];
 }
+
+const toFollowUp = (row: typeof followUps.$inferSelect): InboxFollowUp => ({
+  id: row.id,
+  body: row.body,
+  sendAt: row.sendAt.toISOString(),
+  status: row.status,
+  note: row.note,
+});
 
 function buildPendingDraft(
   approval: {
@@ -140,6 +158,7 @@ function buildThreadItem(params: {
   attributionCode: string | null;
   threadMessages: InboxMessageItem[];
   pendingDraft: InboxPendingDraft | null;
+  followUpRows: Array<typeof followUps.$inferSelect>;
 }): InboxThreadItem {
   const { conv, lead, attributionCode, threadMessages, pendingDraft } = params;
   const latestInbound = [...threadMessages]
@@ -174,6 +193,9 @@ function buildThreadItem(params: {
       "Belum ada isi pesan dalam percakapan ini.",
     messages: threadMessages,
     pendingDraft,
+    followUps: params.followUpRows
+      .filter((row) => row.conversationId === conv.id)
+      .map(toFollowUp),
   };
 }
 
@@ -182,8 +204,15 @@ export async function getInboxThreadsForBrand(
 ): Promise<InboxThreadItem[]> {
   const db = getDb();
 
-  const [convRows, leadRows, attrRows, msgRows, factRows, approvalRows] =
-    await Promise.all([
+  const [
+    convRows,
+    leadRows,
+    attrRows,
+    msgRows,
+    factRows,
+    approvalRows,
+    followUpRows,
+  ] = await Promise.all([
       db
         .select()
         .from(conversations)
@@ -235,6 +264,11 @@ export async function getInboxThreadsForBrand(
           ),
         )
         .orderBy(desc(approvalRequests.createdAt)),
+      db
+        .select()
+        .from(followUps)
+        .where(eq(followUps.brandId, brandId))
+        .orderBy(desc(followUps.sendAt)),
     ]);
 
   const leadMap = new Map(leadRows.map((l) => [l.id, l]));
@@ -268,6 +302,7 @@ export async function getInboxThreadsForBrand(
       attributionCode: attr?.code ?? null,
       threadMessages: messagesByConv.get(conv.id) ?? [],
       pendingDraft: pendingDraftByConv.get(conv.id) ?? null,
+      followUpRows,
     });
   });
 }
@@ -278,7 +313,8 @@ export async function getInboxThreadById(
 ): Promise<InboxThreadItem | null> {
   const db = getDb();
 
-  const [[conv], msgRows, factRows, approvalRows] = await Promise.all([
+  const [[conv], msgRows, factRows, approvalRows, followUpRows] =
+    await Promise.all([
     db
       .select()
       .from(conversations)
@@ -323,6 +359,16 @@ export async function getInboxThreadById(
         ),
       )
       .orderBy(desc(approvalRequests.createdAt)),
+    db
+      .select()
+      .from(followUps)
+      .where(
+        and(
+          eq(followUps.conversationId, conversationId),
+          eq(followUps.brandId, brandId),
+        ),
+      )
+      .orderBy(desc(followUps.sendAt)),
   ]);
 
   if (!conv) {
@@ -368,5 +414,6 @@ export async function getInboxThreadById(
     attributionCode: attr?.code ?? null,
     threadMessages: msgRows.map((m) => mapMessageRow(m, factMap)),
     pendingDraft,
+    followUpRows,
   });
 }

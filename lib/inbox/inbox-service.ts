@@ -17,12 +17,18 @@ import {
   type InboxClassifierAgent,
 } from "@/lib/agents/inbox-classifier";
 import { findAttributionCode, linkLeadToAttribution } from "@/lib/attribution";
+import {
+  cancelFollowUp,
+  cancelScheduledFollowUps,
+  scheduleFollowUp,
+} from "@/lib/follow-ups/follow-up-service";
 import type { AccessibleBrand, SessionContext } from "@/lib/auth/types";
 import { defaultGuardrails, type GuardrailEngine } from "@/lib/guardrails/policy";
 import { getInboxThreadById, type InboxThreadItem } from "@/lib/inbox/queries";
 import { deliverMessage } from "@/lib/messaging/delivery";
 import { assertMessageClaims } from "@/lib/messaging/message-claims";
 import { isOptOutRequest } from "@/lib/messaging/opt-out";
+import { getActiveRules, recordCorrection } from "@/lib/rules/corrections";
 import { isGroundedText } from "@/lib/validations/content";
 import {
   BadRequestError,
@@ -87,6 +93,7 @@ export class InboxService {
       toneOfVoice: brand.toneOfVoice,
       facts: factRows,
       presetTier: input.presetTier,
+      rules: await getActiveRules(brand.id),
     });
     const now = new Date();
     const citedFactIds = classification.citedFacts.map((f) => f.id);
@@ -293,6 +300,19 @@ export class InboxService {
           startedAt,
         });
         break;
+      case "schedule_follow_up":
+        await scheduleFollowUp({
+          brandId,
+          conversation,
+          body: input.body!,
+          sendAt: new Date(input.sendAt!),
+          templateName: input.templateName,
+          endorseClaims: input.endorseClaims,
+        });
+        break;
+      case "cancel_follow_up":
+        await cancelFollowUp(brandId, input.followUpId!);
+        break;
     }
 
     return getInboxThreadById(brandId, conversation.id);
@@ -409,6 +429,12 @@ export class InboxService {
         .set({ updatedAt: params.now })
         .where(eq(conversations.id, params.conversation.id));
 
+      await recordCorrection(tx, params.brandId, {
+        source: "inbox",
+        before: payload.body,
+        after: finalBody,
+      });
+
       await this.tracer.record(
         {
           brandId: params.brandId,
@@ -471,6 +497,12 @@ export class InboxService {
           },
         })
         .where(eq(approvalRequests.id, approval.id));
+
+      await recordCorrection(tx, params.brandId, {
+        source: "inbox",
+        before: typeof payload.body === "string" ? payload.body : undefined,
+        after: params.input.body!,
+      });
 
       await this.tracer.record(
         {
@@ -536,6 +568,14 @@ export class InboxService {
           updatedAt: params.now,
         })
         .where(eq(conversations.id, params.conversation.id));
+
+      if (nextOptOut) {
+        await cancelScheduledFollowUps(
+          tx,
+          params.conversation.id,
+          "Kontak memilih opt-out.",
+        );
+      }
 
       await this.tracer.record(
         {

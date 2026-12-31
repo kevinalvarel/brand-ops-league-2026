@@ -8,6 +8,7 @@ import {
 export const CONTENT_CHANNELS = [
   { value: "linkedin", label: "LinkedIn (OAuth)" },
   { value: "instagram", label: "Instagram Graph" },
+  { value: "x", label: "X (Twitter)" },
   { value: "email", label: "Email (Google OAuth)" },
   { value: "whatsapp", label: "WhatsApp Business (Meta OAuth)" },
 ] as const;
@@ -19,6 +20,30 @@ export const CONTENT_CHANNEL_VALUES = [
   "whatsapp",
   "email",
 ] as const;
+
+// Published platform limits for a single post or message.
+export const CHANNEL_CHARACTER_LIMITS: Record<string, number> = {
+  linkedin: 3000,
+  instagram: 2200,
+  x: 280,
+  whatsapp: 4096,
+};
+
+export const REVIEW_CATEGORIES = [
+  "gaya_bahasa",
+  "klaim_berisiko",
+  "format_kanal",
+  "keberatan_pembeli",
+] as const;
+
+export interface ReviewSuggestion {
+  id: string;
+  category: (typeof REVIEW_CATEGORIES)[number];
+  issue: string;
+  suggestion: string;
+  find: string | null;
+  replacement: string | null;
+}
 
 export const DRAFT_STATUS_VALUES = [
   "draft",
@@ -66,6 +91,36 @@ export const mediaJobSchema = z.object({
     .max(400, "Arahan visual maksimal 400 karakter.")
     .optional(),
 });
+
+export const videoRequestSchema = z.object({
+  brief: z
+    .string()
+    .trim()
+    .max(400, "Arahan visual maksimal 400 karakter.")
+    .optional(),
+  aspectRatio: z.enum(["16:9", "9:16"]).default("16:9"),
+});
+
+export const draftReviewSchema = z.object({
+  channel: z.enum(CONTENT_CHANNEL_VALUES),
+  caption: z
+    .string()
+    .trim()
+    .min(10, "Caption minimal 10 karakter.")
+    .max(2200, "Caption maksimal 2200 karakter."),
+});
+
+/** Applies the suggestions the user picked. Advice without a replacement is skipped. */
+export function applySuggestions(
+  caption: string,
+  chosen: ReviewSuggestion[],
+): string {
+  return chosen.reduce((text, { find, replacement }) => {
+    if (replacement === null) return text;
+    if (find === null) return `${text.trimEnd()}\n\n${replacement}`;
+    return text.replace(find, () => replacement);
+  }, caption);
+}
 
 export interface StudioFactRef {
   id: string;
@@ -246,9 +301,6 @@ export function highlightCaptionSegments(
 }
 
 export function getChannelDisplayLabel(channel: string): string {
-  if (channel === "x") {
-    return "X (Twitter)";
-  }
   return (
     CONTENT_CHANNELS.find((item) => item.value === channel)?.label ?? channel
   );

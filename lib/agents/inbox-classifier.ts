@@ -23,6 +23,7 @@ export interface InboxClassifierInput {
   toneOfVoice?: string | null;
   facts: BrandFactSummary[];
   presetTier?: "auto" | "aman" | "sensitif" | "berisiko";
+  rules?: string[];
 }
 
 export interface InboxClassifierAgentResult extends ClassifiedInboundResult {
@@ -118,9 +119,12 @@ export class InboxClassifierAgent extends BaseAgent<
         `Brand: ${input.brandName ?? "BrandOps B2B"}`,
         `Kanal: ${input.channel}`,
         `Gaya bahasa: ${input.toneOfVoice ?? "Lugas, berbasis data operasional, ramah bisnis B2B"}`,
+        this.serializeRules(input.rules ?? []),
         `Pesan masuk pelanggan:\n${this.gemini.wrapUntrustedInput("inbound_message", input.messageText)}`,
         `Daftar brand_facts resmi:\n${this.serializeFacts(input.facts)}`,
-      ].join("\n\n"),
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       schema: aiInboxClassificationSchema,
       timeoutMs: 10_000,
       temperature: 0.1,

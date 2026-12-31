@@ -31,6 +31,7 @@ export interface CampaignPlanAgentInput {
     toneOfVoice?: string | null;
   };
   facts: PlannerFactInput[];
+  rules?: string[];
 }
 
 export interface CampaignPlanAgentResult {
@@ -68,9 +69,12 @@ export class CampaignPlannerAgent extends BaseAgent<
         `Durasi kampanye: ${durationDays} hari`,
         `Target industri: ${input.brief.targetIndustry}`,
         `Kanal dipilih: ${input.brief.channels.join(", ")}`,
+        this.serializeRules(input.rules ?? []),
         `Instruksi pengguna:\n${this.gemini.wrapUntrustedInput("campaign_prompt", input.brief.prompt)}`,
         `Daftar brand_facts resmi (JSON):\n${this.serializeFacts(input.facts, true)}`,
-      ].join("\n\n"),
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       schema: aiCampaignPlanOutputSchema,
       timeoutMs: 12_000,
       temperature: 0.25,

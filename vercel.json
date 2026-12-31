@@ -26,6 +26,30 @@
     },
     "app/api/brands/extract-url/route.ts": {
       "maxDuration": 30
+    },
+    "app/api/content/review/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/content/[id]/video/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/content/[id]/video/file/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/analytics/ideas/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/brand-rules/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/leads/discover/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/inbox/[id]/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/channels/whatsapp-profile/route.ts": {
+      "maxDuration": 30
     }
   }
 }

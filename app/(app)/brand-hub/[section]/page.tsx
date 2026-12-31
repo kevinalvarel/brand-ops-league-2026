@@ -7,6 +7,7 @@ import { BrandHubConsistencyView } from "@/components/features/brand-hub-consist
 import { BrandHubFactsView } from "@/components/features/brand-hub-facts-view";
 import { BrandHubNav } from "@/components/features/brand-hub-nav";
 import { BrandHubProfileView } from "@/components/features/brand-hub-profile-view";
+import { BrandRulesView } from "@/components/features/brand-rules-view";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +22,7 @@ import { getDb } from "@/db";
 import { brandFacts, draftFactLinks } from "@/db/schema";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
 import type { BrandFactRecord } from "@/lib/brand-hub/consistency";
+import { listCorrections, listRules } from "@/lib/rules/corrections";
 
 function BrandHubSkeleton() {
   return (
@@ -41,7 +43,8 @@ async function BrandHubSectionContent({
   if (
     section !== "profile" &&
     section !== "facts" &&
-    section !== "consistency"
+    section !== "consistency" &&
+    section !== "rules"
   ) {
     notFound();
   }
@@ -116,6 +119,14 @@ async function BrandHubSectionContent({
     linkedDraftCount: countMap.get(row.id) ?? 0,
   }));
 
+  const [rules, corrections] =
+    section === "rules"
+      ? await Promise.all([
+          listRules(activeBrand.id),
+          listCorrections(activeBrand.id),
+        ])
+      : [[], []];
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
       <BrandHubNav
@@ -141,6 +152,14 @@ async function BrandHubSectionContent({
 
       {section === "consistency" ? (
         <BrandHubConsistencyView brand={activeBrand} facts={facts} />
+      ) : null}
+
+      {section === "rules" ? (
+        <BrandRulesView
+          correctionCount={corrections.length}
+          initialRules={rules}
+          key={activeBrand.id}
+        />
       ) : null}
     </div>
   );

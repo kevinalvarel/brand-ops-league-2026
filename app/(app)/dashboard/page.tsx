@@ -2,6 +2,7 @@ import { asc, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DailyBriefCard } from "@/components/features/daily-brief-card";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import {
   leads,
 } from "@/db/schema";
 import { getOptionalSession } from "@/lib/auth/session";
+import { getDailyBrief } from "@/lib/dashboard/daily-brief";
 import {
   getChannelLabel,
   getCompanySizeLabel,
@@ -87,8 +89,15 @@ async function DashboardContent() {
   }
 
   const db = getDb();
-  const [facts, drafts, leadRows, conversationRows, pendingApprovals, traces] =
-    await Promise.all([
+  const [
+    facts,
+    drafts,
+    leadRows,
+    conversationRows,
+    pendingApprovals,
+    traces,
+    brief,
+  ] = await Promise.all([
       db
         .select({
           id: brandFacts.id,
@@ -144,6 +153,11 @@ async function DashboardContent() {
         .where(eq(executionTraces.brandId, activeBrand.id))
         .orderBy(desc(executionTraces.createdAt))
         .limit(5),
+      getDailyBrief({
+        brandId: activeBrand.id,
+        isGuest: session.isGuest,
+        sessionId: session.sessionId,
+      }),
     ]);
 
   const waitingApprovalCount = pendingApprovals.filter(
@@ -231,6 +245,8 @@ async function DashboardContent() {
           </Button>
         </div>
       </section>
+
+      <DailyBriefCard brief={brief} isGuest={session.isGuest} />
 
       <section className="grid gap-6 lg:grid-cols-2">
         <Card>

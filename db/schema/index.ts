@@ -5,3 +5,4 @@ export * from "./content";
 export * from "./leads-inbox";
 export * from "./audit";
 
+export * from "./assist";

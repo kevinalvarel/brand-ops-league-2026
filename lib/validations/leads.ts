@@ -40,6 +40,14 @@ export const scrapeLeadsSchema = z.object({
     .optional(),
 });
 
+export const discoverLeadsSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(5, "Jelaskan perusahaan yang dicari, minimal 5 karakter.")
+    .max(200, "Pencarian maksimal 200 karakter."),
+});
+
 export const generateOutreachSchema = z.object({
   action: z.literal("generate"),
   channel: z.enum(["email", "whatsapp"]),

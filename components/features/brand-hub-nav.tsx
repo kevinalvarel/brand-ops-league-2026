@@ -18,6 +18,7 @@ const BRAND_HUB_TABS = [
     label: "Cek konsistensi",
     href: "/brand-hub/consistency",
   },
+  { key: "rules", label: "Aturan tulisan", href: "/brand-hub/rules" },
 ] as const;
 
 export function BrandHubNav({
@@ -25,7 +26,7 @@ export function BrandHubNav({
   brand,
   factsCount,
 }: {
-  activeSection: "profile" | "facts" | "consistency";
+  activeSection: "profile" | "facts" | "consistency" | "rules";
   brand: AccessibleBrand;
   factsCount: number;
 }) {

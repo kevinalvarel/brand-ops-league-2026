@@ -14,6 +14,7 @@ import {
 import { defaultTokenCipher, type TokenCipher } from "@/lib/crypto";
 import { getServerEnv } from "@/lib/env";
 import { defaultGuardrails, type GuardrailEngine } from "@/lib/guardrails/policy";
+import { getOAuthProviderConfig } from "@/lib/oauth/providers";
 import {
   defaultLinkedInPublisher,
   type LinkedInChannelPublisher,
@@ -24,6 +25,7 @@ import {
   type PublisherJobItem,
   type LiveChannel,
 } from "@/lib/publisher/queries";
+import { publishToX, refreshXToken } from "@/lib/publisher/x-client";
 import {
   BadGatewayError,
   BadRequestError,
@@ -53,12 +55,15 @@ interface ChannelDispatchResult {
   status: "published" | "failed";
   externalPostId: string | null;
   errorMessage: string | null;
-  mode: "demo_simulation" | "linkedin_live";
+  mode: "demo_simulation" | "linkedin_live" | "x_live";
 }
+
+// Refresh a little early so the token does not expire mid-request.
+const REFRESH_MARGIN_MS = 60_000;
 
 /**
  * Coordinates idempotent content publishing, attribution link generation,
- * Crisis/Claim Lock verification, live LinkedIn dispatch, and exponential backoff retries.
+ * Crisis/Claim Lock verification, live LinkedIn and X dispatch, and exponential backoff retries.
  */
 export class PublisherService {
   constructor(
@@ -69,6 +74,69 @@ export class PublisherService {
     private readonly tracer: ExecutionTracer = defaultExecutionTracer,
   ) {}
 
+  private async latestToken(brandId: string, provider: LiveChannel) {
+    const [token] = await this.dbProvider()
+      .select({
+        id: oauthTokens.id,
+        encryptedAccessToken: oauthTokens.encryptedAccessToken,
+        encryptedRefreshToken: oauthTokens.encryptedRefreshToken,
+        expiresAt: oauthTokens.expiresAt,
+      })
+      .from(oauthTokens)
+      .where(
+        and(
+          eq(oauthTokens.brandId, brandId),
+          eq(oauthTokens.provider, provider),
+          isNull(oauthTokens.revokedAt),
+        ),
+      )
+      .orderBy(desc(oauthTokens.createdAt))
+      .limit(1);
+    return token?.encryptedAccessToken ? token : null;
+  }
+
+  /** X tokens last two hours; refreshing also rotates the refresh token. */
+  private async freshXAccessToken(
+    token: NonNullable<Awaited<ReturnType<PublisherService["latestToken"]>>>,
+  ): Promise<string | null> {
+    const accessToken = this.cipher.decrypt(token.encryptedAccessToken!);
+    const msLeft = token.expiresAt
+      ? token.expiresAt.getTime() - Date.now()
+      : Infinity;
+    if (msLeft > REFRESH_MARGIN_MS) {
+      return accessToken;
+    }
+    const { clientId, clientSecret } = getOAuthProviderConfig(
+      "x",
+      getServerEnv().appUrl,
+    );
+    const refreshed =
+      clientId && token.encryptedRefreshToken
+        ? await refreshXToken({
+            refreshToken: this.cipher.decrypt(token.encryptedRefreshToken),
+            clientId,
+            clientSecret,
+          })
+        : null;
+    if (!refreshed) return null;
+    await this.dbProvider()
+      .update(oauthTokens)
+      .set({
+        encryptedAccessToken: this.cipher.encrypt(refreshed.accessToken),
+        ...(refreshed.refreshToken
+          ? {
+              encryptedRefreshToken: this.cipher.encrypt(
+                refreshed.refreshToken,
+              ),
+            }
+          : {}),
+        expiresAt: refreshed.expiresAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(oauthTokens.id, token.id));
+    return refreshed.accessToken;
+  }
+
   private async dispatchLiveChannel(params: {
     brandId: string;
     channel: string;
@@ -76,47 +144,50 @@ export class PublisherService {
     mediaUrl: string | null;
     attributionCode: string | null;
   }): Promise<ChannelDispatchResult> {
-    if (params.channel !== "linkedin") {
-      return {
-        status: "published",
-        externalPostId: `sim-post-${randomBytes(4).toString("hex")}`,
-        errorMessage: null,
-        mode: "demo_simulation",
-      };
+    const simulated: ChannelDispatchResult = {
+      status: "published",
+      externalPostId: `sim-post-${randomBytes(4).toString("hex")}`,
+      errorMessage: null,
+      mode: "demo_simulation",
+    };
+    if (params.channel !== "linkedin" && params.channel !== "x") {
+      return simulated;
     }
 
-    const db = this.dbProvider();
-    const [realLinkedinToken] = await db
-      .select({
-        encryptedAccessToken: oauthTokens.encryptedAccessToken,
-      })
-      .from(oauthTokens)
-      .where(
-        and(
-          eq(oauthTokens.brandId, params.brandId),
-          eq(oauthTokens.provider, "linkedin"),
-          isNull(oauthTokens.revokedAt),
-        ),
-      )
-      .orderBy(desc(oauthTokens.createdAt))
-      .limit(1);
-
-    if (!realLinkedinToken?.encryptedAccessToken) {
-      return {
-        status: "published",
-        externalPostId: `sim-post-${randomBytes(4).toString("hex")}`,
-        errorMessage: null,
-        mode: "demo_simulation",
-      };
+    const token = await this.latestToken(params.brandId, params.channel);
+    if (!token) {
+      return simulated;
     }
 
-    const accessToken = this.cipher.decrypt(
-      realLinkedinToken.encryptedAccessToken,
-    );
     const { appUrl } = getServerEnv();
     const attributionUrl = params.attributionCode
       ? `${appUrl.replace(/\/+$/, "")}/r/${params.attributionCode}`
       : null;
+
+    if (params.channel === "x") {
+      const accessToken = await this.freshXAccessToken(token);
+      const result = accessToken
+        ? await publishToX({
+            accessToken,
+            caption: params.caption,
+            attributionUrl,
+          })
+        : {
+            ok: false,
+            errorMessage:
+              "Token X kedaluwarsa dan tidak bisa diperbarui. Sambungkan ulang akun X di Pengaturan.",
+          };
+      return {
+        status: result.ok ? "published" : "failed",
+        externalPostId: result.ok ? (result.externalPostId ?? null) : null,
+        errorMessage: result.ok
+          ? null
+          : (result.errorMessage ?? "Publikasi ke X gagal."),
+        mode: "x_live",
+      };
+    }
+
+    const accessToken = this.cipher.decrypt(token.encryptedAccessToken!);
 
     const liveResult = await this.linkedIn.publish({
       accessToken,
@@ -307,8 +378,7 @@ export class PublisherService {
     let jobStatus: "queued" | "published" | "failed" = "queued";
     let externalPostId: string | null = null;
     let errorMessage: string | null = null;
-    let publishMode: "demo_simulation" | "linkedin_live" | "scheduled" =
-      "scheduled";
+    let publishMode: ChannelDispatchResult["mode"] | "scheduled" = "scheduled";
 
     if (input.mode === "now") {
       const dispatch = await this.dispatchLiveChannel({

@@ -1,13 +1,8 @@
 import { cn } from "@/lib/utils";
-import { getChannelDisplayLabel } from "@/lib/validations/content";
-
-// Published platform limits for a single post or message.
-const CHARACTER_LIMITS: Record<string, number> = {
-  linkedin: 3000,
-  instagram: 2200,
-  x: 280,
-  whatsapp: 4096,
-};
+import {
+  CHANNEL_CHARACTER_LIMITS,
+  getChannelDisplayLabel,
+} from "@/lib/validations/content";
 
 /** Approximates how one draft reads on its channel: order of media, text, and limits. */
 export function ChannelPreview({
@@ -23,7 +18,7 @@ export function ChannelPreview({
   mediaUrl: string | null;
   attributionCode: string | null;
 }) {
-  const limit = CHARACTER_LIMITS[channel];
+  const limit = CHANNEL_CHARACTER_LIMITS[channel];
   const image = mediaUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import {
@@ -16,7 +16,8 @@ import type {
 } from "@/lib/validations/content";
 
 /** Channels that post for real. Every other channel is a labeled simulation. */
-export type LiveChannel = "linkedin";
+export const LIVE_CHANNELS = ["linkedin", "x"] as const;
+export type LiveChannel = (typeof LIVE_CHANNELS)[number];
 
 export interface PublisherDraftItem {
   id: string;
@@ -51,7 +52,7 @@ export async function getPublisherData(brandId: string): Promise<{
 }> {
   const db = getDb();
 
-  const [draftRows, jobRows, attrRows, linkedInTokens] = await Promise.all([
+  const [draftRows, jobRows, attrRows, liveTokens] = await Promise.all([
     db
       .select()
       .from(contentDrafts)
@@ -70,16 +71,15 @@ export async function getPublisherData(brandId: string): Promise<{
       .from(attributionLinks)
       .where(eq(attributionLinks.brandId, brandId)),
     db
-      .select({ id: oauthTokens.id })
+      .selectDistinct({ provider: oauthTokens.provider })
       .from(oauthTokens)
       .where(
         and(
           eq(oauthTokens.brandId, brandId),
-          eq(oauthTokens.provider, "linkedin"),
+          inArray(oauthTokens.provider, [...LIVE_CHANNELS]),
           isNull(oauthTokens.revokedAt),
         ),
-      )
-      .limit(1),
+      ),
   ]);
 
   const draftMap = new Map(draftRows.map((d) => [d.id, d]));
@@ -101,7 +101,9 @@ export async function getPublisherData(brandId: string): Promise<{
   }
 
   return {
-    liveChannels: linkedInTokens.length > 0 ? ["linkedin"] : [],
+    liveChannels: LIVE_CHANNELS.filter((channel) =>
+      liveTokens.some((row) => row.provider === channel),
+    ),
     drafts: draftRows.map((draft) => ({
       id: draft.id,
       channel: draft.channel,

@@ -20,6 +20,7 @@ import {
   defaultClaimCheckerAgent,
   type ClaimCheckerAgent,
 } from "@/lib/agents/claim-checker";
+import { defaultDraftReviewAgent } from "@/lib/agents/draft-reviewer";
 import type { AccessibleBrand } from "@/lib/auth/types";
 import { numericTokens, textContainsToken } from "@/lib/claims/claim-text";
 import {
@@ -32,6 +33,7 @@ import {
   getContentDraftById,
   type StudioDraftItem,
 } from "@/lib/content/queries";
+import { getActiveRules, recordCorrection } from "@/lib/rules/corrections";
 import { ConflictError, NotFoundError } from "@/lib/server/errors";
 import {
   defaultExecutionTracer,
@@ -220,6 +222,15 @@ export class ContentStudioService {
           updatedAt: new Date(),
         })
         .where(eq(contentDrafts.id, draftId));
+
+      // Only agent-planned drafts: edits to hand-written text are not corrections.
+      if (captionChanged && existing.campaignId) {
+        await recordCorrection(tx, brandId, {
+          source: "studio",
+          before: existing.caption,
+          after: caption,
+        });
+      }
 
       await this.tracer.record(
         {
@@ -579,6 +590,7 @@ export class ContentStudioService {
       currentCaption: draft.caption,
       facts,
       angle,
+      rules: await getActiveRules(brand.id),
     });
 
     await this.tracer.record({
@@ -603,6 +615,38 @@ export class ContentStudioService {
       mode: result.mode,
       model: result.model,
     };
+  }
+
+  /** Suggestions on the text in the editor. Nothing is changed until the user saves. */
+  public async reviewDraft(
+    brand: AccessibleBrand,
+    input: { caption: string; channel: string },
+  ) {
+    const startedAt = Date.now();
+    const [facts, rules] = await Promise.all([
+      loadStudioFacts(this.txDbProvider(), brand.id),
+      getActiveRules(brand.id),
+    ]);
+    const result = await defaultDraftReviewAgent.run({
+      ...input,
+      toneOfVoice: brand.toneOfVoice,
+      targetAudience: brand.targetAudience,
+      facts,
+      rules,
+    });
+    await this.tracer.record({
+      brandId: brand.id,
+      runPrefix: "review",
+      toolName: "review_draft",
+      inputJson: { channel: input.channel },
+      outputJson: {
+        suggestionCount: result.suggestions.length,
+        mode: result.mode,
+        model: result.model,
+      },
+      startedAtMs: startedAt,
+    });
+    return { suggestions: result.suggestions, mode: result.mode };
   }
 
   public async getMediaJobStatus(brandId: string, draftId: string) {

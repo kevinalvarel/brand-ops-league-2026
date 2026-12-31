@@ -18,6 +18,17 @@ import {
   publishJobStatusEnum,
 } from "./enums";
 
+export interface VideoJob {
+  id: string;
+  status: "processing" | "completed" | "failed" | "storyboard";
+  model: string;
+  aspectRatio: "16:9" | "9:16";
+  createdAt: string;
+  uri?: string;
+  storyboard?: string[];
+  error?: string;
+}
+
 export const campaigns = pgTable(
   "campaigns",
   {
@@ -48,6 +59,7 @@ export const contentDrafts = pgTable(
     caption: text("caption").notNull(),
     mediaJobId: text("media_job_id"),
     mediaUrl: text("media_url"),
+    videoJob: jsonb("video_job").$type<VideoJob>(),
     status: draftStatusEnum("status").default("draft").notNull(),
     claimStatus: claimStatusEnum("claim_status").default("tanpa_sumber").notNull(),
     approvalStatus: approvalStatusEnum("approval_status")

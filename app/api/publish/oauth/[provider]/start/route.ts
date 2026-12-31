@@ -9,6 +9,7 @@ import {
 import { getServerEnv } from "@/lib/env";
 import {
   buildAuthorizationUrl,
+  createPkcePair,
   createSignedOAuthState,
   getOAuthProviderConfig,
   isOAuthFlowProvider,
@@ -61,11 +62,13 @@ export async function GET(
     );
   }
 
+  const pkce = config.pkce ? createPkcePair() : null;
   const { state, cookieValue } = createSignedOAuthState({
     provider,
     brandId: activeBrand.id,
     sessionId: session.sessionId,
     signingSecret: env.oauthEncryptionKey,
+    codeVerifier: pkce?.verifier,
   });
 
   const cookieStore = await cookies();
@@ -77,7 +80,7 @@ export async function GET(
     maxAge: 600,
   });
 
-  const authorizeUrl = buildAuthorizationUrl(config, state);
+  const authorizeUrl = buildAuthorizationUrl(config, state, pkce?.challenge);
   return NextResponse.redirect(authorizeUrl);
 }
 

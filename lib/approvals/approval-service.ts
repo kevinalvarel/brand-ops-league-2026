@@ -29,6 +29,7 @@ import {
 } from "@/lib/claims/draft-claims";
 import { defaultGuardrails, type GuardrailEngine } from "@/lib/guardrails/policy";
 import { deliverMessage } from "@/lib/messaging/delivery";
+import { recordCorrection } from "@/lib/rules/corrections";
 import { assertMessageClaims } from "@/lib/messaging/message-claims";
 import { ConflictError, NotFoundError } from "@/lib/server/errors";
 import {
@@ -203,6 +204,15 @@ export class ApprovalService {
         })
         .where(eq(approvalRequests.id, approval.id));
 
+      if (editedBody) {
+        const original = payload.proposedCaption ?? payload.body;
+        await recordCorrection(tx, params.brandId, {
+          source: "approval",
+          before: typeof original === "string" ? original : review?.draft.caption,
+          after: editedBody,
+        });
+      }
+
       await this.tracer.record(
         {
           brandId: params.brandId,
@@ -373,11 +383,13 @@ export class ApprovalService {
       })
       .where(eq(approvalRequests.id, approval.id));
 
+    let rejectedText =
+      typeof payload.body === "string" ? payload.body : undefined;
     if (
       approval.actionType === "publish_post" &&
       typeof payload.draftId === "string"
     ) {
-      await tx
+      const [draft] = await tx
         .update(contentDrafts)
         .set({ approvalStatus: "rejected", updatedAt: now })
         .where(
@@ -385,7 +397,9 @@ export class ApprovalService {
             eq(contentDrafts.id, payload.draftId),
             eq(contentDrafts.brandId, brandId),
           ),
-        );
+        )
+        .returning({ caption: contentDrafts.caption });
+      rejectedText = draft?.caption;
     } else if (
       approval.actionType === "plan_campaign" &&
       typeof payload.campaignId === "string"
@@ -399,6 +413,14 @@ export class ApprovalService {
             eq(campaigns.brandId, brandId),
           ),
         );
+    }
+
+    if (reason) {
+      await recordCorrection(tx, brandId, {
+        source: "approval",
+        before: rejectedText,
+        reason,
+      });
     }
 
     await this.tracer.record(

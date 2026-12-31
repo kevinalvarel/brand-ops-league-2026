@@ -25,6 +25,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { DraftReviewPanel } from "@/components/features/draft-review-panel";
+import { VideoPanel } from "@/components/features/video-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +46,7 @@ import type { StudioCampaignRef, StudioDraftItem } from "@/lib/content/queries";
 import { cn } from "@/lib/utils";
 import {
   type ClaimStatusValue,
+  CHANNEL_CHARACTER_LIMITS,
   CONTENT_CHANNELS,
   type ContentChannelValue,
   createDraftSchema,
@@ -1142,7 +1145,14 @@ export function StudioWorkspace({
                       value={editorCaption}
                     />
                     <div className="text-muted-foreground flex items-center justify-between text-xs">
-                      <span>{editorCaption.length} / 2200 karakter</span>
+                      <span>
+                        {editorCaption.length} /{" "}
+                        {Math.min(
+                          2200,
+                          CHANNEL_CHARACTER_LIMITS[editorChannel] ?? 2200,
+                        )}{" "}
+                        karakter
+                      </span>
                       <span className="font-mono">
                         Status klaim: {activeDraft.claimStatus}
                       </span>
@@ -1232,6 +1242,13 @@ export function StudioWorkspace({
                       </div>
                     </div>
                   ) : null}
+
+                  <DraftReviewPanel
+                    caption={editorCaption}
+                    channel={editorChannel}
+                    key={activeDraft.id}
+                    onApply={setEditorCaption}
+                  />
 
                   <Separator />
 
@@ -1333,6 +1350,12 @@ export function StudioWorkspace({
                       </Button>
                     </div>
                   </div>
+
+                  <Separator />
+                  <VideoPanel
+                    draftId={activeDraft.id}
+                    key={`video-${activeDraft.id}`}
+                  />
 
                   <Separator />
 

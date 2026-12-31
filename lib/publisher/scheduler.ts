@@ -4,6 +4,7 @@ import { and, eq, lte } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { brands, contentDrafts, publishJobs } from "@/db/schema";
+import { runDueFollowUps } from "@/lib/follow-ups/follow-up-service";
 import { defaultPublisherService } from "@/lib/publisher/publisher-service";
 import { buildPublishIdempotencyKey } from "@/lib/validations/publisher-analytics";
 
@@ -86,6 +87,9 @@ export function startLocalScheduler(intervalMs = 60_000): void {
   globalForScheduler.__brandopsScheduler = setInterval(() => {
     runDuePublishJobs().catch((error) => {
       console.error("Scheduled publish tick failed:", error);
+    });
+    runDueFollowUps().catch((error) => {
+      console.error("Follow-up tick failed:", error);
     });
   }, intervalMs);
   globalForScheduler.__brandopsScheduler.unref?.();

@@ -21,6 +21,7 @@ import {
 import { EndorseClaimsField } from "@/components/features/endorse-claims-field";
 import { useForm } from "react-hook-form";
 
+import { CompanySearchPanel } from "@/components/features/company-search-panel";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import {
   AlertDialog,
@@ -1377,6 +1378,14 @@ export function LeadsWorkspace({
 
         {/* Tab Safe Scraper */}
         <TabsContent className="mt-4 space-y-5" value="scrape">
+          <CompanySearchPanel
+            onPick={(urls) => {
+              scrapeForm.setValue("urlsText", urls.join("\n"), {
+                shouldValidate: true,
+              });
+              scrapeForm.setFocus("urlsText");
+            }}
+          />
           <Card>
             <CardHeader>
               <CardTitle>Ekstrak Kontak Publik Situs Perusahaan</CardTitle>

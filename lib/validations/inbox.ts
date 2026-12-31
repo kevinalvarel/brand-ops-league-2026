@@ -7,6 +7,8 @@ export const INBOX_ACTIONS = [
   "toggle_opt_out",
   "toggle_automation",
   "send_manual_reply",
+  "schedule_follow_up",
+  "cancel_follow_up",
 ] as const;
 
 export const inboxDecisionSchema = z
@@ -19,6 +21,8 @@ export const inboxDecisionSchema = z
       .min(2, "Isi balasan minimal 2 karakter.")
       .max(2000, "Isi balasan maksimal 2000 karakter.")
       .optional(),
+    sendAt: z.iso.datetime("Waktu kirim tidak valid.").optional(),
+    followUpId: z.uuid("ID follow-up tidak valid.").optional(),
     optOut: z.boolean().optional(),
     automationEnabled: z.boolean().optional(),
     endorseClaims: z.boolean().optional(),
@@ -42,6 +46,20 @@ export const inboxDecisionSchema = z
         code: "custom",
         path: ["body"],
         message: "Teks suntingan dan ID draf wajib diisi.",
+      });
+    }
+    if (data.action === "schedule_follow_up" && (!data.body || !data.sendAt)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["body"],
+        message: "Isi pesan dan waktu kirim wajib diisi.",
+      });
+    }
+    if (data.action === "cancel_follow_up" && !data.followUpId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["followUpId"],
+        message: "ID follow-up wajib disertakan.",
       });
     }
     if (data.action === "send_manual_reply" && !data.body) {

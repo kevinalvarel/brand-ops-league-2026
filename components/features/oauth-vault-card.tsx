@@ -24,7 +24,12 @@ import {
   OAUTH_PROVIDERS,
 } from "@/lib/validations/brand";
 
-type FeaturedProviderId = "linkedin" | "instagram" | "google" | "whatsapp";
+type FeaturedProviderId =
+  | "linkedin"
+  | "instagram"
+  | "google"
+  | "whatsapp"
+  | "x";
 
 const FEATURED_OAUTH_PROVIDERS: readonly {
   id: FeaturedProviderId;
@@ -60,6 +65,14 @@ const FEATURED_OAUTH_PROVIDERS: readonly {
     description: "Pengiriman dan penerimaan pesan lewat Cloud API resmi Meta.",
     scopes: ["whatsapp_business_messaging", "whatsapp_business_management"],
     defaultAccountLabel: "WhatsApp Business Resmi",
+  },
+  {
+    id: "x",
+    label: "X (Twitter)",
+    description:
+      "Publikasi teks dan tautan atribusi. Akses API X berbayar per postingan.",
+    scopes: ["tweet.read", "tweet.write", "users.read", "offline.access"],
+    defaultAccountLabel: "Akun X Resmi",
   },
 ];
 

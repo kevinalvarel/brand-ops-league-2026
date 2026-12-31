@@ -23,6 +23,20 @@ Dua janji utama BrandOps:
 | **Analyst & Atribusi** | Tautan berkode (`/r/[code]`) menghubungkan konten organik -> percakapan -> prospek -> status transaksi (`open`/`won`/`lost`), disertai rekomendasi revisi kampanye berbasis data oleh Gemini AI. |
 | **Panel Persetujuan & Tombol Krisis** | Guardrail *server-side* untuk semua aksi berisiko, *execution trace* seluruh pemanggilan tool, dan satu tombol krisis untuk menahan semua otomatisasi. |
 
+## Fitur Lanjutan (P1)
+
+| Fitur | Letak | Catatan |
+| --- | --- | --- |
+| **Ringkasan Harian** | Dashboard | Persetujuan dan draf yang menunggu, pesan belum dijawab, prospek hangat, follow-up 24 jam, sisa kuota. |
+| **Uji Sebelum Terbit** | Content Studio | Saran gaya bahasa, klaim berisiko, format kanal, dan keberatan pembeli. Pengguna memilih saran yang diterapkan. |
+| **Agen Belajar dari Koreksi** | Brand Hub > Aturan tulisan | Suntingan dan penolakan dirangkum jadi usulan aturan. Aturan dipakai agen setelah disetujui. |
+| **Follow-up terjadwal** | Inbox | Batal otomatis saat pelanggan membalas atau opt-out, ditahan selama Tombol Krisis aktif. |
+| **Saran konten berikutnya** | Analytics > Saran Revisi | Tiga ide dari performa tautan atribusi dan fakta Brand Hub, bisa langsung jadi draf. |
+| **Cari perusahaan di web** | Lead Finder > Ekstrak Situs | Gemini dengan Google Search. Hasil terpilih tetap lewat Safe Scraper. |
+| **Video pendek** | Content Studio | Gemini Omni bila `GEMINI_VIDEO_MODEL` diisi, khusus akun terdaftar. Selain itu storyboard teks. |
+| **Kanal X** | Pengaturan, Publisher | OAuth 2.0 PKCE, teks dan tautan atribusi. |
+| **Profil WhatsApp lewat API** | Brand Hub > Cek konsistensi | Pratinjau dan konfirmasi sebelum profil bisnis diganti. |
+
 ---
 
 ## Arsitektur & Tech Stack
@@ -97,11 +111,16 @@ bun run db:push
 bun run db:seed:reset
 ```
 
-Jalankan `bun run db:push` lagi pada database lama: fitur pengiriman pesan, profil kanal, dan persetujuan balas otomatis menambah kolom baru.
+Jalankan `bun run db:push` lagi pada database lama: fitur pengiriman pesan, profil kanal, dan persetujuan balas otomatis menambah kolom baru, dan fitur P1 menambah tabel `follow_ups`, `brand_rules`, serta kolom `content_drafts.video_job`.
 
 Kredensial kirim tidak diisi di `.env`. Sambungkan WhatsApp Cloud API (Phone Number ID dan access token) atau email Resend (alamat pengirim dan API key) per brand di **Pengaturan > Kanal pesan**. Tanpa sambungan, dan selalu pada mode tamu, pesan dicatat sebagai simulasi.
 
-Jadwal unggah dijalankan pewaktu internal saat `next dev` atau `next start`. Di Vercel, `vercel.json` memanggil `/api/cron/tick` sekali sehari (butuh env `CRON_SECRET`), dan halaman Publisher memeriksa jadwal yang jatuh tempo selama dibuka.
+Jadwal unggah dan follow-up dijalankan pewaktu internal saat `next dev` atau `next start`. Di Vercel, `vercel.json` memanggil `/api/cron/tick` sekali sehari (butuh env `CRON_SECRET`). Halaman Publisher memeriksa jadwal unggah selama dibuka, dan membuka Inbox mengirim follow-up yang sudah jatuh tempo.
+
+Integrasi P1 berikut opsional dan berbayar di sisi penyedia. Tanpa env-nya, fitur tetap jalan dalam mode berlabel:
+- `GEMINI_VIDEO_MODEL` (mis. `gemini-omni-1.2-flash`) dan `VIDEO_DAILY_LIMIT`: video 8 detik. Kosong berarti storyboard teks.
+- `X_CLIENT_ID` dan `X_CLIENT_SECRET`: aplikasi X tipe *Web App* dengan Callback URL `<NEXT_PUBLIC_APP_URL>/api/publish/oauth/x/callback`. Kosong berarti kanal X disimulasikan.
+- Pencarian perusahaan memakai `GEMINI_API_KEY` yang sama dengan grounding Google Search.
 
 Jalankan server pengembangan:
 
@@ -141,7 +160,7 @@ bun run db:seed:reset
 
 1. **Next.js Fullstack + AI Agents (Vercel):**
    - Impor root repository ke Vercel (`vercel.json` sudah mengatur `maxDuration: 30` untuk endpoint AI).
-   - Isi seluruh env dari `.env.example` pada Project Settings Vercel, termasuk `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`, `OAUTH_ENCRYPTION_KEY`, `GEMINI_API_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `SCRAPER_SERVICE_URL`, `SCRAPER_INTERNAL_SECRET`, dan `CRON_SECRET`.
+   - Isi seluruh env dari `.env.example` pada Project Settings Vercel, termasuk `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`, `OAUTH_ENCRYPTION_KEY`, `GEMINI_API_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `SCRAPER_SERVICE_URL`, `SCRAPER_INTERNAL_SECRET`, dan `CRON_SECRET`, serta bila dipakai `GEMINI_VIDEO_MODEL`, `VIDEO_DAILY_LIMIT`, `X_CLIENT_ID`, dan `X_CLIENT_SECRET`.
    - Webhook WhatsApp: arahkan Meta ke `/api/webhooks/whatsapp` dan isi `META_APP_SECRET` serta `WHATSAPP_WEBHOOK_VERIFY_TOKEN`.
 2. **Python Safe Scraper (Vercel atau Railway / Render):**
    - **Vercel (Disarankan, gratis tanpa sleep):** Buat project Vercel terpisah dari repo yang sama dengan **Root Directory** = `scraper` (sudah dilengkapi `scraper/api/index.py` dan `scraper/vercel.json`), lalu isi env `SCRAPER_INTERNAL_SECRET` dan nonaktifkan/filter Git deploy bila perlu.

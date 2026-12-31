@@ -129,12 +129,16 @@ export class RateLimiter {
     };
   }
 
+  private upstashKey(config: RateLimitConfig): string {
+    return `rl:${config.key}:${Math.floor(Date.now() / config.windowMs)}`;
+  }
+
   private async checkUpstash(
     config: RateLimitConfig,
     creds: { url: string; token: string },
   ): Promise<RateLimitResult | null> {
     const windowSeconds = Math.max(1, Math.ceil(config.windowMs / 1000));
-    const redisKey = `rl:${config.key}:${Math.floor(Date.now() / config.windowMs)}`;
+    const redisKey = this.upstashKey(config);
 
     try {
       const response = await fetch(`${creds.url}/pipeline`, {
@@ -188,17 +192,58 @@ export class RateLimiter {
     return this.checkMemory(config);
   }
 
+  /** Counts what a limit has used so far without counting a new request. */
+  public async peek(config: RateLimitConfig): Promise<number> {
+    const creds = getUpstashCredentials();
+    if (creds) {
+      try {
+        const response = await fetch(
+          `${creds.url}/get/${encodeURIComponent(this.upstashKey(config))}`,
+          {
+            headers: { Authorization: `Bearer ${creds.token}` },
+            signal: AbortSignal.timeout(3000),
+          },
+        );
+        if (response.ok) {
+          const data = (await response.json()) as { result?: string | null };
+          return Number(data.result) || 0;
+        }
+      } catch {
+        // Same fallback as `check`: the local store.
+      }
+    }
+    const windowStart = Date.now() - config.windowMs;
+    return (this.getStore().get(config.key)?.timestamps ?? []).filter(
+      (ts) => ts > windowStart,
+    ).length;
+  }
+
+  private guestQuotaConfig(
+    sessionId: string,
+    action: GuestQuotaAction,
+  ): RateLimitConfig {
+    const dayKey = new Date().toISOString().slice(0, 10);
+    return {
+      key: `guest-quota:${sessionId}:${action}:${dayKey}`,
+      limit: GUEST_DAILY_LIMITS[action],
+      windowMs: 24 * 60 * 60 * 1000,
+    };
+  }
+
   public async checkGuestQuota(
     sessionId: string,
     action: GuestQuotaAction,
   ): Promise<RateLimitResult> {
-    const limit = GUEST_DAILY_LIMITS[action];
-    const dayKey = new Date().toISOString().slice(0, 10);
-    return this.check({
-      key: `guest-quota:${sessionId}:${action}:${dayKey}`,
-      limit,
-      windowMs: 24 * 60 * 60 * 1000,
-    });
+    return this.check(this.guestQuotaConfig(sessionId, action));
+  }
+
+  public async guestQuotaLeft(
+    sessionId: string,
+    action: GuestQuotaAction,
+  ): Promise<{ remaining: number; limit: number }> {
+    const config = this.guestQuotaConfig(sessionId, action);
+    const used = await this.peek(config);
+    return { remaining: Math.max(0, config.limit - used), limit: config.limit };
   }
 }
 
@@ -331,6 +376,17 @@ export async function checkGuestQuota(
   action: GuestQuotaAction,
 ): Promise<RateLimitResult> {
   return defaultRateLimiter.checkGuestQuota(sessionId, action);
+}
+
+export function peekRateLimit(config: RateLimitConfig): Promise<number> {
+  return defaultRateLimiter.peek(config);
+}
+
+export function getGuestQuotaLeft(
+  sessionId: string,
+  action: GuestQuotaAction,
+): Promise<{ remaining: number; limit: number }> {
+  return defaultRateLimiter.guestQuotaLeft(sessionId, action);
 }
 
 export function getClientIp(request: Request): string {

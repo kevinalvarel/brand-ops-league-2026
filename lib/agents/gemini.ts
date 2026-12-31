@@ -25,6 +25,17 @@ export type GeminiJsonCallResult<T> =
       latencyMs: number;
     };
 
+export type GeminiSearchResult =
+  | {
+      ok: true;
+      text: string;
+      /** Google requires these to be shown next to grounded results. */
+      suggestionsHtml: string | null;
+      sources: Array<{ title: string; uri: string }>;
+      model: string;
+    }
+  | { ok: false; error: string; model: string };
+
 export interface GeminiImageCallResult {
   ok: boolean;
   dataUrl?: string;
@@ -195,6 +206,58 @@ export class GeminiClient {
         model,
         latencyMs: Date.now() - startedAt,
       };
+    }
+  }
+
+  /** Google Search grounding. Plain text only: JSON mode silently turns grounding off. */
+  public async callSearch(
+    prompt: string,
+    timeoutMs = 20_000,
+  ): Promise<GeminiSearchResult> {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    const model = this.getModelName();
+    if (!apiKey) {
+      return { ok: false, error: "GEMINI_API_KEY belum dikonfigurasi.", model };
+    }
+    try {
+      const response = await fetch(this.buildEndpoint(model, apiKey), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }],
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!response.ok) {
+        return { ok: false, error: `Gemini API HTTP ${response.status}`, model };
+      }
+      const payload = (await response.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+          groundingMetadata?: {
+            searchEntryPoint?: { renderedContent?: string };
+            groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+          };
+        }>;
+      };
+      const candidate = payload.candidates?.[0];
+      const grounding = candidate?.groundingMetadata;
+      return {
+        ok: true,
+        text:
+          candidate?.content?.parts?.map((part) => part.text ?? "").join("") ??
+          "",
+        suggestionsHtml: grounding?.searchEntryPoint?.renderedContent ?? null,
+        sources: (grounding?.groundingChunks ?? []).flatMap(({ web }) =>
+          web?.uri?.startsWith("https://")
+            ? [{ title: web.title ?? web.uri, uri: web.uri }]
+            : [],
+        ),
+        model,
+      };
+    } catch {
+      return { ok: false, error: "Gagal menghubungi Gemini API.", model };
     }
   }
 

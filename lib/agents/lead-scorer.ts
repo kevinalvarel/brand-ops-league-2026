@@ -43,6 +43,7 @@ export interface OutreachDraftInput {
   facts: BrandFactSummary[];
   attributionCode: string | null;
   scoreReason?: string | null;
+  rules?: string[];
 }
 
 export interface OutreachDraftResult {
@@ -159,6 +160,7 @@ export class OutreachDrafterAgent extends BaseAgent<
         `Kanal: ${input.channel}`,
         `Gaya bahasa: ${input.toneOfVoice ?? "Lugas, berbasis data, ramah B2B"}`,
         `Tautan atribusi: ${input.attributionCode ? `/r/${input.attributionCode}` : "tidak ada"}`,
+        this.serializeRules(input.rules ?? []),
         `Data prospek:\n${this.gemini.wrapUntrustedInput(
           "lead_profile",
           JSON.stringify({
@@ -167,7 +169,9 @@ export class OutreachDrafterAgent extends BaseAgent<
           }),
         )}`,
         `Fakta resmi brand_facts:\n${this.serializeFacts(input.facts)}`,
-      ].join("\n\n"),
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       schema: aiOutreachSchema,
       timeoutMs: 10_000,
       temperature: 0.3,

@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
+import { FollowUpPanel } from "@/components/features/follow-up-panel";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -186,7 +187,8 @@ export function InboxWorkspace({
         body: JSON.stringify({
           ...payload,
           endorseClaims: endorseClaims || undefined,
-          templateName: templateName.trim() || undefined,
+          templateName:
+            payload.templateName || templateName.trim() || undefined,
         }),
       });
 
@@ -222,6 +224,7 @@ export function InboxWorkspace({
           : successText
       );
       router.refresh();
+      return true;
     } catch {
       setActionError("Koneksi terputus saat memproses percakapan.");
     } finally {
@@ -772,6 +775,18 @@ export function InboxWorkspace({
                         </p>
                       )}
                     </div>
+                  ) : null}
+
+                  {activeThread.channel === "whatsapp" ||
+                  activeThread.channel === "email" ? (
+                    <FollowUpPanel
+                      busy={submittingAction !== null}
+                      key={activeThread.id}
+                      onAction={(payload, notice) =>
+                        runThreadAction(activeThread.id, payload, notice)
+                      }
+                      thread={activeThread}
+                    />
                   ) : null}
 
                   {activeThread.escalatedToHuman &&
