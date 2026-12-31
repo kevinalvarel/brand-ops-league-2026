@@ -14,6 +14,10 @@ import { Controller, useForm } from "react-hook-form";
 
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -55,6 +59,24 @@ import {
 } from "@/lib/validations/onboarding";
 
 export type CampaignsTabKey = "brief" | "plan";
+
+const CAMPAIGN_PLAN_STEPS: ThinkingStep[] = [
+  {
+    label: "Membaca fakta Brand Hub",
+    detail: "Mengambil tarif, layanan, SLA, dan gaya bahasa brand",
+    ms: 1100,
+  },
+  {
+    label: "Menyusun strategi kampanye di Gemini",
+    detail: "Memecah tujuan menjadi sub-tugas dan outline per kanal",
+    ms: 2800,
+  },
+  {
+    label: "Memvalidasi rujukan fakta & guardrail",
+    detail: "Menyiapkan persetujuan manusia sebelum eksekusi",
+    ms: 1200,
+  },
+];
 
 function getCampaignBadgeVariant(status: string) {
   if (status === "active") {
@@ -477,6 +499,14 @@ export function CampaignsWorkspace({
                     </fieldset>
                   )}
                 />
+
+                {briefForm.formState.isSubmitting ? (
+                  <ThinkingSteps
+                    active
+                    steps={CAMPAIGN_PLAN_STEPS}
+                    title="Agen sedang menyusun rencana kampanye"
+                  />
+                ) : null}
 
                 <div className="flex justify-end pt-2">
                   <Button

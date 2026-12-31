@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 
+import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,6 +19,19 @@ import { Label } from "@/components/ui/label";
 import type { CompanyCandidate } from "@/lib/leads/discovery";
 
 const MAX_PICKS = 5;
+
+const DISCOVER_STEPS: ThinkingStep[] = [
+  {
+    label: "Menjalankan pencarian Google via Gemini",
+    detail: "Menemukan situs perusahaan yang sesuai dengan kriteria ICP",
+    ms: 2200,
+  },
+  {
+    label: "Menyaring domain B2B relevan",
+    detail: "Menyiapkan daftar URL kandidat untuk diperiksa Safe Scraper",
+    ms: 1600,
+  },
+];
 
 interface SearchResult {
   candidates: CompanyCandidate[];
@@ -96,6 +113,13 @@ export function CompanySearchPanel({
             {busy ? "Mencari..." : "Cari perusahaan"}
           </Button>
         </form>
+        {busy ? (
+          <ThinkingSteps
+            active
+            steps={DISCOVER_STEPS}
+            title="Mencari perusahaan B2B di web"
+          />
+        ) : null}
         {error ? (
           <p className="text-destructive text-sm" role="alert">
             {error}

@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +18,19 @@ import {
 } from "@/components/ui/card";
 import type { ContentIdea } from "@/lib/agents/content-ideas";
 import { getChannelDisplayLabel } from "@/lib/validations/content";
+
+const IDEA_STEPS: ThinkingStep[] = [
+  {
+    label: "Memeriksa performa tautan & fakta",
+    detail: "Menggabungkan data klik /r/[code] dengan fakta Brand Hub",
+    ms: 1200,
+  },
+  {
+    label: "Menyusun 3 ide konten di Gemini",
+    detail: "Menyiapkan judul, caption awal, dan dasar rekomendasinya",
+    ms: 2400,
+  },
+];
 
 export function ContentIdeasPanel() {
   const [ideas, setIdeas] = useState<ContentIdea[] | null>(null);
@@ -83,6 +100,13 @@ export function ContentIdeasPanel() {
           </Button>
         </div>
       </div>
+      {busy === "ideas" ? (
+        <ThinkingSteps
+          active
+          steps={IDEA_STEPS}
+          title="Menyusun 3 saran konten berikutnya"
+        />
+      ) : null}
       {error ? (
         <p className="text-destructive text-sm" role="alert">
           {error}

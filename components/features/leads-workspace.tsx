@@ -24,6 +24,10 @@ import { useForm } from "react-hook-form";
 import { CompanySearchPanel } from "@/components/features/company-search-panel";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -69,6 +73,24 @@ import {
 } from "@/lib/validations/leads";
 
 export type LeadsTabKey = "prospects" | "import" | "scrape";
+
+const SCRAPE_STEPS: ThinkingStep[] = [
+  {
+    label: "Validasi anti-SSRF & robots.txt",
+    detail: "Memastikan host publik aman dan diizinkan oleh situs tujuan",
+    ms: 1300,
+  },
+  {
+    label: "Mengekstrak kontak bisnis publik",
+    detail: "Mengambil nama perusahaan, email, dan nomor telepon via /scraper",
+    ms: 2200,
+  },
+  {
+    label: "Menilai kecocokan ICP di Gemini",
+    detail: "Menghitung skor prospek dan alasan terhadap Brand Hub",
+    ms: 1800,
+  },
+];
 
 function getScoreBadge(score: number) {
   if (score >= 75) {
@@ -1337,6 +1359,14 @@ export function LeadsWorkspace({
                   ) : null}
                 </div>
 
+                {scrapeForm.formState.isSubmitting ? (
+                  <ThinkingSteps
+                    active
+                    steps={SCRAPE_STEPS}
+                    title="Safe Scraper & AI sedang memproses URL"
+                  />
+                ) : null}
+
                 <div className="flex justify-end">
                   <Button
                     className="min-h-11 sm:min-h-9"
@@ -1433,6 +1463,14 @@ export function LeadsWorkspace({
                     {...scrapeForm.register("icpKeywords")}
                   />
                 </div>
+
+                {scrapeForm.formState.isSubmitting ? (
+                  <ThinkingSteps
+                    active
+                    steps={SCRAPE_STEPS}
+                    title="Safe Scraper & AI sedang memproses URL"
+                  />
+                ) : null}
 
                 <div className="flex justify-end">
                   <Button

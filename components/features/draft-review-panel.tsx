@@ -2,12 +2,29 @@
 
 import { useState } from "react";
 
+import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   applySuggestions,
   type ReviewSuggestion,
 } from "@/lib/validations/content";
+
+const REVIEW_STEPS: ThinkingStep[] = [
+  {
+    label: "Memeriksa gaya bahasa & format",
+    detail: "Menyesuaikan panjang dan nada dengan kanal target",
+    ms: 1200,
+  },
+  {
+    label: "Menguji klaim & keberatan pembeli",
+    detail: "Menyusun saran penyuntingan sebelum masuk persetujuan",
+    ms: 2200,
+  },
+];
 
 const CATEGORY_LABELS: Record<ReviewSuggestion["category"], string> = {
   gaya_bahasa: "Gaya bahasa",
@@ -95,6 +112,13 @@ export function DraftReviewPanel({
         <p className="text-destructive text-sm" role="alert">
           {error}
         </p>
+      ) : null}
+      {busy ? (
+        <ThinkingSteps
+          active
+          steps={REVIEW_STEPS}
+          title="Menguji kelayakan draf sebelum terbit"
+        />
       ) : null}
       <p aria-live="polite" className="text-muted-foreground text-xs">
         {applied

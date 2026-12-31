@@ -2,11 +2,28 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { VideoState } from "@/lib/media/video-service";
+
+const VIDEO_STEPS: ThinkingStep[] = [
+  {
+    label: "Menyiapkan arahan visual video",
+    detail: "Menggabungkan caption draf dengan rasio pilihan",
+    ms: 1500,
+  },
+  {
+    label: "Merender video / storyboard",
+    detail: "Status job diperiksa otomatis setiap 5 detik",
+    ms: 8000,
+  },
+];
 
 const STATUS_LABELS = {
   processing: "Sedang diproses",
@@ -120,10 +137,16 @@ export function VideoPanel({ draftId }: { draftId: string }) {
       {job?.status === "failed" ? (
         <p className="text-destructive text-sm break-words">{job.error}</p>
       ) : null}
-      {processing ? (
-        <p aria-live="polite" className="text-muted-foreground text-sm">
-          Video sedang dibuat. Status diperiksa tiap 5 detik.
-        </p>
+      {busy || processing ? (
+        <ThinkingSteps
+          active
+          steps={VIDEO_STEPS}
+          title={
+            processing
+              ? "Video sedang diproses (cek otomatis tiap 5 detik)"
+              : "Menyiapkan pembuatan video"
+          }
+        />
       ) : null}
       <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
         <div className="space-y-1.5">

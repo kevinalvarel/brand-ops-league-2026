@@ -16,6 +16,10 @@ import { useForm } from "react-hook-form";
 
 import { FollowUpPanel } from "@/components/features/follow-up-panel";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
+import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,6 +43,24 @@ import {
 } from "@/lib/validations/inbox";
 
 export type InboxFilterTab = "all" | "escalated" | "opt-out";
+
+const INBOX_CLASSIFY_STEPS: ThinkingStep[] = [
+  {
+    label: "Memeriksa guardrail & prompt injection",
+    detail: "Membungkus pesan masuk sebagai data tidak tepercaya",
+    ms: 900,
+  },
+  {
+    label: "Mengklasifikasikan tingkat risiko di Gemini",
+    detail: "Menentukan kategori Aman, Sensitif, atau Berisiko",
+    ms: 1800,
+  },
+  {
+    label: "Menyusun draf berbasis Brand Hub",
+    detail: "Menautkan jawaban ke ID fakta resmi jika tersedia",
+    ms: 1200,
+  },
+];
 
 function getRiskBadgeStyle(risk: "aman" | "sensitif" | "berisiko") {
   if (risk === "sensitif") {
@@ -426,6 +448,14 @@ export function InboxWorkspace({
                   </p>
                 ) : null}
               </div>
+
+              {simulatorForm.formState.isSubmitting ? (
+                <ThinkingSteps
+                  active
+                  steps={INBOX_CLASSIFY_STEPS}
+                  title="Inbox Agent sedang mengklasifikasikan pesan"
+                />
+              ) : null}
 
               <div className="flex justify-end gap-2">
                 <Button

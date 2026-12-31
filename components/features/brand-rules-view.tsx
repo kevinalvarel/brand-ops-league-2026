@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 
+import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,6 +15,19 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { BrandRuleItem } from "@/lib/rules/corrections";
+
+const RULE_STEPS: ThinkingStep[] = [
+  {
+    label: "Membaca riwayat suntingan & penolakan",
+    detail: "Mengumpulkan pola koreksi dari Persetujuan, Inbox, dan Leads",
+    ms: 1100,
+  },
+  {
+    label: "Merangkum usulan aturan di Gemini",
+    detail: "Menyusun aturan ringkas beserta bukti koreksinya",
+    ms: 2200,
+  },
+];
 
 export function BrandRulesView({
   initialRules,
@@ -77,6 +94,13 @@ export function BrandRulesView({
             >
               {busy ? "Memproses..." : "Usulkan aturan"}
             </Button>
+          ) : null}
+          {busy ? (
+            <ThinkingSteps
+              active
+              steps={RULE_STEPS}
+              title="Menganalisis koreksi menjadi usulan aturan"
+            />
           ) : null}
           <p aria-live="polite" className="text-muted-foreground text-sm">
             {notice}

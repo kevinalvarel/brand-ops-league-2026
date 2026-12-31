@@ -15,6 +15,10 @@ import { useForm } from "react-hook-form";
 
 import { ContentIdeasPanel } from "@/components/features/content-ideas-panel";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
+import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +50,19 @@ import {
 } from "@/lib/validations/publisher-analytics";
 
 export type AnalyticsTabKey = "attribution" | "suggestions";
+
+const ANALYZE_STEPS: ThinkingStep[] = [
+  {
+    label: "Mengumpulkan metrik atribusi & transaksi",
+    detail: "Membaca klik /r/[code], prospek tertaut, dan nilai deal open/won",
+    ms: 1200,
+  },
+  {
+    label: "Menyusun rekomendasi revisi di Gemini",
+    detail: "Merumuskan saran langkah berikutnya berbasis angka nyata",
+    ms: 2400,
+  },
+];
 
 export function AnalyticsWorkspace({
   hasSession,
@@ -625,6 +642,14 @@ export function AnalyticsWorkspace({
               </Button>
             </div>
           </div>
+
+          {analyzingAi ? (
+            <ThinkingSteps
+              active
+              steps={ANALYZE_STEPS}
+              title="Analyst Agent sedang mengevaluasi funnel"
+            />
+          ) : null}
 
           <div className="grid gap-4 md:grid-cols-2">
             {data.suggestions.map((suggestion) => (

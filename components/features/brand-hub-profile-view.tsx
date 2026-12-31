@@ -11,6 +11,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
+import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +48,19 @@ import {
   PRIMARY_CHANNELS,
   type PrimaryChannelValue,
 } from "@/lib/validations/onboarding";
+
+const EXTRACT_URL_STEPS: ThinkingStep[] = [
+  {
+    label: "Validasi anti-SSRF & robots.txt",
+    detail: "Memeriksa keamanan URL publik via /scraper",
+    ms: 1200,
+  },
+  {
+    label: "Mengekstrak profil perusahaan",
+    detail: "Menyusun ringkasan dan kontak resmi via Gemini AI",
+    ms: 2400,
+  },
+];
 
 function toFormValues(brand: AccessibleBrand): BrandProfileUpdateInput {
   const industry = (COMPANY_INDUSTRY_VALUES as readonly string[]).includes(
@@ -356,6 +373,14 @@ export function BrandHubProfileView({
                       {extractingUrl ? "Mengekstrak..." : "Impor dari URL"}
                     </Button>
                   </div>
+                  {extractingUrl ? (
+                    <ThinkingSteps
+                      active
+                      className="mt-2"
+                      steps={EXTRACT_URL_STEPS}
+                      title="Mengekstrak data dari situs"
+                    />
+                  ) : null}
                   {errors.websiteUrl ? (
                     <p className="text-destructive text-xs">
                       {errors.websiteUrl.message}

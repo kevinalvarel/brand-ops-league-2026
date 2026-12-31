@@ -25,7 +25,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  ImageGeneration,
+  type ImageGenerationStatus,
+} from "@/components/features/generating-image";
 import { DraftReviewPanel } from "@/components/features/draft-review-panel";
+import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
 import { VideoPanel } from "@/components/features/video-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,6 +66,37 @@ import {
 } from "@/lib/validations/content";
 
 export type StudioTabKey = "calendar" | "assets" | "claims";
+
+const CLAIM_CHECK_STEPS: ThinkingStep[] = [
+  {
+    label: "Mengekstrak frasa klaim",
+    detail: "Memisahkan angka tarif, SLA, dan pernyataan layanan",
+    ms: 1200,
+  },
+  {
+    label: "Mencocokkan ke Brand Hub",
+    detail: "Memverifikasi versi fakta terhadap daftar resmi",
+    ms: 2000,
+  },
+  {
+    label: "Menentukan status kelayakan",
+    detail: "Menandai bersumber, kedaluwarsa, atau tanpa sumber",
+    ms: 1200,
+  },
+];
+
+const VARIATION_STEPS: ThinkingStep[] = [
+  {
+    label: "Membaca gaya bahasa brand",
+    detail: "Mengambil fakta relevan dan nada komunikasi B2B",
+    ms: 1200,
+  },
+  {
+    label: "Menyusun 3 variasi di Gemini",
+    detail: "Menjaga setiap angka tetap berpegang pada Brand Hub",
+    ms: 2600,
+  },
+];
 
 function getClaimBadgeClass(status: ClaimStatusValue) {
   if (status === "kedaluwarsa") {
@@ -158,6 +197,8 @@ export function StudioWorkspace({
     toDatetimeLocalValue(initialDrafts[0]?.scheduledAt ?? null),
   );
   const [mediaBrief, setMediaBrief] = useState("");
+  const [lastMediaPrompt, setLastMediaPrompt] = useState("");
+  const [mediaError, setMediaError] = useState(false);
   const [mediaJobProgress, setMediaJobProgress] = useState<{
     jobId: string;
     status: string;
@@ -451,7 +492,12 @@ export function StudioWorkspace({
     for (let attempt = 0; attempt < 20; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 2000));
       const job = await fetchMediaJob(draft.id);
-      if (!job || job.status === "failed") return;
+      if (!job) return;
+      if (job.status === "failed") {
+        setMediaError(true);
+        setErrorMessage(job.message || "Gagal membuat aset gambar.");
+        return;
+      }
       if (job.status === "completed") {
         replaceDraft({ ...draft, mediaUrl: job.mediaUrl ?? draft.mediaUrl });
         setNotice(job.message);
@@ -511,6 +557,9 @@ export function StudioWorkspace({
     if (!activeDraft) {
       return;
     }
+    const promptUsed = mediaBrief.trim() || lastMediaPrompt;
+    setLastMediaPrompt(promptUsed);
+    setMediaError(false);
     setBusyAction("media_job");
     setErrorMessage(null);
     setNotice(null);
@@ -518,7 +567,7 @@ export function StudioWorkspace({
       const response = await fetch(`/api/content/${activeDraft.id}/media-job`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief: mediaBrief }),
+        body: JSON.stringify({ brief: promptUsed }),
       });
       const data = (await response.json().catch(() => null)) as {
         error?: string;
@@ -535,6 +584,7 @@ export function StudioWorkspace({
       } | null;
 
       if (!response.ok || !data?.draft) {
+        setMediaError(true);
         setErrorMessage(data?.error ?? "Gagal membuat aset gambar.");
         return;
       }
@@ -547,6 +597,7 @@ export function StudioWorkspace({
       setNotice(data.job?.message ?? `Job gambar ${data.jobId} berjalan.`);
       await waitForMediaJob(data.draft);
     } catch {
+      setMediaError(true);
       setErrorMessage("Koneksi terputus saat membuat aset gambar.");
     } finally {
       setBusyAction(null);
@@ -1197,6 +1248,22 @@ export function StudioWorkspace({
                     </Button>
                   </div>
 
+                  {busyAction === "check_claims" ? (
+                    <ThinkingSteps
+                      active
+                      steps={CLAIM_CHECK_STEPS}
+                      title="Cek Klaim sedang memeriksa caption"
+                    />
+                  ) : null}
+
+                  {busyAction === "variations" ? (
+                    <ThinkingSteps
+                      active
+                      steps={VARIATION_STEPS}
+                      title="Menyusun 3 variasi caption"
+                    />
+                  ) : null}
+
                   {captionVariations.length > 0 ? (
                     <div className="border-border bg-muted/20 space-y-2.5 rounded-xl border p-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1282,30 +1349,63 @@ export function StudioWorkspace({
                       </div>
                     </div>
 
-                    {activeDraft.mediaUrl ? (
-                      <div className="border-border max-w-md space-y-2 overflow-hidden rounded-xl border p-2">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          alt={`Pratinjau visual untuk draf ${getChannelDisplayLabel(activeDraft.channel)}`}
-                          className="aspect-video w-full rounded-lg object-cover"
-                          height={360}
-                          src={activeDraft.mediaUrl}
-                          width={640}
-                        />
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px]">
-                          <span className="text-muted-foreground">
-                            {mediaJobProgress?.jobId === activeDraft.mediaJobId
-                              ? mediaJobProgress.message
-                              : "Aset visual tersimpan pada draf ini."}
-                          </span>
-                          <Badge variant="secondary">
-                            {activeDraft.mediaUrl.startsWith(
-                              "data:image/svg+xml",
-                            )
-                              ? "Pratinjau Simulasi"
-                              : "Gemini Image"}
-                          </Badge>
-                        </div>
+                    {busyAction === "media_job" ||
+                    mediaError ||
+                    activeDraft.mediaUrl ||
+                    activeDraft.mediaJobId ? (
+                      <div className="max-w-md space-y-2">
+                        {(() => {
+                          const currentJob =
+                            mediaJobProgress?.jobId === activeDraft.mediaJobId
+                              ? mediaJobProgress
+                              : null;
+                          const imageStatus: ImageGenerationStatus = mediaError
+                            ? "error"
+                            : busyAction === "media_job"
+                              ? currentJob?.status === "queued"
+                                ? "queued"
+                                : (currentJob?.progress ?? 0) >= 80
+                                  ? "refining"
+                                  : "generating"
+                              : activeDraft.mediaUrl
+                                ? "complete"
+                                : currentJob?.status === "failed"
+                                  ? "error"
+                                  : "generating";
+
+                          return (
+                            <ImageGeneration
+                              aspectRatio="16 / 9"
+                              onRetry={() => void handleQueueMediaJob()}
+                              prompt={
+                                lastMediaPrompt ||
+                                activeDraft.caption.slice(0, 72)
+                              }
+                              resolution="16:9"
+                              size="fluid"
+                              status={imageStatus}
+                              statusText={
+                                imageStatus === "complete"
+                                  ? activeDraft.mediaUrl?.startsWith(
+                                      "data:image/svg+xml",
+                                    )
+                                    ? "Pratinjau Simulasi Siap"
+                                    : "Gambar Gemini Siap"
+                                  : currentJob?.message
+                              }
+                            >
+                              {activeDraft.mediaUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  alt={`Pratinjau visual untuk draf ${getChannelDisplayLabel(activeDraft.channel)}`}
+                                  height={360}
+                                  src={activeDraft.mediaUrl}
+                                  width={640}
+                                />
+                              ) : null}
+                            </ImageGeneration>
+                          );
+                        })()}
                       </div>
                     ) : (
                       <div className="border-border bg-muted/30 flex aspect-video max-w-md flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-4 text-center">
@@ -1315,11 +1415,7 @@ export function StudioWorkspace({
                           icon={Image01Icon}
                         />
                         <p className="text-xs font-medium">
-                          {activeDraft.mediaJobId
-                            ? mediaJobProgress?.jobId === activeDraft.mediaJobId
-                              ? mediaJobProgress.message
-                              : `Job ${activeDraft.mediaJobId} sedang diproses`
-                            : "Belum ada aset gambar untuk draf ini"}
+                          Belum ada aset gambar untuk draf ini
                         </p>
                         <p className="text-muted-foreground max-w-xs text-[11px] leading-relaxed">
                           Tulis arahan visual singkat di bawah lalu klik Buat
@@ -1513,6 +1609,14 @@ export function StudioWorkspace({
                 </CardHeader>
 
                 <CardContent className="space-y-5">
+                  {busyAction === "check_claims" ? (
+                    <ThinkingSteps
+                      active
+                      steps={CLAIM_CHECK_STEPS}
+                      title="Cek Klaim sedang memeriksa caption"
+                    />
+                  ) : null}
+
                   <div className="bg-muted/30 border-border space-y-2 rounded-xl border p-4">
                     <p className="text-muted-foreground text-xs font-medium">
                       Pratinjau Caption (

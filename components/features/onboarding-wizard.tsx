@@ -17,6 +17,10 @@ import { useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { BrandOpsLogo } from "@/components/features/brandops-logo";
+import {
+  ThinkingSteps,
+  type ThinkingStep,
+} from "@/components/features/thinking-step";
 import { Stepper } from "@/components/notra-ui/stepper/components/stepper";
 import type { StepperStep } from "@/components/notra-ui/stepper/types/stepper";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +68,19 @@ const STEP_META = [
     description: "Periksa data sebelum masuk ke Brand Hub",
   },
 ] as const;
+
+const EXTRACT_URL_STEPS: ThinkingStep[] = [
+  {
+    label: "Validasi anti-SSRF & robots.txt",
+    detail: "Memeriksa keamanan URL publik via /scraper",
+    ms: 1200,
+  },
+  {
+    label: "Mengekstrak profil & kandidat fakta",
+    detail: "Memproses ringkasan situs dengan Gemini AI",
+    ms: 2400,
+  },
+];
 
 const STEP_FIELDS: Array<Array<keyof OnboardingInput>> = [
   ["name", "industry", "companySize", "websiteUrl", "location", "bio"],
@@ -640,6 +657,13 @@ export function OnboardingWizard({
                     Opsional. Isi URL publik untuk mengekstrak profil &amp; fakta
                     awal secara aman (patuh robots.txt &amp; anti-SSRF).
                   </p>
+                  {extractingUrl ? (
+                    <ThinkingSteps
+                      active
+                      steps={EXTRACT_URL_STEPS}
+                      title="Mengimpor profil & fakta dari situs"
+                    />
+                  ) : null}
                   {extractNotice ? (
                     <p className="text-emerald-700 dark:text-emerald-400 text-xs">
                       {extractNotice}
