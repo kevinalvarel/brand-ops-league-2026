@@ -146,7 +146,8 @@ export async function createVideo(params: {
     job = {
       ...base,
       id: started.id ?? base.id,
-      status: started.status,
+      // A finished file may still be preparing; the next status check confirms it.
+      status: started.status === "completed" ? "processing" : started.status,
       model: config.model,
       uri: started.uri,
       error: started.error,
@@ -189,7 +190,7 @@ export async function getVideo(params: {
     return toState(job, isGuest);
   }
 
-  // A URI without "completed" means the model is done and the file is preparing.
+  // A saved URI means the model finished and only the file may still be preparing.
   const state = job.uri
     ? { status: "completed" as const, uri: job.uri, error: undefined, transient: false }
     : await pollVideo({ apiKey: config.apiKey, id: job.id });

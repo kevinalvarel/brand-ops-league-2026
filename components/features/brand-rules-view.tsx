@@ -62,8 +62,8 @@ export function BrandRulesView({
           <CardTitle>Belajar dari koreksi</CardTitle>
           <CardDescription>
             {correctionCount > 0
-              ? `${correctionCount} suntingan atau penolakan tercatat. Agen merangkumnya menjadi usulan, dan usulan baru dipakai setelah Anda setujui.`
-              : "Belum ada koreksi tercatat. Sunting atau tolak draf di Persetujuan, Inbox, atau Lead Finder, lalu kembali ke sini."}
+              ? `${correctionCount >= 30 ? "30 atau lebih" : correctionCount} suntingan atau penolakan tercatat. Agen merangkum 30 yang terbaru menjadi usulan, dan usulan baru dipakai setelah Anda setujui.`
+              : "Belum ada koreksi tercatat. Sunting draf di Persetujuan, Inbox, atau Lead Finder, atau tolak draf di Persetujuan dengan alasan, lalu kembali ke sini."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

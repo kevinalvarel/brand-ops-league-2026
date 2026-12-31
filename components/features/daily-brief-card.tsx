@@ -50,7 +50,7 @@ export function DailyBriefCard({
             : "Tidak ada yang menunggu tindakan Anda."}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="flex flex-1 flex-col gap-4">
         {actions.length > 0 ? (
           <ul className="divide-border divide-y">
             {actions.map((item) => (
@@ -66,7 +66,7 @@ export function DailyBriefCard({
             ))}
           </ul>
         ) : null}
-        <div className="text-muted-foreground space-y-1 text-xs">
+        <div className="text-muted-foreground mt-auto space-y-1 text-xs">
           {!brief.geminiConfigured ? (
             <p>
               Gemini belum dikonfigurasi di server, jadi agen memakai mode

@@ -64,7 +64,7 @@ export function FollowUpPanel({
 
   return (
     <details className="border-border rounded-xl border">
-      <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">
+      <summary className="focus-visible:ring-ring flex min-h-11 cursor-pointer items-center rounded-xl px-4 text-sm font-medium outline-none focus-visible:ring-2">
         Follow-up terjadwal{waiting > 0 ? ` (${waiting} menunggu)` : ""}
       </summary>
       <div className="space-y-4 px-4 pb-4">

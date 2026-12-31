@@ -50,6 +50,8 @@ import { getPublishJobStatusLabel } from "@/lib/validations/publisher-analytics"
 
 export type PublisherTabKey = "preview" | "schedule" | "channels";
 
+const LIVE_LABELS: Record<LiveChannel, string> = { linkedin: "LinkedIn", x: "X" };
+
 function formatDateId(iso: string): string {
   try {
     return new Intl.DateTimeFormat("id-ID", {
@@ -180,7 +182,7 @@ export function PublisherWorkspace({
           : mode === "schedule"
             ? "Konten dijadwalkan. Sistem menerbitkannya saat waktunya tiba."
             : isLive && activeDraft
-              ? `Konten diterbitkan ke ${getChannelDisplayLabel(activeDraft.channel)} beserta tautan atribusi.`
+              ? `Konten diterbitkan ke ${LIVE_LABELS[activeDraft.channel as LiveChannel]} beserta tautan atribusi.`
               : "Konten ditandai terbit dalam mode simulasi beserta tautan atribusi."
       );
       router.refresh();
@@ -492,7 +494,7 @@ export function PublisherWorkspace({
                               : activeDraft.status === "published"
                                 ? "Terbit (Idempoten)"
                                 : isLive
-                                  ? `Terbitkan ke ${getChannelDisplayLabel(activeDraft.channel)}`
+                                  ? `Terbitkan ke ${LIVE_LABELS[activeDraft.channel as LiveChannel]}`
                                   : "Terbitkan (Simulasi)"}
                           </span>
                         </Button>

@@ -105,9 +105,11 @@ export function VideoPanel({ draftId }: { draftId: string }) {
           aria-label="Video hasil untuk draf ini"
           className="bg-muted max-h-96 w-full max-w-md rounded-lg"
           controls
+          height={job.aspectRatio === "9:16" ? 1280 : 720}
           key={job.id}
           preload="metadata"
           src={`${url}/file`}
+          width={job.aspectRatio === "9:16" ? 720 : 1280}
         />
       ) : null}
       {job?.status === "storyboard" ? (

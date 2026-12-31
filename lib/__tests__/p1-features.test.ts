@@ -6,6 +6,7 @@ import { checkDraft } from "@/lib/agents/draft-reviewer";
 import { learnFromCorrections } from "@/lib/agents/rule-learner";
 import type { AccessibleBrand } from "@/lib/auth/types";
 import { buildWhatsappProfile } from "@/lib/brand-hub/consistency";
+import { fillDays, formatDay, lastDays } from "@/lib/dashboard/series";
 import { parseCompanyCandidates } from "@/lib/leads/discovery";
 import { buildStoryboard, parseInteraction } from "@/lib/media/video";
 import {
@@ -251,6 +252,23 @@ describe("WhatsApp profile from Brand Hub", () => {
     expect(profile.description).toContain("Senin sampai Jumat");
     expect(profile.websites).toEqual([]);
     expect(profile.email).toBe("halo@nusa.id");
+  });
+});
+
+describe("dashboard day series", () => {
+  it("counts back across a year boundary and fills missing days", () => {
+    const days = lastDays("2027-01-02", 4);
+    expect(days).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(
+      fillDays(days, [
+        { day: "2026-12-31", total: 3 },
+        { day: "2027-01-02", total: 1 },
+        { day: "2026-12-01", total: 9 },
+      ]),
+    ).toEqual([0, 3, 0, 1]);
+    expect(formatDay("2026-12-31", { day: "numeric", month: "short" })).toBe(
+      "31 Des",
+    );
   });
 });
 

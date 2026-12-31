@@ -3,6 +3,12 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { DailyBriefCard } from "@/components/features/daily-brief-card";
+import {
+  ActivityCard,
+  FunnelCard,
+  ModuleShortcuts,
+  PipelineCard,
+} from "@/components/features/dashboard-overview";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,8 +29,11 @@ import {
   executionTraces,
   leads,
 } from "@/db/schema";
+import { getAnalyticsData } from "@/lib/analytics/queries";
 import { getOptionalSession } from "@/lib/auth/session";
 import { getDailyBrief } from "@/lib/dashboard/daily-brief";
+import { getDashboardOverview } from "@/lib/dashboard/overview";
+import { formatDay } from "@/lib/dashboard/series";
 import {
   getChannelLabel,
   getCompanySizeLabel,
@@ -97,6 +106,8 @@ async function DashboardContent() {
     pendingApprovals,
     traces,
     brief,
+    analytics,
+    overview,
   ] = await Promise.all([
       db
         .select({
@@ -158,16 +169,40 @@ async function DashboardContent() {
         isGuest: session.isGuest,
         sessionId: session.sessionId,
       }),
+      getAnalyticsData(activeBrand.id),
+      getDashboardOverview(activeBrand.id),
     ]);
 
   const waitingApprovalCount = pendingApprovals.filter(
     (item) => item.status === "pending",
   ).length;
+  const n = (value: number) => value.toLocaleString("id-ID");
+  const shortcutDetails: Record<string, string> = {
+    "/brand-hub": `${n(facts.length)} fakta`,
+    "/campaigns": `${n(overview.activeCampaigns)} aktif`,
+    "/studio": `${n(drafts.length)} draf`,
+    "/approvals": `${n(waitingApprovalCount)} menunggu`,
+    "/publisher": `${n(drafts.filter((draft) => draft.status === "scheduled").length)} terjadwal`,
+    "/leads": `${n(leadRows.length)} prospek`,
+    "/inbox": `${n(conversationRows.length)} percakapan`,
+    "/analytics": `${n(analytics.summary.totalClicks)} klik`,
+    "/settings": "Kanal dan token",
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
+          <p className="text-muted-foreground text-sm">
+            <time dateTime={overview.today}>
+              {formatDay(overview.today, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </time>
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl font-semibold tracking-tight">
               {activeBrand.name}
@@ -207,12 +242,6 @@ async function DashboardContent() {
               </span>
             ) : null}
           </div>
-          <p className="text-muted-foreground text-xs">
-            Ringkasan langsung dari PostgreSQL: {facts.length} fakta Brand Hub,{" "}
-            {drafts.length} draf konten, {leadRows.length} prospek,{" "}
-            {conversationRows.length} percakapan, {waitingApprovalCount}{" "}
-            persetujuan menunggu.
-          </p>
         </div>
 
         <div className="flex shrink-0 flex-wrap gap-2">
@@ -246,7 +275,20 @@ async function DashboardContent() {
         </div>
       </section>
 
-      <DailyBriefCard brief={brief} isGuest={session.isGuest} />
+      <ModuleShortcuts details={shortcutDetails} />
+
+      <section className="grid gap-6 lg:grid-cols-2">
+        <DailyBriefCard brief={brief} isGuest={session.isGuest} />
+        <FunnelCard summary={analytics.summary} />
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-2">
+        <ActivityCard overview={overview} />
+        <PipelineCard
+          draftStatuses={drafts.map((draft) => draft.status)}
+          leadScores={leadRows.map((lead) => lead.score)}
+        />
+      </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
         <Card>
