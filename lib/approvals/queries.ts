@@ -19,6 +19,7 @@ export interface ApprovalItem {
   summary: string;
   editableField: "caption" | "body" | null;
   editableText: string;
+  originalText: string | null;
   subject: string | null;
   channel: string | null;
   companyName: string | null;
@@ -263,6 +264,7 @@ function mapApprovalRow(
       : "Permintaan persetujuan aksi berisiko.";
   let editableField: "caption" | "body" | null = null;
   let editableText = "";
+  let originalText: string | null = null;
   let subject: string | null = null;
   let channel: string | null =
     typeof payload.channel === "string" ? payload.channel : null;
@@ -290,7 +292,12 @@ function mapApprovalRow(
     if (draft) {
       channel = draft.channel;
       editableField = "caption";
-      editableText = draft.caption;
+      editableText =
+        typeof payload.proposedCaption === "string" && row.status === "pending"
+          ? payload.proposedCaption
+          : draft.caption;
+      originalText =
+        editableText !== draft.caption ? draft.caption : null;
       claimStatus = draft.claimStatus;
     }
     if (
@@ -351,6 +358,7 @@ function mapApprovalRow(
     summary,
     editableField,
     editableText,
+    originalText,
     subject,
     channel,
     companyName,

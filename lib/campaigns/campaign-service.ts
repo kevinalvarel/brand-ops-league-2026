@@ -9,7 +9,6 @@ import {
   brands,
   campaigns,
   contentDrafts,
-  draftFactLinks,
 } from "@/db/schema";
 import {
   defaultCampaignPlannerAgent,
@@ -20,6 +19,7 @@ import {
   getCampaignItemById,
   type CampaignItem,
 } from "@/lib/campaigns/queries";
+import { replaceDraftClaimLinks } from "@/lib/claims/draft-claims";
 import {
   BadRequestError,
   ConflictError,
@@ -254,6 +254,11 @@ export class CampaignService {
         .set({ status: "completed", updatedAt: now })
         .where(eq(campaigns.id, campaign.id));
     } else if (params.input.action === "create_drafts") {
+      if (campaign.status !== "active") {
+        throw new ConflictError(
+          "Setujui rencana kampanye terlebih dahulu sebelum membuat draf.",
+        );
+      }
       const plan = normalizeCampaignPlanJson(campaign.planJson);
       if (plan.contentOutline.length === 0) {
         throw new BadRequestError(
@@ -296,21 +301,12 @@ export class CampaignService {
             })
             .returning({ id: contentDrafts.id });
 
-          const linkable = extracted.filter(
-            (c): c is typeof c & { factId: string } => Boolean(c.factId),
+          await replaceDraftClaimLinks(
+            tx,
+            params.brandId,
+            insertedDraft.id,
+            extracted,
           );
-          if (linkable.length > 0) {
-            await tx.insert(draftFactLinks).values(
-              linkable.map((claim) => ({
-                brandId: params.brandId,
-                draftId: insertedDraft.id,
-                factId: claim.factId,
-                factVersionUsed: claim.factVersionUsed,
-                claimText: claim.claimText,
-                status: claim.status,
-              })),
-            );
-          }
           createdDraftCount += 1;
         }
 

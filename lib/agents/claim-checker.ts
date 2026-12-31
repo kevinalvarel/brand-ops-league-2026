@@ -90,8 +90,8 @@ export class ClaimCheckerAgent extends BaseAgent<
         normalizedClaims.push({
           claimText: item.claimText,
           status: "tanpa_sumber",
-          factId: input.facts[0]?.id ?? null,
-          factVersionUsed: input.facts[0]?.version ?? 0,
+          factId: null,
+          factVersionUsed: 0,
         });
         continue;
       }
@@ -107,8 +107,8 @@ export class ClaimCheckerAgent extends BaseAgent<
         normalizedClaims.push({
           claimText: item.claimText,
           status: "tanpa_sumber",
-          factId: input.facts[0]?.id ?? null,
-          factVersionUsed: input.facts[0]?.version ?? 0,
+          factId: null,
+          factVersionUsed: 0,
         });
       }
     }

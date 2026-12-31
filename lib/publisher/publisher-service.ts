@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 
 import { getDbTx, type AppDatabase } from "@/db";
 import {
@@ -22,6 +22,7 @@ import {
   getPublisherData,
   type PublisherDraftItem,
   type PublisherJobItem,
+  type LiveChannel,
 } from "@/lib/publisher/queries";
 import {
   BadGatewayError,
@@ -42,7 +43,11 @@ export interface PublishServiceResponse {
   deduplicated: boolean;
   drafts: PublisherDraftItem[];
   jobs: PublisherJobItem[];
+  liveChannels: LiveChannel[];
 }
+
+// A job stuck in "processing" longer than this can be claimed again by hand.
+const STALE_CLAIM_MS = 5 * 60 * 1000;
 
 interface ChannelDispatchResult {
   status: "published" | "failed";
@@ -68,6 +73,7 @@ export class PublisherService {
     brandId: string;
     channel: string;
     caption: string;
+    mediaUrl: string | null;
     attributionCode: string | null;
   }): Promise<ChannelDispatchResult> {
     if (params.channel !== "linkedin") {
@@ -115,6 +121,7 @@ export class PublisherService {
     const liveResult = await this.linkedIn.publish({
       accessToken,
       caption: params.caption,
+      mediaUrl: params.mediaUrl,
       attributionUrl,
     });
 
@@ -135,9 +142,54 @@ export class PublisherService {
     };
   }
 
+  /**
+   * Takes ownership of a draft's publish job before calling the channel API, so two
+   * concurrent requests cannot both post. Returns null when it is already published.
+   */
+  private async claimJob(
+    brandId: string,
+    draftId: string,
+    idempotencyKey: string,
+  ): Promise<string | null> {
+    const db = this.dbProvider();
+    const [inserted] = await db
+      .insert(publishJobs)
+      .values({ brandId, draftId, idempotencyKey, status: "processing" })
+      .onConflictDoNothing({ target: publishJobs.idempotencyKey })
+      .returning({ id: publishJobs.id });
+    if (inserted) return inserted.id;
+
+    const [claimed] = await db
+      .update(publishJobs)
+      .set({ status: "processing", updatedAt: new Date() })
+      .where(
+        and(
+          eq(publishJobs.idempotencyKey, idempotencyKey),
+          or(
+            inArray(publishJobs.status, ["queued", "failed"]),
+            and(
+              eq(publishJobs.status, "processing"),
+              lt(publishJobs.updatedAt, new Date(Date.now() - STALE_CLAIM_MS)),
+            ),
+          ),
+        ),
+      )
+      .returning({ id: publishJobs.id });
+    if (claimed) return claimed.id;
+
+    const [existing] = await db
+      .select({ status: publishJobs.status })
+      .from(publishJobs)
+      .where(eq(publishJobs.idempotencyKey, idempotencyKey))
+      .limit(1);
+    if (existing?.status === "published") return null;
+    throw new ConflictError("Publikasi draf ini sedang diproses.");
+  }
+
   private assertGuardrailsForDraft(
     automationPaused: boolean,
     claimStatus: string,
+    approvalStatus: string,
   ): void {
     const crisisDecision = this.guardrails.evaluateCrisisLock(automationPaused);
     if (!crisisDecision.allowed) {
@@ -147,6 +199,12 @@ export class PublisherService {
     const claimDecision = this.guardrails.evaluateClaimLock(claimStatus);
     if (!claimDecision.allowed) {
       throw new ConflictError(claimDecision.reason ?? "Claim Lock aktif.");
+    }
+
+    if (approvalStatus !== "approved") {
+      throw new ConflictError(
+        "Draf belum disetujui. Ajukan ke Panel Persetujuan sebelum menerbitkan atau menjadwalkan.",
+      );
     }
   }
 
@@ -181,7 +239,11 @@ export class PublisherService {
       throw new NotFoundError("Draf tidak ditemukan.");
     }
 
-    this.assertGuardrailsForDraft(brandRow.automationPaused, draft.claimStatus);
+    this.assertGuardrailsForDraft(
+      brandRow.automationPaused,
+      draft.claimStatus,
+      draft.approvalStatus,
+    );
 
     const idempotencyKey = buildPublishIdempotencyKey(draft.id);
     const now = new Date();
@@ -233,6 +295,15 @@ export class PublisherService {
         .returning({ id: attributionLinks.id, code: attributionLinks.code });
     }
 
+    let jobId: string | null = null;
+    if (input.mode === "now") {
+      jobId = await this.claimJob(brandId, draft.id, idempotencyKey);
+      if (!jobId) {
+        const data = await getPublisherData(brandId);
+        return { deduplicated: true, ...data };
+      }
+    }
+
     let jobStatus: "queued" | "published" | "failed" = "queued";
     let externalPostId: string | null = null;
     let errorMessage: string | null = null;
@@ -244,6 +315,7 @@ export class PublisherService {
         brandId,
         channel: draft.channel,
         caption: draft.caption,
+        mediaUrl: draft.mediaUrl,
         attributionCode: attrRow.code,
       });
       jobStatus = dispatch.status;
@@ -253,32 +325,34 @@ export class PublisherService {
     }
 
     await db.transaction(async (tx) => {
-      const [existingJob] = await tx
-        .select()
-        .from(publishJobs)
-        .where(eq(publishJobs.idempotencyKey, idempotencyKey))
-        .limit(1);
-
-      if (existingJob) {
+      if (jobId) {
         await tx
           .update(publishJobs)
           .set({
             status: jobStatus,
-            externalPostId: existingJob.externalPostId ?? externalPostId,
+            externalPostId,
             errorMessage,
             updatedAt: now,
           })
-          .where(eq(publishJobs.id, existingJob.id));
+          .where(eq(publishJobs.id, jobId));
       } else {
-        await tx.insert(publishJobs).values({
-          brandId,
-          draftId: draft.id,
-          idempotencyKey,
-          status: jobStatus,
-          retryCount: 0,
-          externalPostId,
-          errorMessage,
-        });
+        await tx
+          .insert(publishJobs)
+          .values({
+            brandId,
+            draftId: draft.id,
+            idempotencyKey,
+            status: "queued",
+          })
+          .onConflictDoUpdate({
+            target: publishJobs.idempotencyKey,
+            set: {
+              status: "queued",
+              retryCount: 0,
+              errorMessage: null,
+              updatedAt: now,
+            },
+          });
       }
 
       await tx
@@ -401,24 +475,27 @@ export class PublisherService {
       throw new NotFoundError("Draf terkait tidak ditemukan.");
     }
 
-    const claimDecision = this.guardrails.evaluateClaimLock(draft.claimStatus);
-    if (!claimDecision.allowed) {
-      throw new ConflictError(claimDecision.reason ?? "Claim Lock aktif.");
-    }
+    this.assertGuardrailsForDraft(
+      brandRow.automationPaused,
+      draft.claimStatus,
+      draft.approvalStatus,
+    );
 
-    const [attrRow] =
-      draft.channel === "linkedin"
-        ? await db
-            .select({ code: attributionLinks.code })
-            .from(attributionLinks)
-            .where(
-              and(
-                eq(attributionLinks.brandId, brandId),
-                eq(attributionLinks.draftId, draft.id),
-              ),
-            )
-            .limit(1)
-        : [undefined];
+    const [attrRow] = await db
+      .select({ code: attributionLinks.code })
+      .from(attributionLinks)
+      .where(
+        and(
+          eq(attributionLinks.brandId, brandId),
+          eq(attributionLinks.draftId, draft.id),
+        ),
+      )
+      .limit(1);
+
+    if (!(await this.claimJob(brandId, draft.id, job.idempotencyKey))) {
+      const data = await getPublisherData(brandId);
+      return { deduplicated: true, ...data };
+    }
 
     const startedAt = Date.now();
     const now = new Date();
@@ -426,6 +503,7 @@ export class PublisherService {
       brandId,
       channel: draft.channel,
       caption: draft.caption,
+      mediaUrl: draft.mediaUrl,
       attributionCode: attrRow?.code ?? null,
     });
 

@@ -17,6 +17,17 @@ export interface BrandColors {
   accent?: string;
 }
 
+export interface ChannelProfile {
+  displayName?: string;
+  bio?: string;
+  website?: string;
+  email?: string;
+  phone?: string;
+  updatedAt?: string;
+}
+
+export type ChannelProfiles = Record<string, ChannelProfile>;
+
 export const brands = pgTable(
   "brands",
   {
@@ -43,6 +54,14 @@ export const brands = pgTable(
       .notNull(),
     colors: jsonb("colors").$type<BrandColors>().default({}).notNull(),
     toneOfVoice: text("tone_of_voice"),
+    channelProfiles: jsonb("channel_profiles")
+      .$type<ChannelProfiles>()
+      .default({})
+      .notNull(),
+    // Null until the owner approves automatic replies for "aman" messages.
+    autoReplyApprovedAt: timestamp("auto_reply_approved_at", {
+      withTimezone: true,
+    }),
     automationPaused: boolean("automation_paused").default(false).notNull(),
     isGuestDemo: boolean("is_guest_demo").default(false).notNull(),
     onboardingCompletedAt: timestamp("onboarding_completed_at", {
@@ -90,6 +109,8 @@ export const oauthTokens = pgTable(
       .references(() => brands.id, { onDelete: "cascade" }),
     provider: text("provider").notNull(),
     accountLabel: text("account_label").notNull(),
+    // WhatsApp Phone Number ID or email sender address.
+    externalId: text("external_id"),
     encryptedAccessToken: text("encrypted_access_token"),
     encryptedRefreshToken: text("encrypted_refresh_token"),
     scopes: jsonb("scopes").$type<string[]>().default([]).notNull(),

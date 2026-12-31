@@ -50,11 +50,13 @@ export function AnalyticsWorkspace({
   hasSession,
   brandName,
   initialData,
+  isSampleData = false,
   initialTab = "attribution",
 }: {
   hasSession: boolean;
   brandName: string | null;
   initialData: AnalyticsData | null;
+  isSampleData?: boolean;
   initialTab?: AnalyticsTabKey;
 }) {
   const router = useRouter();
@@ -232,10 +234,15 @@ export function AnalyticsWorkspace({
           <h2 className="text-xl font-semibold tracking-tight">
             Analytics & Atribusi ({brandName})
           </h2>
+          {isSampleData ? (
+            <Badge variant="outline">Berisi data contoh (sintetis)</Badge>
+          ) : null}
           <p className="text-muted-foreground text-sm">
-            Seluruh angka dihitung langsung dari PostgreSQL: jejak konten
-            organik melalui tautan berkode <code className="font-mono">/r/[code]</code>{" "}
-            sampai status transaksi.
+            Jejak konten organik lewat tautan berkode{" "}
+            <code className="font-mono">/r/[code]</code> sampai status transaksi.
+            {isSampleData
+              ? " Angka awal berasal dari data contoh. Klik dan prospek baru ikut dihitung."
+              : ""}
           </p>
         </div>
 

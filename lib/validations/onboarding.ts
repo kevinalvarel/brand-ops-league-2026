@@ -250,7 +250,8 @@ export const onboardingStep3Schema = z.object({
 
 export const onboardingSchema = onboardingStep1Schema
   .merge(onboardingStep2Schema)
-  .merge(onboardingStep3Schema);
+  .merge(onboardingStep3Schema)
+  .extend({ approveAutoReply: z.boolean().optional() });
 
 export type OnboardingInput = z.infer<typeof onboardingSchema>;
 export type AdditionalFactInput = z.infer<typeof additionalFactItemSchema>;

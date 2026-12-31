@@ -3,6 +3,8 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 
 import { getDbTx, type AppDatabase } from "@/db";
+import { deliverMessage } from "@/lib/messaging/delivery";
+import { assertMessageClaims } from "@/lib/messaging/message-claims";
 import {
   approvalRequests,
   attributionLinks,
@@ -570,6 +572,8 @@ export class LeadService {
       const finalBody = (input.body ?? payload.body ?? "").trim();
       const channel = payload.channel === "whatsapp" ? "whatsapp" : "email";
       const factIds = Array.isArray(payload.factIds) ? payload.factIds : [];
+      await assertMessageClaims(brandId, finalBody, input.endorseClaims);
+      const outbox: string[] = [];
 
       const txOutcome = await db.transaction(async (tx) => {
         const [existingConv] = await tx
@@ -619,7 +623,7 @@ export class LeadService {
               .returning({ id: conversations.id })
           )[0].id;
 
-        await tx
+        const inserted = await tx
           .insert(messages)
           .values({
             brandId,
@@ -628,19 +632,24 @@ export class LeadService {
             body: finalBody,
             riskLevel: "sensitif",
             factIds,
+            subject: input.subject ?? payload.subject ?? null,
+            templateName: input.templateName ?? null,
+            deliveryStatus: "pending",
             idempotencyKey: `outreach:${approval.id}`,
             createdAt: now,
           })
-          .onConflictDoNothing();
+          .onConflictDoNothing()
+          .returning({ id: messages.id });
+        outbox.push(...inserted.map((row) => row.id));
 
         await this.tracer.record(
           {
             brandId,
             runPrefix: "outreach",
-            toolName: "send_message",
+            toolName: "approval_decision",
             approvalId: approval.id,
             inputJson: { leadId: lead.id, channel },
-            outputJson: { sent: true, conversationId: convId },
+            outputJson: { status: "approved", conversationId: convId },
             startedAtMs: startedAt,
           },
           tx,
@@ -653,6 +662,9 @@ export class LeadService {
         throw new ConflictError(
           "Kontak prospek ini berstatus opt-out dan tidak diperbolehkan menerima pesan outreach.",
         );
+      }
+      for (const messageId of outbox) {
+        await deliverMessage(messageId);
       }
     } else if (input.action === "edit_draft") {
       await db.transaction(async (tx) => {

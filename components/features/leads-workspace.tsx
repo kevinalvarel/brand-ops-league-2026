@@ -13,6 +13,12 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+
+import {
+  DeliveryProblem,
+  deliveryLabel,
+} from "@/components/features/delivery-status";
+import { EndorseClaimsField } from "@/components/features/endorse-claims-field";
 import { useForm } from "react-hook-form";
 
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
@@ -89,7 +95,7 @@ function getOutreachStatusBadge(lead: LeadItem) {
     return { label: "Belum ada draf", variant: "outline" as const };
   }
   if (lead.outreachDraft.status === "approved") {
-    return { label: "Terkirim", variant: "secondary" as const };
+    return { label: "Disetujui", variant: "secondary" as const };
   }
   if (lead.outreachDraft.status === "rejected") {
     return { label: "Ditolak", variant: "destructive" as const };
@@ -104,6 +110,7 @@ export function LeadsWorkspace({
   factsCount,
   initialLeads,
   initialTab = "prospects",
+  initialKeywords = "",
 }: {
   hasSession: boolean;
   brandName: string | null;
@@ -111,6 +118,7 @@ export function LeadsWorkspace({
   factsCount: number;
   initialLeads: LeadItem[];
   initialTab?: LeadsTabKey;
+  initialKeywords?: string;
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<LeadsTabKey>(initialTab);
@@ -130,6 +138,9 @@ export function LeadsWorkspace({
   const [editedOutreachSubject, setEditedOutreachSubject] = useState("");
   const [editedOutreachBody, setEditedOutreachBody] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [endorseClaims, setEndorseClaims] = useState(false);
+  const [needsEndorsement, setNeedsEndorsement] = useState(false);
+  const [templateName, setTemplateName] = useState("");
 
   const [deleteTarget, setDeleteTarget] = useState<LeadItem | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -171,7 +182,7 @@ export function LeadsWorkspace({
     mode: "onTouched",
     defaultValues: {
       urlsText: "",
-      icpKeywords: "",
+      icpKeywords: initialKeywords,
     },
   });
 
@@ -363,15 +374,25 @@ export function LeadsWorkspace({
       const response = await fetch(`/api/leads/${leadId}/outreach`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(
+          payload.action === "approve_and_send"
+            ? {
+                ...payload,
+                endorseClaims: endorseClaims || undefined,
+                templateName: templateName.trim() || undefined,
+              }
+            : payload,
+        ),
       });
 
       const data = (await response.json().catch(() => null)) as {
         error?: string;
+        needsEndorsement?: boolean;
         lead?: LeadItem | null;
       } | null;
 
       if (!response.ok || !data?.lead) {
+        if (data?.needsEndorsement) setNeedsEndorsement(true);
         setErrorMessage(data?.error ?? "Gagal memproses draf outreach.");
         return;
       }
@@ -381,7 +402,14 @@ export function LeadsWorkspace({
         prev.map((item) => (item.id === updated.id ? updated : item)),
       );
       selectLead(updated);
-      setStatusMessage(successText);
+      setEndorseClaims(false);
+      setNeedsEndorsement(false);
+      const delivery = updated.outreachDraft?.delivery;
+      setStatusMessage(
+        payload.action === "approve_and_send" && delivery
+          ? `${successText} Status: ${deliveryLabel(delivery.status).toLowerCase()}.`
+          : successText,
+      );
       router.refresh();
     } catch {
       setErrorMessage("Koneksi terputus saat memproses outreach.");
@@ -1025,7 +1053,10 @@ export function LeadsWorkspace({
                               {activeLead.outreachDraft.channel === "whatsapp"
                                 ? "WhatsApp"
                                 : "Email"}{" "}
-                              Disetujui & Terkirim
+                              {deliveryLabel(
+                                activeLead.outreachDraft.delivery?.status ??
+                                  null,
+                              )}
                             </span>
                             {activeLead.outreachDraft.citedFacts[0] ? (
                               <span className="font-mono">
@@ -1037,6 +1068,16 @@ export function LeadsWorkspace({
                           <p className="text-foreground leading-relaxed whitespace-pre-wrap">
                             {activeLead.outreachDraft.body}
                           </p>
+                          {activeLead.outreachDraft.delivery ? (
+                            <DeliveryProblem
+                              error={activeLead.outreachDraft.delivery.error}
+                              messageId={
+                                activeLead.outreachDraft.delivery.messageId
+                              }
+                              onRetried={() => window.location.reload()}
+                              status={activeLead.outreachDraft.delivery.status}
+                            />
+                          ) : null}
                           <Button
                             className="min-h-9"
                             nativeButton={false}
@@ -1125,6 +1166,31 @@ export function LeadsWorkspace({
                             </p>
                           ) : null}
 
+                          {needsEndorsement ? (
+                            <EndorseClaimsField
+                              checked={endorseClaims}
+                              id="outreach-endorse"
+                              onChange={setEndorseClaims}
+                            />
+                          ) : null}
+
+                          {activeLead.outreachDraft.channel === "whatsapp" ? (
+                            <div className="space-y-1">
+                              <Label htmlFor="outreach-template">
+                                Template WhatsApp (wajib untuk pesan pertama)
+                              </Label>
+                              <Input
+                                className="h-11 md:h-9"
+                                id="outreach-template"
+                                onChange={(event) =>
+                                  setTemplateName(event.target.value)
+                                }
+                                placeholder="Nama template yang disetujui Meta"
+                                value={templateName}
+                              />
+                            </div>
+                          ) : null}
+
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex gap-2">
                               <Button
@@ -1190,7 +1256,7 @@ export function LeadsWorkspace({
                                       ? editedOutreachBody
                                       : activeLead.outreachDraft!.body,
                                   },
-                                  `Outreach untuk ${activeLead.companyName} disetujui dan tercatat terkirim ke Inbox.`,
+                                  `Outreach untuk ${activeLead.companyName} disetujui dan masuk Inbox.`,
                                 )
                               }
                               size="sm"

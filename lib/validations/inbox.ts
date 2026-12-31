@@ -21,6 +21,7 @@ export const inboxDecisionSchema = z
       .optional(),
     optOut: z.boolean().optional(),
     automationEnabled: z.boolean().optional(),
+    endorseClaims: z.boolean().optional(),
     templateName: z
       .string()
       .trim()
@@ -62,7 +63,7 @@ export const simulateInboundSchema = z.object({
   message: z
     .string()
     .trim()
-    .min(5, "Isi pesan simulasi minimal 5 karakter.")
+    .min(2, "Isi pesan simulasi minimal 2 karakter.")
     .max(1000, "Isi pesan maksimal 1000 karakter."),
   presetTier: z.enum(["auto", "aman", "sensitif", "berisiko"]),
 });

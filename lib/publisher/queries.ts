@@ -1,19 +1,28 @@
 import "server-only";
 
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { attributionLinks, contentDrafts, publishJobs } from "@/db/schema";
+import {
+  attributionLinks,
+  contentDrafts,
+  oauthTokens,
+  publishJobs,
+} from "@/db/schema";
 import type {
   ClaimStatusValue,
   ContentChannelValue,
   DraftStatusValue,
 } from "@/lib/validations/content";
 
+/** Channels that post for real. Every other channel is a labeled simulation. */
+export type LiveChannel = "linkedin";
+
 export interface PublisherDraftItem {
   id: string;
   channel: ContentChannelValue;
   caption: string;
+  mediaUrl: string | null;
   status: DraftStatusValue;
   claimStatus: ClaimStatusValue;
   approvalStatus: "pending" | "approved" | "rejected";
@@ -38,10 +47,11 @@ export interface PublisherJobItem {
 export async function getPublisherData(brandId: string): Promise<{
   drafts: PublisherDraftItem[];
   jobs: PublisherJobItem[];
+  liveChannels: LiveChannel[];
 }> {
   const db = getDb();
 
-  const [draftRows, jobRows, attrRows] = await Promise.all([
+  const [draftRows, jobRows, attrRows, linkedInTokens] = await Promise.all([
     db
       .select()
       .from(contentDrafts)
@@ -59,6 +69,17 @@ export async function getPublisherData(brandId: string): Promise<{
       })
       .from(attributionLinks)
       .where(eq(attributionLinks.brandId, brandId)),
+    db
+      .select({ id: oauthTokens.id })
+      .from(oauthTokens)
+      .where(
+        and(
+          eq(oauthTokens.brandId, brandId),
+          eq(oauthTokens.provider, "linkedin"),
+          isNull(oauthTokens.revokedAt),
+        ),
+      )
+      .limit(1),
   ]);
 
   const draftMap = new Map(draftRows.map((d) => [d.id, d]));
@@ -80,10 +101,12 @@ export async function getPublisherData(brandId: string): Promise<{
   }
 
   return {
+    liveChannels: linkedInTokens.length > 0 ? ["linkedin"] : [],
     drafts: draftRows.map((draft) => ({
       id: draft.id,
       channel: draft.channel,
       caption: draft.caption,
+      mediaUrl: draft.mediaUrl,
       status: draft.status,
       claimStatus: draft.claimStatus,
       approvalStatus: draft.approvalStatus,

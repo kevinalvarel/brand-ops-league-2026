@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 import { getDbTx, type AppDatabase } from "@/db";
 import {
@@ -14,9 +14,14 @@ import {
 import {
   defaultInboxClassifierAgent,
   type InboxClassifierAgent,
+  type InboxClassifierAgentResult,
 } from "@/lib/agents/inbox-classifier";
+import { findAttributionCode, linkLeadToAttribution } from "@/lib/attribution";
 import { defaultGuardrails, type GuardrailEngine } from "@/lib/guardrails/policy";
+import { deliverMessage } from "@/lib/messaging/delivery";
+import { isOptOutRequest } from "@/lib/messaging/opt-out";
 import { ConflictError, NotFoundError } from "@/lib/server/errors";
+import { isGroundedText } from "@/lib/validations/content";
 import {
   defaultExecutionTracer,
   type ExecutionTracer,
@@ -31,6 +36,9 @@ export interface NormalizedInboundWebhook {
   subject?: string;
   body: string;
   inboundAt: Date;
+  /** `form` is the public contact page: it never auto-sends and opens no 24h window. */
+  source?: "webhook" | "form";
+  attributionCode?: string | null;
 }
 
 export interface InboundWebhookResult {
@@ -41,10 +49,21 @@ export interface InboundWebhookResult {
   actionTaken?: string;
 }
 
+const OPT_OUT_RESULT: InboxClassifierAgentResult = {
+  riskLevel: "aman",
+  draftBody: null,
+  citedFacts: [],
+  intentSummary: "Permintaan berhenti menerima pesan.",
+  leadScoreDelta: -20,
+  mode: "deterministic_fallback",
+  model: "opt_out_guard",
+  latencyMs: 0,
+};
+
 /**
- * Unified inbound webhook pipeline shared across WhatsApp Business and Email.
+ * Unified inbound pipeline shared by WhatsApp Business, Email, and the contact form.
  * Enforces idempotency, AI 3-tier classification, Crisis Lock, Opt-out Lock,
- * and WhatsApp 24-hour freeform messaging window.
+ * the owner's auto-reply consent, and content attribution.
  */
 export class InboundWebhookProcessor {
   constructor(
@@ -60,6 +79,7 @@ export class InboundWebhookProcessor {
     const db = this.dbProvider();
     const startedAt = Date.now();
     const isWhatsapp = input.channel === "whatsapp";
+    const fromForm = input.source === "form";
     const idempotencyPrefix = isWhatsapp ? "wa" : "email";
     const inboundIdempotencyKey = `${idempotencyPrefix}:${input.messageId}`;
 
@@ -79,6 +99,7 @@ export class InboundWebhookProcessor {
         name: brands.name,
         toneOfVoice: brands.toneOfVoice,
         automationPaused: brands.automationPaused,
+        autoReplyApprovedAt: brands.autoReplyApprovedAt,
       })
       .from(brands)
       .where(eq(brands.id, input.brandId))
@@ -100,17 +121,24 @@ export class InboundWebhookProcessor {
       .where(eq(brandFacts.brandId, brandRow.id))
       .orderBy(asc(brandFacts.category));
 
-    const classified = await this.classifier.run({
-      messageText: input.body,
-      channel: input.channel,
-      brandName: brandRow.name,
-      toneOfVoice: brandRow.toneOfVoice,
-      facts,
-      presetTier: "auto",
-    });
+    const optOutRequested = isOptOutRequest(input.body);
+    const classified = optOutRequested
+      ? OPT_OUT_RESULT
+      : await this.classifier.run({
+          messageText: input.body,
+          channel: input.channel,
+          brandName: brandRow.name,
+          toneOfVoice: brandRow.toneOfVoice,
+          facts,
+          presetTier: "auto",
+        });
 
+    const outbox: string[] = [];
     const outcome = await db.transaction(async (tx) => {
-      const contactColumn = isWhatsapp ? leads.contactPhone : leads.contactEmail;
+      // Providers format numbers differently, so compare digits and lowercase email.
+      const contactMatch = isWhatsapp
+        ? sql`regexp_replace(coalesce(${leads.contactPhone}, ''), '[^0-9]', '', 'g') = ${input.contactIdentifier.replace(/\D/g, "")}`
+        : sql`lower(${leads.contactEmail}) = ${input.contactIdentifier.toLowerCase()}`;
       let [lead] = await tx
         .select({
           id: leads.id,
@@ -118,20 +146,20 @@ export class InboundWebhookProcessor {
           score: leads.score,
         })
         .from(leads)
-        .where(
-          and(
-            eq(leads.brandId, brandRow.id),
-            eq(contactColumn, input.contactIdentifier),
-          ),
-        )
+        .where(and(eq(leads.brandId, brandRow.id), contactMatch))
         .limit(1);
+
+      const channelLabel = fromForm
+        ? "formulir kontak"
+        : isWhatsapp
+          ? "WhatsApp Business"
+          : "Email";
 
       if (!lead) {
         const initialScore = Math.max(
           0,
           Math.min(100, 55 + classified.leadScoreDelta),
         );
-        const channelLabel = isWhatsapp ? "WhatsApp Business" : "Email";
         [lead] = await tx
           .insert(leads)
           .values({
@@ -141,7 +169,7 @@ export class InboundWebhookProcessor {
               ? { contactPhone: input.contactIdentifier }
               : { contactEmail: input.contactIdentifier }),
             score: initialScore,
-            scoreReason: `Masuk dari webhook ${channelLabel}: ${classified.intentSummary}`,
+            scoreReason: `Masuk dari ${channelLabel}: ${classified.intentSummary}`,
           })
           .returning({
             id: leads.id,
@@ -159,6 +187,12 @@ export class InboundWebhookProcessor {
           .where(eq(leads.id, lead.id));
       }
 
+      const code = input.attributionCode ?? findAttributionCode(input.body);
+      if (code) {
+        await linkLeadToAttribution(tx, brandRow.id, lead.id, code);
+      }
+
+      const inboundWindow = fromForm ? {} : { lastInboundAt: input.inboundAt };
       let [conv] = await tx
         .select()
         .from(conversations)
@@ -181,17 +215,14 @@ export class InboundWebhookProcessor {
             optOut: false,
             automationEnabled: true,
             escalatedToHuman: false,
-            lastInboundAt: input.inboundAt,
+            ...inboundWindow,
             updatedAt: input.inboundAt,
           })
           .returning();
       } else {
         [conv] = await tx
           .update(conversations)
-          .set({
-            lastInboundAt: input.inboundAt,
-            updatedAt: input.inboundAt,
-          })
+          .set({ ...inboundWindow, updatedAt: input.inboundAt })
           .where(eq(conversations.id, conv.id))
           .returning();
       }
@@ -213,40 +244,55 @@ export class InboundWebhookProcessor {
         createdAt: input.inboundAt,
       });
 
-      const canReplyAutomatically = this.guardrails.canAutoReply({
-        automationPaused: brandRow.automationPaused,
-        optOut: conv.optOut,
-        conversationAutomationEnabled: conv.automationEnabled,
-      });
-
       let actionTaken = "logged_only";
 
-      if (canReplyAutomatically) {
-        if (classified.riskLevel === "aman" && classified.draftBody) {
-          const waWindowOk = isWhatsapp
-            ? this.guardrails.evaluateWhatsappReplyPolicy({
-                lastInboundAt: input.inboundAt,
-              }).allowed
-            : true;
-
-          if (waWindowOk) {
-            await tx
-              .insert(messages)
-              .values({
-                brandId: brandRow.id,
-                conversationId: conv.id,
-                direction: "outbound",
-                body: classified.draftBody,
-                riskLevel: "aman",
-                factIds: citedFactIds,
-                idempotencyKey: `${idempotencyPrefix}-reply:${input.messageId}`,
-                createdAt: new Date(input.inboundAt.getTime() + 1000),
-              })
-              .onConflictDoNothing();
-            actionTaken = "auto_replied";
-          }
-        } else if (classified.riskLevel === "sensitif" && classified.draftBody) {
-          const channelDisplay = isWhatsapp ? "WhatsApp" : "Email";
+      if (optOutRequested) {
+        await tx
+          .update(conversations)
+          .set({ optOut: true, automationEnabled: false })
+          .where(eq(conversations.id, conv.id));
+        actionTaken = "opted_out";
+      } else if (classified.riskLevel === "berisiko") {
+        // Escalation hands the thread to a person, so no automation lock applies.
+        await tx
+          .update(conversations)
+          .set({ escalatedToHuman: true, automationEnabled: false })
+          .where(eq(conversations.id, conv.id));
+        actionTaken = "escalated_to_human";
+      } else if (
+        classified.draftBody &&
+        this.guardrails.canAutoReply({
+          automationPaused: brandRow.automationPaused,
+          optOut: conv.optOut,
+          conversationAutomationEnabled: conv.automationEnabled,
+        })
+      ) {
+        if (
+          classified.riskLevel === "aman" &&
+          brandRow.autoReplyApprovedAt &&
+          !fromForm &&
+          // A model can cite a real fact and still invent a number.
+          isGroundedText(classified.draftBody, facts)
+        ) {
+          const inserted = await tx
+            .insert(messages)
+            .values({
+              brandId: brandRow.id,
+              conversationId: conv.id,
+              direction: "outbound",
+              body: classified.draftBody,
+              riskLevel: "aman",
+              factIds: citedFactIds,
+              subject: input.subject ? `Re: ${input.subject}` : null,
+              deliveryStatus: "pending",
+              idempotencyKey: `${idempotencyPrefix}-reply:${input.messageId}`,
+              createdAt: new Date(input.inboundAt.getTime() + 1000),
+            })
+            .onConflictDoNothing()
+            .returning({ id: messages.id });
+          outbox.push(...inserted.map((row) => row.id));
+          actionTaken = "auto_replied";
+        } else {
           await tx.insert(approvalRequests).values({
             brandId: brandRow.id,
             actionType: "send_message",
@@ -254,23 +300,14 @@ export class InboundWebhookProcessor {
               conversationId: conv.id,
               companyName: lead.companyName,
               channel: input.channel,
-              riskLevel: "sensitif",
+              riskLevel: classified.riskLevel,
               body: classified.draftBody,
               factIds: citedFactIds,
-              summary: `Draf balasan ${channelDisplay} untuk ${lead.companyName} menunggu persetujuan.`,
+              summary: `Draf balasan ${channelLabel} untuk ${lead.companyName} menunggu persetujuan.`,
             },
             status: "pending",
           });
           actionTaken = "queued_for_approval";
-        } else if (classified.riskLevel === "berisiko") {
-          await tx
-            .update(conversations)
-            .set({
-              escalatedToHuman: true,
-              automationEnabled: false,
-            })
-            .where(eq(conversations.id, conv.id));
-          actionTaken = "escalated_to_human";
         }
       }
 
@@ -278,15 +315,12 @@ export class InboundWebhookProcessor {
         {
           brandId: brandRow.id,
           runPrefix: idempotencyPrefix,
-          toolName: isWhatsapp
-            ? "webhook_whatsapp_inbound"
-            : "webhook_email_inbound",
-          inputJson: {
-            messageId: input.messageId,
-            ...(isWhatsapp
-              ? { fromPhone: input.contactIdentifier }
-              : { fromEmail: input.contactIdentifier }),
-          },
+          toolName: fromForm
+            ? "contact_form_inbound"
+            : isWhatsapp
+              ? "webhook_whatsapp_inbound"
+              : "webhook_email_inbound",
+          inputJson: { messageId: input.messageId },
           outputJson: {
             riskLevel: classified.riskLevel,
             actionTaken,
@@ -304,6 +338,10 @@ export class InboundWebhookProcessor {
         actionTaken,
       };
     });
+
+    for (const messageId of outbox) {
+      await deliverMessage(messageId);
+    }
 
     return { deduplicated: false, ok: true, ...outcome };
   }

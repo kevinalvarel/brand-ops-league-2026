@@ -41,6 +41,7 @@ async function PublisherContent() {
       hasSession
       initialDrafts={data.drafts}
       initialJobs={data.jobs}
+      initialLiveChannels={data.liveChannels}
       initialTab="preview"
     />
   );

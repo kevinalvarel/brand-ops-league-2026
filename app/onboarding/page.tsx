@@ -221,6 +221,7 @@ async function OnboardingContent({
     primaryChannels: resolveChannels(activeBrand.primaryChannels),
     businessEmail: activeBrand.businessEmail ?? "",
     businessPhone: activeBrand.businessPhone ?? "",
+    approveAutoReply: Boolean(activeBrand.autoReplyApprovedAt),
   };
 
   return (

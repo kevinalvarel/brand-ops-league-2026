@@ -415,26 +415,46 @@ export function StudioWorkspace({
     }
   }
 
+  async function fetchMediaJob(draftId: string) {
+    const response = await fetch(`/api/content/${draftId}/media-job`, {
+      cache: "no-store",
+    });
+    const data = (await response.json().catch(() => null)) as {
+      job?: {
+        jobId: string;
+        status: string;
+        progress: number;
+        message: string;
+        mediaUrl?: string | null;
+      } | null;
+    } | null;
+
+    if (!response.ok || !data?.job) return null;
+    setMediaJobProgress(data.job);
+    return data.job;
+  }
+
   async function handlePollMediaJob(draftId: string) {
     setBusyAction("media_poll");
     try {
-      const response = await fetch(`/api/content/${draftId}/media-job`, {
-        cache: "no-store",
-      });
-      const data = (await response.json().catch(() => null)) as {
-        job?: {
-          jobId: string;
-          status: string;
-          progress: number;
-          message: string;
-        } | null;
-      } | null;
-
-      if (response.ok && data?.job) {
-        setMediaJobProgress(data.job);
-      }
+      const job = await fetchMediaJob(draftId);
+      if (job?.status === "completed") router.refresh();
     } finally {
       setBusyAction(null);
+    }
+  }
+
+  async function waitForMediaJob(draft: StudioDraftItem) {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const job = await fetchMediaJob(draft.id);
+      if (!job || job.status === "failed") return;
+      if (job.status === "completed") {
+        replaceDraft({ ...draft, mediaUrl: job.mediaUrl ?? draft.mediaUrl });
+        setNotice(job.message);
+        router.refresh();
+        return;
+      }
     }
   }
 
@@ -521,10 +541,8 @@ export function StudioWorkspace({
       if (data.job) {
         setMediaJobProgress(data.job);
       }
-      setNotice(
-        data.job?.message ?? `Job aset gambar selesai (${data.jobId}).`,
-      );
-      router.refresh();
+      setNotice(data.job?.message ?? `Job gambar ${data.jobId} berjalan.`);
+      await waitForMediaJob(data.draft);
     } catch {
       setErrorMessage("Koneksi terputus saat membuat aset gambar.");
     } finally {
@@ -1485,7 +1503,11 @@ export function StudioWorkspace({
                               segment.link.status,
                             )}
                             key={`${segment.link.id}-${idx}`}
-                            title={`${segment.link.factKey} (v${segment.link.factVersionUsed} / terbaru v${segment.link.currentVersion})`}
+                            title={
+                              segment.link.factId
+                                ? `${segment.link.factKey} (v${segment.link.factVersionUsed} / terbaru v${segment.link.currentVersion})`
+                                : segment.link.factKey.replaceAll("_", " ")
+                            }
                           >
                             {segment.text}
                           </mark>
@@ -1534,10 +1556,14 @@ export function StudioWorkspace({
                                   </span>
                                 </div>
                                 <span className="text-muted-foreground font-mono text-xs">
-                                  {link.factKey} · v{link.factVersionUsed}
-                                  {link.currentVersion !== link.factVersionUsed
-                                    ? ` -> terbaru v${link.currentVersion}`
-                                    : ""}
+                                  {link.factId
+                                    ? `${link.factKey} · v${link.factVersionUsed}${
+                                        link.currentVersion !==
+                                        link.factVersionUsed
+                                          ? ` -> terbaru v${link.currentVersion}`
+                                          : ""
+                                      }`
+                                    : link.factKey.replaceAll("_", " ")}
                                 </span>
                               </div>
 
@@ -1550,7 +1576,7 @@ export function StudioWorkspace({
 
                               {link.status !== "bersumber" ? (
                                 <div className="flex flex-wrap gap-2 pt-1">
-                                  {isOutdated ? (
+                                  {isOutdated && link.factId ? (
                                     <Button
                                       className="min-h-11 sm:min-h-8"
                                       disabled={busyAction !== null}

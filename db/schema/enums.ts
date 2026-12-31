@@ -40,6 +40,13 @@ export const messageDirectionEnum = pgEnum("message_direction", [
   "outbound",
 ]);
 
+export const deliveryStatusEnum = pgEnum("delivery_status", [
+  "pending",
+  "sent",
+  "simulated",
+  "failed",
+]);
+
 export const riskLevelEnum = pgEnum("risk_level", [
   "aman",
   "sensitif",

@@ -13,6 +13,8 @@ const SAMPLE_BRAND: AccessibleBrand = {
   name: "NusaLogistik B2B",
   bio: "Layanan distribusi kargo dan pergudangan B2B antar-kota di Pulau Jawa.",
   logoUrl: null,
+  channelProfiles: {},
+  autoReplyApprovedAt: null,
   industry: "logistik_distribusi",
   companySize: "11-50",
   websiteUrl: "https://contoh.nusalogistik.invalid",

@@ -53,6 +53,7 @@ async function AnalyticsSectionContent({
   return (
     <AnalyticsWorkspace
       brandName={activeBrand.name}
+      isSampleData={activeBrand.isGuestDemo}
       hasSession
       initialData={data}
       initialTab={initialTab}

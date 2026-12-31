@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, like } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import {
@@ -8,6 +8,7 @@ import {
   attributionLinks,
   brandFacts,
   leads,
+  messages,
 } from "@/db/schema";
 
 export interface LeadCitedFact {
@@ -25,6 +26,13 @@ export interface LeadOutreachDraft {
   status: "pending" | "approved" | "rejected";
   citedFacts: LeadCitedFact[];
   createdAt: string;
+  delivery: LeadOutreachDelivery | null;
+}
+
+export interface LeadOutreachDelivery {
+  messageId: string;
+  status: "pending" | "sent" | "simulated" | "failed" | null;
+  error: string | null;
 }
 
 export interface LeadItem {
@@ -76,8 +84,35 @@ function parseOutreachApproval(
         .map((id) => factMap.get(id))
         .filter((f): f is LeadCitedFact => Boolean(f)),
       createdAt: approval.createdAt.toISOString(),
+      delivery: null,
     },
   };
+}
+
+/** Delivery state of approved outreach, keyed by approval id. */
+async function getOutreachDeliveries(
+  brandId: string,
+): Promise<Map<string, LeadOutreachDelivery>> {
+  const rows = await getDb()
+    .select({
+      id: messages.id,
+      key: messages.idempotencyKey,
+      status: messages.deliveryStatus,
+      error: messages.deliveryError,
+    })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.brandId, brandId),
+        like(messages.idempotencyKey, "outreach:%"),
+      ),
+    );
+  return new Map(
+    rows.map((row) => [
+      (row.key ?? "").slice("outreach:".length),
+      { messageId: row.id, status: row.status, error: row.error },
+    ]),
+  );
 }
 
 export async function getLeadsForBrand(brandId: string): Promise<{
@@ -125,6 +160,7 @@ export async function getLeadsForBrand(brandId: string): Promise<{
       .orderBy(desc(approvalRequests.createdAt)),
   ]);
 
+  const deliveries = await getOutreachDeliveries(brandId);
   const attrMap = new Map(attrRows.map((a) => [a.id, a.code]));
   const factMap = new Map(factRows.map((f) => [f.id, f]));
 
@@ -132,7 +168,10 @@ export async function getLeadsForBrand(brandId: string): Promise<{
   for (const approval of approvalRows) {
     const parsed = parseOutreachApproval(approval, factMap);
     if (parsed && !latestOutreachByLead.has(parsed.leadId)) {
-      latestOutreachByLead.set(parsed.leadId, parsed.draft);
+      latestOutreachByLead.set(parsed.leadId, {
+        ...parsed.draft,
+        delivery: deliveries.get(parsed.draft.approvalId) ?? null,
+      });
     }
   }
 
@@ -210,7 +249,11 @@ export async function getLeadItemById(
   for (const approval of approvalRows) {
     const parsed = parseOutreachApproval(approval, factMap);
     if (parsed && parsed.leadId === lead.id) {
-      outreachDraft = parsed.draft;
+      const deliveries = await getOutreachDeliveries(brandId);
+      outreachDraft = {
+        ...parsed.draft,
+        delivery: deliveries.get(parsed.draft.approvalId) ?? null,
+      };
       break;
     }
   }

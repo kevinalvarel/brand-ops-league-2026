@@ -27,6 +27,11 @@ import { Textarea } from "@/components/ui/textarea";
 import type { InboxThreadItem } from "@/lib/inbox/queries";
 import { cn } from "@/lib/utils";
 import {
+  DeliveryProblem,
+  deliveryLabel,
+} from "@/components/features/delivery-status";
+import { EndorseClaimsField } from "@/components/features/endorse-claims-field";
+import {
   computeWhatsappWindow,
   simulateInboundSchema,
   type SimulateInboundInput,
@@ -113,6 +118,9 @@ export function InboxWorkspace({
   const [editingDraft, setEditingDraft] = useState(false);
   const [draftBody, setDraftBody] = useState("");
   const [manualReply, setManualReply] = useState("");
+  const [endorseClaims, setEndorseClaims] = useState(false);
+  const [needsEndorsement, setNeedsEndorsement] = useState(false);
+  const [templateName, setTemplateName] = useState("");
   const [submittingAction, setSubmittingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -157,6 +165,9 @@ export function InboxWorkspace({
     setActionError(null);
     setStatusNotice(null);
     setMobileShowDetail(true);
+    setEndorseClaims(false);
+    setNeedsEndorsement(false);
+    setTemplateName("");
   }
 
   async function runThreadAction(
@@ -172,15 +183,21 @@ export function InboxWorkspace({
       const response = await fetch(`/api/inbox/${threadId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          ...payload,
+          endorseClaims: endorseClaims || undefined,
+          templateName: templateName.trim() || undefined,
+        }),
       });
 
       const data = (await response.json().catch(() => null)) as {
         error?: string;
+        needsEndorsement?: boolean;
         thread?: InboxThreadItem | null;
       } | null;
 
       if (!response.ok || !data?.thread) {
+        if (data?.needsEndorsement) setNeedsEndorsement(true);
         setActionError(data?.error ?? "Gagal memproses aksi percakapan.");
         return;
       }
@@ -191,7 +208,19 @@ export function InboxWorkspace({
       );
       setEditingDraft(false);
       setManualReply("");
-      setStatusNotice(successText);
+      setEndorseClaims(false);
+      setNeedsEndorsement(false);
+      const sent =
+        payload.action === "approve_and_send" ||
+        payload.action === "send_manual_reply";
+      const latest = updated.messages
+        .filter((m) => m.direction === "outbound")
+        .at(-1);
+      setStatusNotice(
+        sent && latest?.deliveryStatus
+          ? `${successText} Status: ${deliveryLabel(latest.deliveryStatus).toLowerCase()}.`
+          : successText
+      );
       router.refresh();
     } catch {
       setActionError("Koneksi terputus saat memproses percakapan.");
@@ -674,11 +703,13 @@ export function InboxWorkspace({
                           <span className="text-muted-foreground font-medium">
                             {isInbound
                               ? `Pelanggan · ${formatTimeWib(msg.createdAt)}`
-                              : msg.riskLevel === "aman"
-                                ? `Balasan Otomatis AI (Aman · Terkirim) · ${formatTimeWib(msg.createdAt)}`
-                                : msg.riskLevel
-                                  ? `Balasan Disetujui (${msg.riskLevel}) · ${formatTimeWib(msg.createdAt)}`
-                                  : `Balasan Manusia · ${formatTimeWib(msg.createdAt)}`}
+                              : `${
+                                  msg.automatic
+                                    ? "Balasan Otomatis AI (Aman)"
+                                    : msg.riskLevel
+                                      ? `Balasan Disetujui (${msg.riskLevel})`
+                                      : "Balasan Manusia"
+                                } · ${deliveryLabel(msg.deliveryStatus)} · ${formatTimeWib(msg.createdAt)}`}
                           </span>
                           {primaryCitation ? (
                             <span className="text-muted-foreground font-mono">
@@ -690,6 +721,13 @@ export function InboxWorkspace({
                         <p className="text-sm leading-relaxed whitespace-pre-wrap">
                           {isInbound ? `\u201C${msg.body}\u201D` : msg.body}
                         </p>
+
+                        <DeliveryProblem
+                          error={msg.deliveryError}
+                          messageId={msg.id}
+                          onRetried={() => window.location.reload()}
+                          status={msg.deliveryStatus}
+                        />
                       </div>
                     );
                   })}
@@ -764,6 +802,30 @@ export function InboxWorkspace({
                   </p>
                 ) : null}
 
+                {needsEndorsement ? (
+                  <EndorseClaimsField
+                    checked={endorseClaims}
+                    id="inbox-endorse"
+                    onChange={setEndorseClaims}
+                  />
+                ) : null}
+
+                {activeThread.channel === "whatsapp" &&
+                !computeWhatsappWindow(activeThread.lastInboundAt).active ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="inbox-template">
+                      Template WhatsApp (jendela 24 jam sudah lewat)
+                    </Label>
+                    <Input
+                      className="h-11 md:h-9"
+                      id="inbox-template"
+                      onChange={(event) => setTemplateName(event.target.value)}
+                      placeholder="Nama template yang disetujui Meta"
+                      value={templateName}
+                    />
+                  </div>
+                ) : null}
+
                 {activeThread.pendingDraft ? (
                   <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <Button
@@ -827,7 +889,7 @@ export function InboxWorkspace({
                                 ? draftBody
                                 : activeThread.pendingDraft!.body,
                             },
-                            "Balasan disetujui dan terkirim ke pelanggan."
+                            "Balasan disetujui."
                           )
                         }
                         size="sm"
@@ -898,7 +960,7 @@ export function InboxWorkspace({
                               action: "send_manual_reply",
                               body: manualReply.trim(),
                             },
-                            "Balasan manual berhasil dikirim."
+                            "Balasan manual disimpan."
                           )
                         }
                         size="sm"

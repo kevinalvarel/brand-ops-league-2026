@@ -9,7 +9,10 @@ import {
   type BrandUrlExtractorAgent,
 } from "@/lib/agents/brand-extractor";
 import type { AccessibleBrand, SessionContext } from "@/lib/auth/types";
-import { invalidateOutdatedFactLinks } from "@/lib/brand-hub/fact-invalidation";
+import {
+  holdDraftsCitingDeletedFact,
+  invalidateOutdatedFactLinks,
+} from "@/lib/brand-hub/fact-invalidation";
 import {
   defaultScraperClient,
   type ScraperServiceClient,
@@ -145,6 +148,7 @@ export class BrandHubService {
             accent: input.accentColor || "#b91c1c",
           },
           onboardingCompletedAt: now,
+          autoReplyApprovedAt: input.approveAutoReply ? now : null,
           updatedAt: now,
         })
         .where(eq(brands.id, brand.id))
@@ -177,6 +181,16 @@ export class BrandHubService {
 
       for (const item of deduplicatedFacts) {
         const existing = existingMap.get(`${item.category}:${item.key}`);
+        // The wizard prefills from facts under other keys; a copy would outlive a later edit.
+        if (
+          !existing &&
+          existingFacts.some(
+            (fact) =>
+              fact.category === item.category && fact.value === item.value,
+          )
+        ) {
+          continue;
+        }
         if (!existing) {
           toInsert.push({
             brandId: brand.id,
@@ -291,6 +305,9 @@ export class BrandHubService {
           industry: input.industry,
           companySize: input.companySize,
           websiteUrl: input.websiteUrl || null,
+          ...(input.logoUrl !== undefined
+            ? { logoUrl: input.logoUrl || null }
+            : {}),
           location: input.location || null,
           bio: input.bio,
           targetAudience: input.targetAudience,
@@ -627,6 +644,12 @@ export class BrandHubService {
   public async deleteFact(brandId: string, factId: string) {
     const startedAt = Date.now();
     const deleted = await this.txDbProvider().transaction(async (tx) => {
+      // Must run before the delete, which clears the fact reference on the links.
+      const heldDraftCount = await holdDraftsCitingDeletedFact(
+        tx,
+        brandId,
+        factId,
+      );
       const [removed] = await tx
         .delete(brandFacts)
         .where(and(eq(brandFacts.id, factId), eq(brandFacts.brandId, brandId)))
@@ -645,7 +668,7 @@ export class BrandHubService {
           runPrefix: "fact",
           toolName: "delete_brand_fact",
           inputJson: { factId },
-          outputJson: { deletedKey: removed.key },
+          outputJson: { deletedKey: removed.key, heldDraftCount },
           startedAtMs: startedAt,
         },
         tx,

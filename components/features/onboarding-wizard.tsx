@@ -1410,6 +1410,25 @@ export function OnboardingWizard({
                   </dl>
                 </div>
               </div>
+
+              <label className="border-border flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm sm:p-5">
+                <input
+                  className="mt-1 size-4 shrink-0"
+                  type="checkbox"
+                  {...register("approveAutoReply")}
+                />
+                <span>
+                  <span className="font-medium">
+                    Setujui aturan balas otomatis (opsional)
+                  </span>
+                  <span className="text-muted-foreground mt-1 block text-xs leading-relaxed">
+                    Aman (FAQ, jam operasional) dibalas otomatis. Sensitif
+                    (penawaran, harga khusus, rapat) jadi draf. Berisiko
+                    (komplain, hukum) diteruskan ke Anda. Bisa diubah di
+                    Pengaturan.
+                  </span>
+                </span>
+              </label>
             </div>
           ) : null}
           </div>
@@ -1447,7 +1466,11 @@ export function OnboardingWizard({
             {stepIndex < STEP_META.length - 1 ? (
               <Button
                 className="min-h-11 w-full sm:min-h-10 sm:w-auto"
-                onClick={handleNextStep}
+                // React turns this same node into the submit button before the click ends.
+                onClick={(event) => {
+                  event.preventDefault();
+                  void handleNextStep();
+                }}
                 type="button"
               >
                 <span>Lanjut ke {STEP_META[stepIndex + 1].title}</span>

@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { EndorseClaimsField } from "@/components/features/endorse-claims-field";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,9 @@ export function ApprovalsWorkspace({
   const [editedSubject, setEditedSubject] = useState("");
   const [rejectReason, setRejectReason] = useState("");
   const [showRejectBox, setShowRejectBox] = useState(false);
+  const [endorseClaims, setEndorseClaims] = useState(false);
+  const [needsEndorsement, setNeedsEndorsement] = useState(false);
+  const [templateName, setTemplateName] = useState("");
 
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -105,6 +109,9 @@ export function ApprovalsWorkspace({
     setEditedText(item.editableText);
     setEditedSubject(item.subject ?? "");
     setErrorMessage(null);
+    setEndorseClaims(false);
+    setNeedsEndorsement(false);
+    setTemplateName("");
   }
 
   async function handleDecide(
@@ -133,15 +140,19 @@ export function ApprovalsWorkspace({
             decision === "rejected" && rejectReason.trim()
               ? rejectReason.trim()
               : undefined,
+          endorseClaims: endorseClaims || undefined,
+          templateName: templateName.trim() || undefined,
         }),
       });
 
       const data = (await response.json().catch(() => null)) as {
         error?: string;
         approvals?: ApprovalItem[];
+        needsEndorsement?: boolean;
       } | null;
 
       if (!response.ok || !data?.approvals) {
+        if (data?.needsEndorsement) setNeedsEndorsement(true);
         setErrorMessage(data?.error ?? "Gagal menyimpan keputusan persetujuan.");
         return;
       }
@@ -150,6 +161,9 @@ export function ApprovalsWorkspace({
       setEditing(false);
       setShowRejectBox(false);
       setRejectReason("");
+      setEndorseClaims(false);
+      setNeedsEndorsement(false);
+      setTemplateName("");
       setNotice(
         decision === "approved"
           ? `Permintaan "${getApprovalActionLabel(item.actionType)}" disetujui dan dijalankan.`
@@ -421,9 +435,11 @@ export function ApprovalsWorkspace({
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="text-sm font-semibold">
-                        {activeItem.editableField === "caption"
-                          ? "Pratinjau Caption Konten"
-                          : "Pratinjau Isi Pesan"}
+                        {activeItem.originalText
+                          ? "Usulan perbaikan caption"
+                          : activeItem.editableField === "caption"
+                            ? "Pratinjau Caption Konten"
+                            : "Pratinjau Isi Pesan"}
                       </h4>
                       {activeItem.claimStatus ? (
                         <Badge
@@ -437,6 +453,12 @@ export function ApprovalsWorkspace({
                         </Badge>
                       ) : null}
                     </div>
+
+                    {activeItem.originalText ? (
+                      <p className="text-muted-foreground text-xs leading-relaxed whitespace-pre-wrap">
+                        Caption saat ini: {activeItem.originalText}
+                      </p>
+                    ) : null}
 
                     {editing ? (
                       <div className="space-y-3">
@@ -518,8 +540,8 @@ export function ApprovalsWorkspace({
                     {blockedByClaimLock ? (
                       <p className="text-destructive text-xs">
                         Claim Lock aktif: draf terkait masih memiliki klaim{" "}
-                        {activeItem.claimStatus}. Selesaikan di Content Studio
-                        Cek Klaim sebelum menyetujui terbit.
+                        {activeItem.claimStatus}. Perbaiki lewat Sunting Draf atau
+                        Content Studio, atau sahkan klaimnya di bawah.
                       </p>
                     ) : null}
 
@@ -528,6 +550,33 @@ export function ApprovalsWorkspace({
                         Opt-out Lock aktif: kontak telah memilih berhenti
                         menerima pesan.
                       </p>
+                    ) : null}
+
+                    {blockedByClaimLock || needsEndorsement ? (
+                      <EndorseClaimsField
+                        checked={endorseClaims}
+                        id="appr-endorse"
+                        onChange={setEndorseClaims}
+                      />
+                    ) : null}
+
+                    {(activeItem.actionType === "send_message" ||
+                      activeItem.actionType === "send_outreach") &&
+                    activeItem.channel === "whatsapp" ? (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="appr-template">
+                          Template WhatsApp (wajib di luar jendela 24 jam)
+                        </Label>
+                        <Input
+                          className="h-11 md:h-9"
+                          id="appr-template"
+                          onChange={(event) =>
+                            setTemplateName(event.target.value)
+                          }
+                          placeholder="Nama template yang disetujui Meta"
+                          value={templateName}
+                        />
+                      </div>
                     ) : null}
 
                     {showRejectBox ? (
@@ -609,7 +658,7 @@ export function ApprovalsWorkspace({
                           disabled={
                             busy !== null ||
                             automationPaused ||
-                            blockedByClaimLock ||
+                            (blockedByClaimLock && !editing && !endorseClaims) ||
                             blockedByOptOut
                           }
                           onClick={() => void handleDecide(activeItem, "approved")}

@@ -179,6 +179,25 @@ export class MediaAssetGenerator {
     );
   }
 
+  public async queueJob(
+    jobId: string,
+    draftId: string,
+  ): Promise<StoredMediaJobState> {
+    const state: StoredMediaJobState = {
+      jobId,
+      draftId,
+      status: "queued",
+      progress: 10,
+      mode: "gemini_image",
+      message: "Job gambar masuk antrean.",
+      mediaUrl: null,
+      model: this.gemini.getImageModelName(),
+      updatedAt: new Date().toISOString(),
+    };
+    await this.kvStore.setJson(MediaAssetGenerator.keyForJob(jobId), state, 3600);
+    return state;
+  }
+
   private escapeXml(value: string): string {
     return value
       .replace(/&/g, "&amp;")

@@ -68,6 +68,7 @@ function toFormValues(brand: AccessibleBrand): BrandProfileUpdateInput {
     industry,
     companySize,
     websiteUrl: brand.websiteUrl ?? "",
+    logoUrl: brand.logoUrl ?? "",
     location: brand.location ?? "",
     bio: brand.bio ?? "",
     targetAudience: brand.targetAudience ?? "",
@@ -363,6 +364,25 @@ export function BrandHubProfileView({
                 </div>
 
                 <div className="space-y-2">
+                  <Label htmlFor="bh-logo">URL logo</Label>
+                  <Input
+                    aria-invalid={Boolean(errors.logoUrl)}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    className="h-11 md:h-10"
+                    id="bh-logo"
+                    placeholder="https://domainanda.com/logo.png"
+                    spellCheck={false}
+                    type="url"
+                    {...register("logoUrl")}
+                  />
+                  {errors.logoUrl ? (
+                    <p className="text-destructive text-xs">
+                      {errors.logoUrl.message}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="bh-location">Lokasi</Label>
                   <Input
                     aria-invalid={Boolean(errors.location)}
@@ -623,7 +643,19 @@ export function BrandHubProfileView({
                   <dt className="text-muted-foreground text-xs">
                     Nama Perusahaan
                   </dt>
-                  <dd className="mt-0.5 font-medium">{brand.name}</dd>
+                  <dd className="mt-0.5 flex items-center gap-2 font-medium">
+                  {brand.logoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      alt={`Logo ${brand.name}`}
+                      className="size-8 rounded-md object-contain"
+                      height={32}
+                      src={brand.logoUrl}
+                      width={32}
+                    />
+                  ) : null}
+                  {brand.name}
+                </dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground text-xs">

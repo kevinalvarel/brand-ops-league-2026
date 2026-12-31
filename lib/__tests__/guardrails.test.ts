@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  computeMediaJobProgress,
   evaluateClaimLock,
   evaluateCrisisLock,
   evaluateOptOutLock,
@@ -83,32 +82,4 @@ describe("Server-side guardrail policy engine", () => {
     });
     expect(readyRetry.allowed).toBe(true);
   });
-
-  it("computes deterministic media job progress stages", () => {
-    const createdAt = new Date("2026-12-26T12:00:00.000Z");
-    expect(
-      computeMediaJobProgress({
-        jobId: "sim-1",
-        createdAt,
-        now: new Date("2026-12-26T12:00:01.000Z"),
-      }).status,
-    ).toBe("queued");
-
-    expect(
-      computeMediaJobProgress({
-        jobId: "sim-1",
-        createdAt,
-        now: new Date("2026-12-26T12:00:03.000Z"),
-      }).status,
-    ).toBe("processing");
-
-    expect(
-      computeMediaJobProgress({
-        jobId: "sim-1",
-        createdAt,
-        now: new Date("2026-12-26T12:00:06.000Z"),
-      }).status,
-    ).toBe("completed");
-  });
 });
-

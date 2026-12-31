@@ -19,14 +19,6 @@ export interface PublishRetryPolicyResult {
   nextBackoffMs: number;
 }
 
-export interface MediaJobProgress {
-  jobId: string;
-  status: "queued" | "processing" | "completed";
-  progress: number;
-  mode: "demo_simulation";
-  message: string;
-}
-
 /**
  * Deterministic server-side guardrail evaluator enforcing Crisis Lock, Claim Lock,
  * Opt-out Lock, WhatsApp 24-hour messaging window, and publish retry backoff.
@@ -158,48 +150,6 @@ export class GuardrailEngine {
     };
   }
 
-  public computeMediaJobProgress(params: {
-    jobId: string;
-    createdAt: Date | string;
-    now?: Date;
-  }): MediaJobProgress {
-    const nowMs = (params.now ?? new Date()).getTime();
-    const createdMs =
-      typeof params.createdAt === "string"
-        ? new Date(params.createdAt).getTime()
-        : params.createdAt.getTime();
-    const elapsedMs = Math.max(0, nowMs - createdMs);
-
-    if (elapsedMs < 2000) {
-      return {
-        jobId: params.jobId,
-        status: "queued",
-        progress: 25,
-        mode: "demo_simulation",
-        message: "Job aset gambar berada dalam antrean simulasi.",
-      };
-    }
-
-    if (elapsedMs < 5000) {
-      return {
-        jobId: params.jobId,
-        status: "processing",
-        progress: 65,
-        mode: "demo_simulation",
-        message: "Menyiapkan pratinjau aset gambar (simulasi Fase 1).",
-      };
-    }
-
-    return {
-      jobId: params.jobId,
-      status: "completed",
-      progress: 100,
-      mode: "demo_simulation",
-      message:
-        "Simulasi antrean selesai. Pipeline generasi gambar nyata dijalankan oleh worker /agent pada Fase 2.",
-    };
-  }
-
   public canAutoReply(params: {
     automationPaused: boolean;
     optOut: boolean;
@@ -244,12 +194,4 @@ export function evaluatePublishRetryPolicy(params: {
   now?: Date;
 }): PublishRetryPolicyResult {
   return defaultGuardrails.evaluatePublishRetryPolicy(params);
-}
-
-export function computeMediaJobProgress(params: {
-  jobId: string;
-  createdAt: Date | string;
-  now?: Date;
-}): MediaJobProgress {
-  return defaultGuardrails.computeMediaJobProgress(params);
 }

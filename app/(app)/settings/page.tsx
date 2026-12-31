@@ -32,6 +32,7 @@ async function SettingsContent({
   return (
     <SettingsWorkspace
       activeBrand={activeBrand}
+      brandCount={session?.brands.length ?? 0}
       hasSession={Boolean(session)}
       isGuest={session?.isGuest ?? false}
       oauthNotice={{

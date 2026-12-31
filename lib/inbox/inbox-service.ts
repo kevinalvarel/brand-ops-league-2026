@@ -16,9 +16,14 @@ import {
   defaultInboxClassifierAgent,
   type InboxClassifierAgent,
 } from "@/lib/agents/inbox-classifier";
+import { findAttributionCode, linkLeadToAttribution } from "@/lib/attribution";
 import type { AccessibleBrand, SessionContext } from "@/lib/auth/types";
 import { defaultGuardrails, type GuardrailEngine } from "@/lib/guardrails/policy";
 import { getInboxThreadById, type InboxThreadItem } from "@/lib/inbox/queries";
+import { deliverMessage } from "@/lib/messaging/delivery";
+import { assertMessageClaims } from "@/lib/messaging/message-claims";
+import { isOptOutRequest } from "@/lib/messaging/opt-out";
+import { isGroundedText } from "@/lib/validations/content";
 import {
   BadRequestError,
   ConflictError,
@@ -52,6 +57,7 @@ export class InboxService {
         .select({
           id: brands.id,
           automationPaused: brands.automationPaused,
+          autoReplyApprovedAt: brands.autoReplyApprovedAt,
         })
         .from(brands)
         .where(eq(brands.id, brand.id))
@@ -101,15 +107,20 @@ export class InboxService {
         })
         .returning({ id: leads.id });
 
-      const isRisky = classification.riskLevel === "berisiko";
+      const optOut = isOptOutRequest(input.message);
+      const isRisky = !optOut && classification.riskLevel === "berisiko";
+      const code = findAttributionCode(input.message);
+      if (code) {
+        await linkLeadToAttribution(tx, brand.id, lead.id, code);
+      }
       const [conv] = await tx
         .insert(conversations)
         .values({
           brandId: brand.id,
           leadId: lead.id,
           channel: input.channel,
-          optOut: false,
-          automationEnabled: !isRisky,
+          optOut,
+          automationEnabled: !isRisky && !optOut,
           escalatedToHuman: isRisky,
           lastInboundAt: now,
           updatedAt: now,
@@ -126,11 +137,14 @@ export class InboxService {
         createdAt: now,
       });
 
-      if (
+      const autoReply =
         classification.riskLevel === "aman" &&
-        classification.draftBody &&
-        !brandRow.automationPaused
-      ) {
+        brandRow.autoReplyApprovedAt !== null &&
+        !brandRow.automationPaused &&
+        isGroundedText(classification.draftBody ?? "", factRows);
+      if (optOut || isRisky || !classification.draftBody) {
+        // Nothing to send: opted out, escalated, or no grounded draft.
+      } else if (autoReply) {
         await tx.insert(messages).values({
           brandId: brand.id,
           conversationId: conv.id,
@@ -138,21 +152,22 @@ export class InboxService {
           body: classification.draftBody,
           riskLevel: "aman",
           factIds: citedFactIds,
+          deliveryStatus: "simulated",
           idempotencyKey: `sim-auto:${conv.id}`,
           createdAt: new Date(now.getTime() + 1000),
         });
-      } else if (
-        classification.riskLevel === "sensitif" &&
-        classification.draftBody
-      ) {
+      } else {
         await tx.insert(approvalRequests).values({
           brandId: brand.id,
           actionType: "send_message",
           payloadJson: {
             conversationId: conv.id,
+            companyName: input.companyName,
+            channel: input.channel,
             body: classification.draftBody,
-            riskLevel: "sensitif",
+            riskLevel: classification.riskLevel,
             factIds: citedFactIds,
+            summary: `Draf balasan untuk ${input.companyName} menunggu persetujuan.`,
           },
           status: "pending",
         });
@@ -349,6 +364,13 @@ export class InboxService {
       }
     }
 
+    await assertMessageClaims(
+      params.brandId,
+      finalBody,
+      params.input.endorseClaims,
+    );
+
+    const outbox: string[] = [];
     await db.transaction(async (tx) => {
       await tx
         .update(approvalRequests)
@@ -364,7 +386,7 @@ export class InboxService {
         })
         .where(eq(approvalRequests.id, approval.id));
 
-      await tx
+      const inserted = await tx
         .insert(messages)
         .values({
           brandId: params.brandId,
@@ -373,10 +395,14 @@ export class InboxService {
           body: finalBody,
           riskLevel: payload.riskLevel ?? "sensitif",
           factIds: Array.isArray(payload.factIds) ? payload.factIds : [],
+          templateName: params.input.templateName ?? null,
+          deliveryStatus: "pending",
           idempotencyKey: `approval:${approval.id}`,
           createdAt: params.now,
         })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ id: messages.id });
+      outbox.push(...inserted.map((row) => row.id));
 
       await tx
         .update(conversations)
@@ -387,7 +413,7 @@ export class InboxService {
         {
           brandId: params.brandId,
           runPrefix: "inbox",
-          toolName: "send_message",
+          toolName: "approval_decision",
           approvalId: approval.id,
           inputJson: {
             conversationId: params.conversation.id,
@@ -395,7 +421,7 @@ export class InboxService {
             whatsappWindowActive: waWindow.active,
           },
           outputJson: {
-            sent: true,
+            status: "approved",
             riskLevel: payload.riskLevel ?? "sensitif",
           },
           startedAtMs: params.startedAt,
@@ -403,6 +429,10 @@ export class InboxService {
         tx,
       );
     });
+
+    for (const messageId of outbox) {
+      await deliverMessage(messageId);
+    }
   }
 
   private async editDraft(params: {
@@ -588,17 +618,30 @@ export class InboxService {
       }
     }
 
+    await assertMessageClaims(
+      params.brandId,
+      params.input.body!,
+      params.input.endorseClaims,
+    );
+
+    const outbox: string[] = [];
     await this.dbProvider().transaction(async (tx) => {
-      await tx.insert(messages).values({
-        brandId: params.brandId,
-        conversationId: params.conversation.id,
-        direction: "outbound",
-        body: params.input.body!,
-        riskLevel: null,
-        factIds: [],
-        idempotencyKey: `manual:${params.conversation.id}:${randomBytes(6).toString("hex")}`,
-        createdAt: params.now,
-      });
+      const inserted = await tx
+        .insert(messages)
+        .values({
+          brandId: params.brandId,
+          conversationId: params.conversation.id,
+          direction: "outbound",
+          body: params.input.body!,
+          riskLevel: null,
+          factIds: [],
+          templateName: params.input.templateName ?? null,
+          deliveryStatus: "pending",
+          idempotencyKey: `manual:${params.conversation.id}:${randomBytes(6).toString("hex")}`,
+          createdAt: params.now,
+        })
+        .returning({ id: messages.id });
+      outbox.push(...inserted.map((row) => row.id));
 
       await tx
         .update(conversations)
@@ -614,12 +657,16 @@ export class InboxService {
             conversationId: params.conversation.id,
             channel: params.conversation.channel,
           },
-          outputJson: { sent: true },
+          outputJson: { queued: true },
           startedAtMs: params.startedAt,
         },
         tx,
       );
     });
+
+    for (const messageId of outbox) {
+      await deliverMessage(messageId);
+    }
   }
 }
 

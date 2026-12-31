@@ -15,6 +15,13 @@
       "when": 1798276302667,
       "tag": "0001_omniscient_menace",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798679290487,
+      "tag": "0002_past_leopardon",
+      "breakpoints": true
     }
   ]
 }

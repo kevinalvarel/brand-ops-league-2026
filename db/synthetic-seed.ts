@@ -61,6 +61,7 @@ export async function seedSyntheticBrand(
       automationPaused: false,
       isGuestDemo: options.isGuestDemo,
       onboardingCompletedAt: options.onboardingCompleted ? new Date() : null,
+      autoReplyApprovedAt: options.onboardingCompleted ? new Date() : null,
     })
     .returning({ id: brands.id });
 
@@ -419,6 +420,7 @@ export async function seedSyntheticBrand(
       body: "Halo. Jam operasional kami Senin sampai Sabtu, 08.00 sampai 18.00 WIB. Jadwal muat darurat tersedia lewat perjanjian.",
       riskLevel: "aman",
       factIds: [hoursFact.id],
+      deliveryStatus: "simulated",
       idempotencyKey: `seed-aman-${convAman.id}`,
       createdAt: new Date(sevenHoursAgo.getTime() + 18 * 1000),
     },

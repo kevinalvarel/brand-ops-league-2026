@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 
 import { getDb, getDbTx } from "@/db";
@@ -135,6 +135,8 @@ export async function getAccessibleBrandsForSession(params: {
       primaryChannels: brands.primaryChannels,
       colors: brands.colors,
       toneOfVoice: brands.toneOfVoice,
+      channelProfiles: brands.channelProfiles,
+      autoReplyApprovedAt: brands.autoReplyApprovedAt,
       automationPaused: brands.automationPaused,
       isGuestDemo: brands.isGuestDemo,
       onboardingCompletedAt: brands.onboardingCompletedAt,
@@ -149,6 +151,8 @@ export async function getAccessibleBrandsForSession(params: {
       ? row.primaryChannels
       : [],
     colors: row.colors ?? {},
+    channelProfiles: row.channelProfiles ?? {},
+    autoReplyApprovedAt: row.autoReplyApprovedAt?.toISOString() ?? null,
     onboardingCompletedAt: row.onboardingCompletedAt
       ? row.onboardingCompletedAt.toISOString()
       : null,
@@ -184,7 +188,6 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
   }
 
   const tokenHash = hashToken(rawToken);
-  const now = new Date();
   const db = getDb();
 
   const rows = await db
@@ -199,7 +202,10 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
     })
     .from(sessions)
     .leftJoin(users, eq(sessions.userId, users.id))
-    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)))
+    // Database time: reading the JS clock here errors on every page under Cache Components.
+    .where(
+      and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, sql`now()`)),
+    )
     .limit(1);
 
   if (rows.length === 0) {

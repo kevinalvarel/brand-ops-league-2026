@@ -26,6 +26,10 @@ export interface InboxMessageItem {
   riskLevel: "aman" | "sensitif" | "berisiko" | null;
   citedFacts: InboxCitedFact[];
   createdAt: string;
+  deliveryStatus: "pending" | "sent" | "simulated" | "failed" | null;
+  deliveryError: string | null;
+  /** True when no person approved the reply before it went out. */
+  automatic: boolean;
 }
 
 export interface InboxPendingDraft {
@@ -116,6 +120,12 @@ function mapMessageRow(
     riskLevel: msg.riskLevel,
     citedFacts,
     createdAt: msg.createdAt.toISOString(),
+    deliveryStatus: msg.deliveryStatus,
+    deliveryError: msg.deliveryError,
+    automatic:
+      msg.direction === "outbound" &&
+      msg.riskLevel === "aman" &&
+      !msg.idempotencyKey?.startsWith("approval:"),
   };
 }
 

@@ -3,6 +3,7 @@
 import {
   Alert02Icon,
   Logout01Icon,
+  PlusSignIcon,
   Settings01Icon,
   Store01Icon,
 } from "@hugeicons/core-free-icons";
@@ -285,6 +286,14 @@ export function AppShell({
                   >
                     <HugeiconsIcon aria-hidden="true" icon={Settings01Icon} />
                     <span>Pengaturan</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer py-2"
+                    nativeButton={false}
+                    render={<Link href="/settings#tambah-brand" />}
+                  >
+                    <HugeiconsIcon aria-hidden="true" icon={PlusSignIcon} />
+                    <span>Tambah brand</span>
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />

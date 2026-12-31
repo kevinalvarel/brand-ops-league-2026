@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+import {
+  claimTokenRegex,
+  textContainsToken,
+} from "@/lib/claims/claim-text";
+
 export const CONTENT_CHANNELS = [
   { value: "linkedin", label: "LinkedIn (OAuth)" },
   { value: "instagram", label: "Instagram Graph" },
@@ -82,7 +87,7 @@ export interface FactLinkForHighlight {
   id: string;
   claimText: string;
   status: ClaimStatusValue;
-  factId: string;
+  factId: string | null;
   factKey: string;
   factVersionUsed: number;
   currentVersion: number;
@@ -94,8 +99,8 @@ export interface CaptionSegment {
 }
 
 /**
- * Extracts quantitative/factual claim phrases from a caption and matches them
- * deterministically against brand_facts (placeholder until /agent Gemini check_claims in Fase 2).
+ * Deterministic claim extraction: every number+unit phrase must appear in a brand fact.
+ * Also the fallback when Gemini is unavailable.
  */
 export function extractClaimChecks(
   caption: string,
@@ -103,12 +108,7 @@ export function extractClaimChecks(
 ): ExtractedClaim[] {
   const results: ExtractedClaim[] = [];
   const seenClaims = new Set<string>();
-
-  const claimRegex =
-    /(?:rp\s?[\d.,]+(?:\s?\/\s?[a-z]+)?|\d+(?:[.,]\d+)?\s?(?:%|ton|kg|jam|hari|bulan|tahun|gudang|menit|orang))/gi;
-
-  const matches = caption.match(claimRegex) ?? [];
-
+  const matches = caption.match(claimTokenRegex()) ?? [];
   const sentences = caption
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
@@ -121,15 +121,9 @@ export function extractClaimChecks(
     }
     seenClaims.add(normalizedMatch);
 
-    const containingPhrase =
-      sentences
-        .find((s) => s.toLowerCase().includes(normalizedMatch))
-        ?.slice(0, 120) ?? rawMatch;
-
-    const matchedFact = facts.find((fact) => {
-      const factLower = fact.value.toLowerCase().replace(/\s+/g, " ");
-      return factLower.includes(normalizedMatch);
-    });
+    const matchedFact = facts.find((fact) =>
+      textContainsToken(fact.value, rawMatch)
+    );
 
     if (matchedFact) {
       results.push({
@@ -138,25 +132,38 @@ export function extractClaimChecks(
         factId: matchedFact.id,
         factVersionUsed: matchedFact.version,
       });
-    } else if (facts.length > 0) {
-      results.push({
-        claimText:
-          containingPhrase.length <= 60 ? containingPhrase : rawMatch,
-        status: "tanpa_sumber",
-        factId: facts[0].id,
-        factVersionUsed: facts[0].version,
-      });
-    } else {
-      results.push({
-        claimText: rawMatch,
-        status: "tanpa_sumber",
-        factId: null,
-        factVersionUsed: 0,
-      });
+      continue;
     }
+
+    const containingPhrase =
+      sentences
+        .find((s) => s.toLowerCase().includes(normalizedMatch))
+        ?.slice(0, 120) ?? rawMatch;
+    results.push({
+      claimText: containingPhrase.length <= 60 ? containingPhrase : rawMatch,
+      status: "tanpa_sumber",
+      factId: null,
+      factVersionUsed: 0,
+    });
   }
 
   return results;
+}
+
+/** True when every number in the text appears in a brand fact. */
+export function isGroundedText(
+  text: string,
+  facts: Array<{ id: string; value: string; version: number }>
+): boolean {
+  return extractClaimChecks(
+    text,
+    facts.map((fact) => ({
+      ...fact,
+      category: "",
+      key: "",
+      sourceUrl: null,
+    }))
+  ).every((claim) => claim.status === "bersumber");
 }
 
 export function computeOverallClaimStatus(

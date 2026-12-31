@@ -1,4 +1,4 @@
-import type { BrandColors } from "@/db/schema/brands";
+import type { BrandColors, ChannelProfiles } from "@/db/schema/brands";
 
 export interface SessionUser {
   id: string;
@@ -21,6 +21,8 @@ export interface AccessibleBrand {
   primaryChannels: string[];
   colors: BrandColors;
   toneOfVoice: string | null;
+  channelProfiles: ChannelProfiles;
+  autoReplyApprovedAt: string | null;
   automationPaused: boolean;
   isGuestDemo: boolean;
   onboardingCompletedAt: string | null;

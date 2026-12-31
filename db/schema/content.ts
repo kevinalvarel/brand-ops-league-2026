@@ -73,9 +73,9 @@ export const draftFactLinks = pgTable(
     draftId: uuid("draft_id")
       .notNull()
       .references(() => contentDrafts.id, { onDelete: "cascade" }),
-    factId: uuid("fact_id")
-      .notNull()
-      .references(() => brandFacts.id, { onDelete: "cascade" }),
+    factId: uuid("fact_id").references(() => brandFacts.id, {
+      onDelete: "set null",
+    }),
     factVersionUsed: integer("fact_version_used").notNull(),
     claimText: text("claim_text").notNull(),
     status: claimStatusEnum("status").default("bersumber").notNull(),

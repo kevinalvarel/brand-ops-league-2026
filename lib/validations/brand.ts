@@ -75,6 +75,7 @@ export const brandProfileUpdateSchema = z.object({
     message: "Pilih skala jumlah tim.",
   }),
   websiteUrl: optionalHttpUrlSchema,
+  logoUrl: optionalHttpUrlSchema.optional(),
   location: z.string().trim().max(120, "Lokasi maksimal 120 karakter."),
   bio: z
     .string()
@@ -124,3 +125,24 @@ export type RevokeOAuthTokenInput = z.infer<typeof revokeOAuthTokenSchema>;
 export type BrandProfileUpdateInput = z.infer<typeof brandProfileUpdateSchema>;
 export type CreateBrandFactInput = z.infer<typeof createBrandFactSchema>;
 export type UpdateBrandFactInput = z.infer<typeof updateBrandFactSchema>;
+
+export const MAX_BRANDS_PER_OWNER = 5;
+
+export const createBrandSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nama brand minimal 2 karakter.")
+    .max(100, "Nama brand maksimal 100 karakter."),
+});
+
+export const channelProfileSchema = z.object({
+  channel: z.enum(PRIMARY_CHANNEL_VALUES),
+  displayName: z.string().trim().max(100).default(""),
+  bio: z.string().trim().max(2000).default(""),
+  website: z.string().trim().max(300).default(""),
+  email: z.string().trim().max(160).default(""),
+  phone: z.string().trim().max(40).default(""),
+});
+
+export type ChannelProfileInput = z.infer<typeof channelProfileSchema>;

@@ -716,11 +716,15 @@ export function CampaignsWorkspace({
                         <Button
                           className="min-h-11 sm:min-h-9"
                           nativeButton={false}
-                          render={<Link href="/leads" />}
+                          render={
+                            <Link
+                              href={`/leads/scrape?icp=${encodeURIComponent(activeCampaign.plan.leadCriteria.slice(0, 200))}`}
+                            />
+                          }
                           size="sm"
                           variant="outline"
                         >
-                          Buka Lead Finder
+                          Cari prospek untuk kampanye ini
                         </Button>
                       </div>
 

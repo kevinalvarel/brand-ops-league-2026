@@ -86,7 +86,7 @@ export function BrandHubNav({
                     "ml-2 rounded px-1.5 py-0.5 font-mono text-xs",
                     active
                       ? "bg-primary-foreground/15 text-primary-foreground"
-                      : "bg-muted text-muted-foreground"
+                      : "bg-muted text-foreground"
                   )}
                 >
                   {factsCount}

@@ -56,6 +56,8 @@ export const outreachDecisionSchema = z
       .min(5, "Isi draf outreach minimal 5 karakter.")
       .max(3000, "Isi draf outreach maksimal 3000 karakter.")
       .optional(),
+    templateName: z.string().trim().min(2).max(100).optional(),
+    endorseClaims: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.action === "edit_draft" && !data.body) {

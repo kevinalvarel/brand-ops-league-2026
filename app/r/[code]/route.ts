@@ -3,10 +3,9 @@ import { NextResponse } from "next/server";
 
 import { getDb } from "@/db";
 import { attributionLinks } from "@/db/schema";
-import { isValidHttpUrl } from "@/lib/validations/onboarding";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
@@ -17,15 +16,11 @@ export async function GET(
     );
   }
 
-  const db = getDb();
-  const [link] = await db
-    .select({
-      id: attributionLinks.id,
-      targetUrl: attributionLinks.targetUrl,
-    })
-    .from(attributionLinks)
+  const [link] = await getDb()
+    .update(attributionLinks)
+    .set({ clicks: sql`${attributionLinks.clicks} + 1` })
     .where(eq(attributionLinks.code, code))
-    .limit(1);
+    .returning({ code: attributionLinks.code });
 
   if (!link) {
     return NextResponse.json(
@@ -34,20 +29,9 @@ export async function GET(
     );
   }
 
-  if (!isValidHttpUrl(link.targetUrl)) {
-    return NextResponse.json(
-      { error: "URL tujuan tidak aman." },
-      { status: 400 }
-    );
-  }
-
-  await db
-    .update(attributionLinks)
-    .set({
-      clicks: sql`${attributionLinks.clicks} + 1`,
-    })
-    .where(eq(attributionLinks.id, link.id));
-
-  return NextResponse.redirect(link.targetUrl, 307);
+  // The contact page records which content brought the lead.
+  return NextResponse.redirect(
+    new URL(`/kontak/${encodeURIComponent(link.code)}`, request.url),
+    307
+  );
 }
-

@@ -9,22 +9,43 @@ import {
   campaigns,
   contentDrafts,
   conversations,
-  draftFactLinks,
   messages,
 } from "@/db/schema";
+import {
+  defaultClaimCheckerAgent,
+  type ClaimCheckerAgent,
+} from "@/lib/agents/claim-checker";
 import {
   getApprovalsForBrand,
   type ApprovalItem,
 } from "@/lib/approvals/queries";
 import type { SessionContext } from "@/lib/auth/types";
+import { findStaleTokens, staleTokens } from "@/lib/claims/claim-text";
+import {
+  loadDraftClaimLinks,
+  loadStudioFacts,
+  mergeClaims,
+  replaceDraftClaimLinks,
+} from "@/lib/claims/draft-claims";
 import { defaultGuardrails, type GuardrailEngine } from "@/lib/guardrails/policy";
+import { deliverMessage } from "@/lib/messaging/delivery";
+import { assertMessageClaims } from "@/lib/messaging/message-claims";
 import { ConflictError, NotFoundError } from "@/lib/server/errors";
 import {
   defaultExecutionTracer,
   type ExecutionTracer,
 } from "@/lib/server/execution-tracer";
 import type { ApprovalDecisionInput } from "@/lib/validations/approvals";
-import { computeOverallClaimStatus } from "@/lib/validations/content";
+import {
+  computeOverallClaimStatus,
+  type ExtractedClaim,
+} from "@/lib/validations/content";
+
+interface DraftReview {
+  draft: typeof contentDrafts.$inferSelect;
+  caption: string;
+  claims: ExtractedClaim[];
+}
 
 interface ApprovalExecutionContext {
   tx: AppTransaction;
@@ -33,6 +54,8 @@ interface ApprovalExecutionContext {
   payload: Record<string, unknown>;
   input: ApprovalDecisionInput;
   now: Date;
+  review: DraftReview | null;
+  outbox: string[];
 }
 
 type ApprovalApproveHandler = (
@@ -50,10 +73,11 @@ export class ApprovalService {
     private readonly dbProvider: () => AppDatabase = getDbTx,
     private readonly guardrails: GuardrailEngine = defaultGuardrails,
     private readonly tracer: ExecutionTracer = defaultExecutionTracer,
+    private readonly claimChecker: ClaimCheckerAgent = defaultClaimCheckerAgent,
   ) {
     this.approveHandlers = {
-      publish_post: (ctx) => this.approvePublishPost(ctx),
-      review_outdated_claims: (ctx) => this.approveReviewOutdatedClaims(ctx),
+      publish_post: (ctx) => this.approveDraft(ctx),
+      review_outdated_claims: (ctx) => this.approveDraft(ctx),
       send_message: (ctx) => this.approveSendMessage(ctx),
       send_outreach: (ctx) => this.approveSendOutreach(ctx),
       plan_campaign: (ctx) => this.approvePlanCampaign(ctx),
@@ -106,6 +130,32 @@ export class ApprovalService {
       );
     }
 
+    // Claim checks call the model, so they run before the transaction opens.
+    let review: DraftReview | null = null;
+    if (decision === "approved") {
+      if (
+        approval.actionType === "publish_post" ||
+        approval.actionType === "review_outdated_claims"
+      ) {
+        review = await this.reviewDraft(
+          params.brandId,
+          approval.actionType,
+          payload,
+          params.input,
+        );
+      } else if (
+        approval.actionType === "send_message" ||
+        approval.actionType === "send_outreach"
+      ) {
+        await assertMessageClaims(
+          params.brandId,
+          editedBody ?? (typeof payload.body === "string" ? payload.body : ""),
+          params.input.endorseClaims,
+        );
+      }
+    }
+
+    const outbox: string[] = [];
     const outcome = await db.transaction(async (tx) => {
       if (decision === "rejected") {
         await this.rejectApproval({
@@ -130,6 +180,8 @@ export class ApprovalService {
           payload,
           input: params.input,
           now,
+          review,
+          outbox,
         });
         if (failure) {
           return failure;
@@ -146,6 +198,7 @@ export class ApprovalService {
             ...payload,
             ...(editedBody ? { body: editedBody } : {}),
             ...(editedSubject ? { subject: editedSubject } : {}),
+            ...(params.input.endorseClaims ? { endorsedClaims: true } : {}),
           },
         })
         .where(eq(approvalRequests.id, approval.id));
@@ -173,10 +226,125 @@ export class ApprovalService {
       throw new ConflictError(outcome.error);
     }
 
+    for (const messageId of outbox) {
+      await deliverMessage(messageId);
+    }
+
     const approvals = await getApprovalsForBrand(params.brandId);
     const updated = approvals.find((item) => item.id === approval.id) ?? null;
 
     return { approval: updated, approvals };
+  }
+
+  /** Verifies the exact text that is about to be approved against current facts. */
+  private async reviewDraft(
+    brandId: string,
+    actionType: string,
+    payload: Record<string, unknown>,
+    input: ApprovalDecisionInput,
+  ): Promise<DraftReview | null> {
+    if (typeof payload.draftId !== "string") {
+      return null;
+    }
+
+    const db = this.dbProvider();
+    const [draft] = await db
+      .select()
+      .from(contentDrafts)
+      .where(
+        and(
+          eq(contentDrafts.id, payload.draftId),
+          eq(contentDrafts.brandId, brandId),
+        ),
+      )
+      .limit(1);
+
+    if (!draft) {
+      throw new NotFoundError("Draf konten terkait tidak ditemukan.");
+    }
+    if (draft.status === "published") {
+      throw new ConflictError("Konten ini sudah terbit.");
+    }
+
+    const isFactReview = actionType === "review_outdated_claims";
+    const proposed =
+      isFactReview && typeof payload.proposedCaption === "string"
+        ? payload.proposedCaption
+        : undefined;
+    const caption = input.editedBody ?? proposed ?? draft.caption;
+    const previous = await loadDraftClaimLinks(db, brandId, draft.id);
+    const needsCheck = isFactReview || caption !== draft.caption;
+    let claims: ExtractedClaim[] = previous.map((link) => ({ ...link }));
+
+    if (needsCheck) {
+      const facts = await loadStudioFacts(db, brandId);
+      if (
+        isFactReview &&
+        !input.endorseClaims &&
+        typeof payload.previousValue === "string"
+      ) {
+        const stale = findStaleTokens(
+          caption,
+          staleTokens(
+            [payload.previousValue],
+            facts.map((fact) => fact.value),
+          ),
+        );
+        if (stale.length > 0) {
+          throw new ConflictError(
+            `Caption masih memuat nilai lama (${stale.join(", ")}). Sunting teksnya sebelum menyetujui.`,
+            { needsEndorsement: true },
+          );
+        }
+      }
+
+      const outcome = await this.claimChecker.run({ caption, facts });
+      // Approving the review confirms narrative claims against the new fact version.
+      const synced = previous.map((link) =>
+        isFactReview &&
+        link.factId === payload.factId &&
+        link.status === "kedaluwarsa" &&
+        typeof payload.newVersion === "number"
+          ? {
+              ...link,
+              status: "bersumber" as const,
+              factVersionUsed: payload.newVersion,
+            }
+          : link,
+      );
+      claims = mergeClaims(caption, outcome.claims, synced, {
+        keepNarrative: outcome.mode === "deterministic_fallback",
+      });
+    }
+
+    const claimStatus = needsCheck
+      ? computeOverallClaimStatus(claims)
+      : draft.claimStatus;
+    if (claimStatus !== "bersumber" && !input.endorseClaims) {
+      const list = claims
+        .filter((claim) => claim.status !== "bersumber")
+        .map((claim) => `"${claim.claimText}"`)
+        .join(", ");
+      throw new ConflictError(
+        `Claim Lock aktif: klaim belum bersumber${list ? ` (${list})` : ""}. Perbaiki teksnya atau sahkan klaim.`,
+        { needsEndorsement: true },
+      );
+    }
+
+    if (input.endorseClaims) {
+      claims = claims.map((claim) =>
+        claim.status === "bersumber"
+          ? claim
+          : {
+              ...claim,
+              status: "bersumber",
+              factId: null,
+              factVersionUsed: 0,
+            },
+      );
+    }
+
+    return { draft, caption, claims };
   }
 
   private async rejectApproval(params: {
@@ -247,114 +415,30 @@ export class ApprovalService {
     );
   }
 
-  private async approvePublishPost(
+  private async approveDraft(
     ctx: ApprovalExecutionContext,
   ): Promise<{ error: string; status: number } | null> {
-    if (typeof ctx.payload.draftId !== "string") {
+    if (!ctx.review) {
       return null;
     }
+    const { draft, caption, claims } = ctx.review;
 
-    const [draft] = await ctx.tx
-      .select()
-      .from(contentDrafts)
-      .where(
-        and(
-          eq(contentDrafts.id, ctx.payload.draftId),
-          eq(contentDrafts.brandId, ctx.brandId),
-        ),
-      )
-      .limit(1);
-
-    if (!draft) {
-      return { error: "Draf konten terkait tidak ditemukan.", status: 404 };
-    }
-
-    if (draft.claimStatus !== "bersumber") {
-      return {
-        error:
-          "Claim Lock aktif: draf masih memiliki klaim kedaluwarsa atau tanpa sumber. Selesaikan di tab Cek Klaim terlebih dahulu.",
-        status: 409,
-      };
-    }
-
+    const claimStatus = await replaceDraftClaimLinks(
+      ctx.tx,
+      ctx.brandId,
+      draft.id,
+      claims,
+    );
     await ctx.tx
       .update(contentDrafts)
       .set({
-        caption: ctx.input.editedBody ?? draft.caption,
+        caption,
+        claimStatus,
         approvalStatus: "approved",
-        status: "ready",
-        updatedAt: ctx.now,
-      })
-      .where(eq(contentDrafts.id, draft.id));
-
-    return null;
-  }
-
-  private async approveReviewOutdatedClaims(
-    ctx: ApprovalExecutionContext,
-  ): Promise<{ error: string; status: number } | null> {
-    if (typeof ctx.payload.draftId !== "string") {
-      return null;
-    }
-
-    const [draft] = await ctx.tx
-      .select()
-      .from(contentDrafts)
-      .where(
-        and(
-          eq(contentDrafts.id, ctx.payload.draftId),
-          eq(contentDrafts.brandId, ctx.brandId),
-        ),
-      )
-      .limit(1);
-
-    if (!draft) {
-      return null;
-    }
-
-    const factId =
-      typeof ctx.payload.factId === "string" ? ctx.payload.factId : null;
-    const newVersion =
-      typeof ctx.payload.newVersion === "number"
-        ? ctx.payload.newVersion
-        : null;
-
-    if (factId && newVersion) {
-      await ctx.tx
-        .update(draftFactLinks)
-        .set({
-          factVersionUsed: newVersion,
-          status: "bersumber",
-        })
-        .where(
-          and(
-            eq(draftFactLinks.draftId, draft.id),
-            eq(draftFactLinks.factId, factId),
-            eq(draftFactLinks.brandId, ctx.brandId),
-          ),
-        );
-    }
-
-    const remainingLinks = await ctx.tx
-      .select({ status: draftFactLinks.status })
-      .from(draftFactLinks)
-      .where(
-        and(
-          eq(draftFactLinks.draftId, draft.id),
-          eq(draftFactLinks.brandId, ctx.brandId),
-        ),
-      );
-
-    const nextClaimStatus = computeOverallClaimStatus(remainingLinks);
-
-    await ctx.tx
-      .update(contentDrafts)
-      .set({
-        caption: ctx.input.editedBody ?? draft.caption,
-        claimStatus: nextClaimStatus,
-        status: nextClaimStatus === "bersumber" ? "ready" : "on_hold",
-        approvalStatus:
-          nextClaimStatus === "bersumber" ? "approved" : "pending",
+        status:
+          draft.scheduledAt && draft.scheduledAt > ctx.now
+            ? "scheduled"
+            : "ready",
         updatedAt: ctx.now,
       })
       .where(eq(contentDrafts.id, draft.id));
@@ -392,14 +476,15 @@ export class ApprovalService {
       };
     }
 
+    const templateName =
+      ctx.input.templateName ??
+      (typeof ctx.payload.templateName === "string"
+        ? ctx.payload.templateName
+        : null);
     if (conv.channel === "whatsapp") {
       const waPolicy = this.guardrails.evaluateWhatsappReplyPolicy({
         lastInboundAt: conv.lastInboundAt,
-        templateName:
-          ctx.input.templateName ??
-          (typeof ctx.payload.templateName === "string"
-            ? ctx.payload.templateName
-            : null),
+        templateName,
         now: ctx.now,
       });
       if (!waPolicy.allowed) {
@@ -421,7 +506,7 @@ export class ApprovalService {
         )
       : [];
 
-    await ctx.tx
+    const inserted = await ctx.tx
       .insert(messages)
       .values({
         brandId: ctx.brandId,
@@ -435,10 +520,14 @@ export class ApprovalService {
             ? ctx.payload.riskLevel
             : "sensitif",
         factIds,
+        templateName,
+        deliveryStatus: "pending",
         idempotencyKey: `approval:${ctx.approval.id}`,
         createdAt: ctx.now,
       })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ id: messages.id });
+    ctx.outbox.push(...inserted.map((row) => row.id));
 
     await ctx.tx
       .update(conversations)
@@ -502,7 +591,7 @@ export class ApprovalService {
         )
       : [];
 
-    await ctx.tx
+    const inserted = await ctx.tx
       .insert(messages)
       .values({
         brandId: ctx.brandId,
@@ -511,10 +600,19 @@ export class ApprovalService {
         body: finalBody,
         riskLevel: "sensitif",
         factIds,
+        subject:
+          ctx.input.editedSubject ??
+          (typeof ctx.payload.subject === "string"
+            ? ctx.payload.subject
+            : null),
+        templateName: ctx.input.templateName ?? null,
+        deliveryStatus: "pending",
         idempotencyKey: `outreach:${ctx.approval.id}`,
         createdAt: ctx.now,
       })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ id: messages.id });
+    ctx.outbox.push(...inserted.map((row) => row.id));
 
     return null;
   }

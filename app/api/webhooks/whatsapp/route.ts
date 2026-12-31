@@ -1,7 +1,14 @@
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
+import { getDb } from "@/db";
+import { messages, oauthTokens } from "@/db/schema";
 import { getServerEnv } from "@/lib/env";
 import { defaultInboundWebhookProcessor } from "@/lib/inbox/webhook-processor";
+import {
+  metaWhatsappPayloadSchema,
+  parseMetaWhatsapp,
+} from "@/lib/messaging/meta-webhook";
 import { ApiController } from "@/lib/server/api-handler";
 import {
   BadRequestError,
@@ -37,6 +44,54 @@ export async function GET(request: Request) {
   );
 }
 
+/** Routes Meta Cloud API events to the brand that owns the phone number ID. */
+async function processMetaEvents(body: unknown) {
+  const data = ApiController.validate(
+    metaWhatsappPayloadSchema,
+    body,
+    "Format payload webhook WhatsApp tidak sesuai.",
+  );
+  const { messages: inbound, failures } = parseMetaWhatsapp(data);
+  let processed = 0;
+
+  for (const message of inbound) {
+    const [owner] = await getDb()
+      .select({ brandId: oauthTokens.brandId })
+      .from(oauthTokens)
+      .where(
+        and(
+          eq(oauthTokens.provider, "whatsapp"),
+          eq(oauthTokens.externalId, message.phoneNumberId),
+          isNull(oauthTokens.revokedAt),
+        ),
+      )
+      .orderBy(desc(oauthTokens.createdAt))
+      .limit(1);
+    // Unknown numbers are acknowledged so Meta does not retry forever.
+    if (!owner) continue;
+
+    await defaultInboundWebhookProcessor.process({
+      channel: "whatsapp",
+      brandId: owner.brandId,
+      messageId: message.messageId,
+      contactIdentifier: message.fromPhone,
+      senderName: message.senderName,
+      body: message.body,
+      inboundAt: message.inboundAt,
+    });
+    processed += 1;
+  }
+
+  for (const failure of failures) {
+    await getDb()
+      .update(messages)
+      .set({ deliveryStatus: "failed", deliveryError: failure.error })
+      .where(eq(messages.externalId, failure.externalId));
+  }
+
+  return NextResponse.json({ ok: true, processed });
+}
+
 export async function POST(request: Request) {
   return ApiController.handle(async () => {
     const { metaAppSecret } = getServerEnv();
@@ -65,6 +120,14 @@ export async function POST(request: Request) {
       jsonBody = JSON.parse(rawBody);
     } catch {
       throw new BadRequestError("Payload JSON webhook tidak valid.");
+    }
+
+    if (
+      typeof jsonBody === "object" &&
+      jsonBody !== null &&
+      "object" in jsonBody
+    ) {
+      return processMetaEvents(jsonBody);
     }
 
     const data = ApiController.validate(

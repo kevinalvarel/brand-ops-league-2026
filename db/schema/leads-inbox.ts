@@ -16,6 +16,7 @@ import { contentDrafts } from "./content";
 import {
   channelTypeEnum,
   dealStatusEnum,
+  deliveryStatusEnum,
   messageDirectionEnum,
   riskLevelEnum,
 } from "./enums";
@@ -125,6 +126,11 @@ export const messages = pgTable(
     body: text("body").notNull(),
     riskLevel: riskLevelEnum("risk_level"),
     factIds: jsonb("fact_ids").$type<string[]>().default([]).notNull(),
+    subject: text("subject"),
+    templateName: text("template_name"),
+    deliveryStatus: deliveryStatusEnum("delivery_status"),
+    deliveryError: text("delivery_error"),
+    externalId: text("external_id"),
     idempotencyKey: text("idempotency_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

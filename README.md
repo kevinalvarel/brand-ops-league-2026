@@ -97,6 +97,12 @@ bun run db:push
 bun run db:seed:reset
 ```
 
+Jalankan `bun run db:push` lagi pada database lama: fitur pengiriman pesan, profil kanal, dan persetujuan balas otomatis menambah kolom baru.
+
+Kredensial kirim tidak diisi di `.env`. Sambungkan WhatsApp Cloud API (Phone Number ID dan access token) atau email Resend (alamat pengirim dan API key) per brand di **Pengaturan > Kanal pesan**. Tanpa sambungan, dan selalu pada mode tamu, pesan dicatat sebagai simulasi.
+
+Jadwal unggah dijalankan pewaktu internal saat `next dev` atau `next start`. Di Vercel, `vercel.json` memanggil `/api/cron/tick` sekali sehari (butuh env `CRON_SECRET`), dan halaman Publisher memeriksa jadwal yang jatuh tempo selama dibuka.
+
 Jalankan server pengembangan:
 
 ```bash
@@ -135,7 +141,8 @@ bun run db:seed:reset
 
 1. **Next.js Fullstack + AI Agents (Vercel):**
    - Impor root repository ke Vercel (`vercel.json` sudah mengatur `maxDuration: 30` untuk endpoint AI).
-   - Isi seluruh env dari `.env.example` pada Project Settings Vercel, termasuk `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`, `OAUTH_ENCRYPTION_KEY`, `GEMINI_API_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `SCRAPER_SERVICE_URL`, dan `SCRAPER_INTERNAL_SECRET`.
+   - Isi seluruh env dari `.env.example` pada Project Settings Vercel, termasuk `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`, `OAUTH_ENCRYPTION_KEY`, `GEMINI_API_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `SCRAPER_SERVICE_URL`, `SCRAPER_INTERNAL_SECRET`, dan `CRON_SECRET`.
+   - Webhook WhatsApp: arahkan Meta ke `/api/webhooks/whatsapp` dan isi `META_APP_SECRET` serta `WHATSAPP_WEBHOOK_VERIFY_TOKEN`.
 2. **Python Safe Scraper (Vercel atau Railway / Render):**
    - **Vercel (Disarankan, gratis tanpa sleep):** Buat project Vercel terpisah dari repo yang sama dengan **Root Directory** = `scraper` (sudah dilengkapi `scraper/api/index.py` dan `scraper/vercel.json`), lalu isi env `SCRAPER_INTERNAL_SECRET` dan nonaktifkan/filter Git deploy bila perlu.
    - **Railway / Render (Alternatif):** Deploy direktori `scraper/` menggunakan `scraper/Dockerfile` (atau blueprint `scraper/render.yaml`).

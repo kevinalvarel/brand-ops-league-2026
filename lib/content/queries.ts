@@ -20,7 +20,7 @@ import type {
 export interface StudioDraftFactLink {
   id: string;
   draftId: string;
-  factId: string;
+  factId: string | null;
   factCategory: string;
   factKey: string;
   factValue: string;
@@ -58,14 +58,20 @@ function enrichFactLink(
   link: typeof draftFactLinks.$inferSelect,
   factMap: Map<string, StudioFactRef>,
 ): StudioDraftFactLink {
-  const fact = factMap.get(link.factId);
+  const fact = link.factId ? factMap.get(link.factId) : undefined;
+  // Without a fact, "bersumber" can only mean the user endorsed the claim.
+  const endorsed = !link.factId && link.status === "bersumber";
   return {
     id: link.id,
     draftId: link.draftId,
     factId: link.factId,
     factCategory: fact?.category ?? "umum",
-    factKey: fact?.key ?? "fakta_terhapus",
-    factValue: fact?.value ?? "Fakta sumber telah dihapus dari Brand Hub.",
+    factKey: fact?.key ?? (endorsed ? "disahkan_pengguna" : "tanpa_sumber"),
+    factValue:
+      fact?.value ??
+      (endorsed
+        ? "Klaim ini disahkan manual, tanpa fakta di Brand Hub."
+        : "Belum ada fakta di Brand Hub yang mendukung klaim ini."),
     factSourceUrl: fact?.sourceUrl ?? null,
     factVersionUsed: link.factVersionUsed,
     currentVersion: fact?.version ?? link.factVersionUsed,

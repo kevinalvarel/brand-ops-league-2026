@@ -10,6 +10,7 @@ export const approvalDecisionSchema = z.object({
     .optional(),
   editedSubject: z.string().trim().max(160).optional(),
   templateName: z.string().trim().min(2).max(100).optional(),
+  endorseClaims: z.boolean().optional(),
   reason: z.string().trim().max(300).optional(),
 });
 

@@ -10,6 +10,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ChannelProfilesCard } from "@/components/features/channel-profiles-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -193,6 +194,8 @@ export function BrandHubConsistencyView({
           </CardContent>
         </Card>
       </div>
+
+      <ChannelProfilesCard brand={brand} key={brand.id} />
     </div>
   );
 }

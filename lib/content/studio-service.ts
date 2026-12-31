@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 import { getDb, getDbTx, type AppDatabase } from "@/db";
 import {
@@ -9,7 +9,6 @@ import {
   brandFacts,
   contentDrafts,
   draftFactLinks,
-  executionTraces,
 } from "@/db/schema";
 import {
   defaultCaptionVariationAgent,
@@ -22,11 +21,17 @@ import {
   type ClaimCheckerAgent,
 } from "@/lib/agents/claim-checker";
 import type { AccessibleBrand } from "@/lib/auth/types";
+import { numericTokens, textContainsToken } from "@/lib/claims/claim-text";
+import {
+  loadDraftClaimLinks,
+  loadStudioFacts,
+  mergeClaims,
+  replaceDraftClaimLinks,
+} from "@/lib/claims/draft-claims";
 import {
   getContentDraftById,
   type StudioDraftItem,
 } from "@/lib/content/queries";
-import { defaultGuardrails, type GuardrailEngine } from "@/lib/guardrails/policy";
 import { ConflictError, NotFoundError } from "@/lib/server/errors";
 import {
   defaultExecutionTracer,
@@ -64,7 +69,6 @@ export class ContentStudioService {
     private readonly claimChecker: ClaimCheckerAgent = defaultClaimCheckerAgent,
     private readonly captionAgent: CaptionVariationAgent = defaultCaptionVariationAgent,
     private readonly mediaGenerator: MediaAssetGenerator = defaultMediaAssetGenerator,
-    private readonly guardrails: GuardrailEngine = defaultGuardrails,
     private readonly tracer: ExecutionTracer = defaultExecutionTracer,
   ) {}
 
@@ -111,23 +115,7 @@ export class ContentStudioService {
         })
         .returning({ id: contentDrafts.id });
 
-      const linkableClaims = extracted.filter(
-        (claim): claim is typeof claim & { factId: string } =>
-          Boolean(claim.factId),
-      );
-
-      if (linkableClaims.length > 0) {
-        await tx.insert(draftFactLinks).values(
-          linkableClaims.map((claim) => ({
-            brandId,
-            draftId: inserted.id,
-            factId: claim.factId,
-            factVersionUsed: claim.factVersionUsed,
-            claimText: claim.claimText,
-            status: claim.status,
-          })),
-        );
-      }
+      await replaceDraftClaimLinks(tx, brandId, inserted.id, extracted);
 
       await this.tracer.record(
         {
@@ -171,20 +159,64 @@ export class ContentStudioService {
       throw new NotFoundError("Draf tidak ditemukan.");
     }
 
-    const nextScheduledAt = parseScheduledDate(input.scheduledAt);
+    const captionChanged =
+      input.caption !== undefined && input.caption !== existing.caption;
+    const channelChanged =
+      input.channel !== undefined && input.channel !== existing.channel;
+    if (existing.status === "published" && (captionChanged || channelChanged)) {
+      throw new ConflictError(
+        "Konten sudah terbit dan tidak bisa diubah. Buat draf baru.",
+      );
+    }
+
+    const caption = input.caption ?? existing.caption;
+    const parsedSchedule = parseScheduledDate(input.scheduledAt);
+    const scheduledAt =
+      parsedSchedule !== undefined ? parsedSchedule : existing.scheduledAt;
     const startedAt = Date.now();
 
+    // New text must pass the claim check again. Run it before opening the transaction.
+    const recheck = captionChanged
+      ? await this.recheckClaims(brandId, draftId, caption)
+      : null;
+
     await db.transaction(async (tx) => {
+      let claimStatus = existing.claimStatus;
+      if (recheck) {
+        claimStatus = await replaceDraftClaimLinks(
+          tx,
+          brandId,
+          draftId,
+          recheck.claims,
+        );
+      }
+
+      const needsNewApproval = captionChanged || channelChanged;
+      const approvalStatus = needsNewApproval
+        ? "pending"
+        : existing.approvalStatus;
+      let status = input.status ?? existing.status;
+      if (existing.status === "published") {
+        status = "published";
+      } else if (claimStatus !== "bersumber") {
+        status = "on_hold";
+      } else if (needsNewApproval || parsedSchedule !== undefined) {
+        status = scheduledAt
+          ? "scheduled"
+          : approvalStatus === "approved"
+            ? "ready"
+            : "draft";
+      }
+
       await tx
         .update(contentDrafts)
         .set({
           channel: input.channel ?? existing.channel,
-          caption: input.caption ?? existing.caption,
-          scheduledAt:
-            nextScheduledAt !== undefined
-              ? nextScheduledAt
-              : existing.scheduledAt,
-          status: input.status ?? existing.status,
+          caption,
+          scheduledAt,
+          status,
+          claimStatus,
+          approvalStatus,
           updatedAt: new Date(),
         })
         .where(eq(contentDrafts.id, draftId));
@@ -195,7 +227,7 @@ export class ContentStudioService {
           runPrefix: "studio",
           toolName: "update_content_draft",
           inputJson: { draftId },
-          outputJson: { updated: true },
+          outputJson: { updated: true, claimStatus, approvalStatus },
           startedAtMs: startedAt,
         },
         tx,
@@ -203,6 +235,27 @@ export class ContentStudioService {
     });
 
     return getContentDraftById(brandId, draftId);
+  }
+
+  private async recheckClaims(
+    brandId: string,
+    draftId: string,
+    caption: string,
+  ) {
+    const db = this.txDbProvider();
+    const [facts, previous] = await Promise.all([
+      loadStudioFacts(db, brandId),
+      loadDraftClaimLinks(db, brandId, draftId),
+    ]);
+    const outcome = await this.claimChecker.run({ caption, facts });
+    return {
+      claims: mergeClaims(caption, outcome.claims, previous, {
+        keepNarrative: outcome.mode === "deterministic_fallback",
+      }),
+      mode: outcome.mode,
+      model: outcome.model,
+      factCount: facts.length,
+    };
   }
 
   public async deleteDraft(brandId: string, draftId: string) {
@@ -222,77 +275,37 @@ export class ContentStudioService {
 
   public async checkClaims(brandId: string, draftId: string) {
     const db = this.txDbProvider();
-    const [[draft], facts] = await Promise.all([
-      db
-        .select()
-        .from(contentDrafts)
-        .where(
-          and(
-            eq(contentDrafts.id, draftId),
-            eq(contentDrafts.brandId, brandId),
-          ),
-        )
-        .limit(1),
-      db
-        .select({
-          id: brandFacts.id,
-          category: brandFacts.category,
-          key: brandFacts.key,
-          value: brandFacts.value,
-          version: brandFacts.version,
-          sourceUrl: brandFacts.sourceUrl,
-        })
-        .from(brandFacts)
-        .where(eq(brandFacts.brandId, brandId))
-        .orderBy(asc(brandFacts.category)),
-    ]);
+    const [draft] = await db
+      .select()
+      .from(contentDrafts)
+      .where(
+        and(eq(contentDrafts.id, draftId), eq(contentDrafts.brandId, brandId)),
+      )
+      .limit(1);
 
     if (!draft) {
       throw new NotFoundError("Draf tidak ditemukan.");
     }
 
     const startedAt = Date.now();
-    const checkOutcome = await this.claimChecker.run({
-      caption: draft.caption,
-      facts,
-    });
-    const extracted = checkOutcome.claims;
-    const claimStatus = checkOutcome.overallStatus;
+    const recheck = await this.recheckClaims(brandId, draft.id, draft.caption);
 
     await db.transaction(async (tx) => {
-      await tx
-        .delete(draftFactLinks)
-        .where(
-          and(
-            eq(draftFactLinks.draftId, draft.id),
-            eq(draftFactLinks.brandId, brandId),
-          ),
-        );
-
-      const linkableClaims = extracted.filter(
-        (claim): claim is typeof claim & { factId: string } =>
-          Boolean(claim.factId),
+      const claimStatus = await replaceDraftClaimLinks(
+        tx,
+        brandId,
+        draft.id,
+        recheck.claims,
       );
 
-      if (linkableClaims.length > 0) {
-        await tx.insert(draftFactLinks).values(
-          linkableClaims.map((claim) => ({
-            brandId,
-            draftId: draft.id,
-            factId: claim.factId,
-            factVersionUsed: claim.factVersionUsed,
-            claimText: claim.claimText,
-            status: claim.status,
-          })),
-        );
-      }
-
       const nextDraftStatus =
-        claimStatus === "bersumber" && draft.status === "on_hold"
-          ? "ready"
+        draft.status === "published"
+          ? draft.status
           : claimStatus !== "bersumber"
             ? "on_hold"
-            : draft.status;
+            : draft.status === "on_hold"
+              ? "ready"
+              : draft.status;
 
       await tx
         .update(contentDrafts)
@@ -310,13 +323,13 @@ export class ContentStudioService {
           toolName: "check_claims",
           inputJson: {
             draftId: draft.id,
-            factsChecked: facts.length,
+            factsChecked: recheck.factCount,
           },
           outputJson: {
-            claimCount: extracted.length,
+            claimCount: recheck.claims.length,
             overallStatus: claimStatus,
-            checkerMode: checkOutcome.mode,
-            model: checkOutcome.model,
+            checkerMode: recheck.mode,
+            model: recheck.model,
           },
           startedAtMs: startedAt,
         },
@@ -327,7 +340,7 @@ export class ContentStudioService {
     const updatedDraft = await getContentDraftById(brandId, draftId);
     return {
       draft: updatedDraft,
-      checkerMode: checkOutcome.mode,
+      checkerMode: recheck.mode,
     };
   }
 
@@ -354,23 +367,38 @@ export class ContentStudioService {
       throw new NotFoundError("Tautan klaim tidak ditemukan.");
     }
 
-    const [fact] = await db
-      .select({ id: brandFacts.id, version: brandFacts.version })
-      .from(brandFacts)
-      .where(eq(brandFacts.id, link.factId))
-      .limit(1);
+    const fact = link.factId
+      ? (await loadStudioFacts(db, params.brandId)).find(
+          (item) => item.id === link.factId,
+        )
+      : undefined;
+
+    if (params.action === "sync_version") {
+      if (!fact) {
+        throw new ConflictError(
+          "Klaim ini tidak punya fakta sumber. Ubah teksnya atau sahkan secara manual.",
+        );
+      }
+      const outdated = numericTokens(link.claimText).filter(
+        (token) => !textContainsToken(fact.value, token),
+      );
+      if (outdated.length > 0) {
+        throw new ConflictError(
+          `Teks klaim masih memuat nilai lama (${outdated.join(", ")}). Perbarui caption lalu jalankan Cek Klaim.`,
+        );
+      }
+    }
 
     const startedAt = Date.now();
     await db.transaction(async (tx) => {
       await tx
         .update(draftFactLinks)
-        .set({
-          status: "bersumber",
-          factVersionUsed:
-            params.action === "sync_version" && fact
-              ? fact.version
-              : link.factVersionUsed,
-        })
+        .set(
+          params.action === "sync_version" && fact
+            ? { status: "bersumber", factVersionUsed: fact.version }
+            : // An endorsement is the user's word, so it stops pointing at a fact.
+              { status: "bersumber", factId: null, factVersionUsed: 0 },
+        )
         .where(eq(draftFactLinks.id, link.id));
 
       const allLinks = await tx
@@ -442,6 +470,24 @@ export class ContentStudioService {
       throw new ConflictError(
         "Klaim Lock aktif: draf masih memiliki klaim kedaluwarsa atau tanpa sumber. Perbaiki atau sahkan klaim pada tab Cek Klaim terlebih dahulu.",
       );
+    }
+
+    if (draft.status === "published") {
+      throw new ConflictError("Konten ini sudah terbit.");
+    }
+
+    const pending = await db
+      .select({ payloadJson: approvalRequests.payloadJson })
+      .from(approvalRequests)
+      .where(
+        and(
+          eq(approvalRequests.brandId, brandId),
+          eq(approvalRequests.actionType, "publish_post"),
+          eq(approvalRequests.status, "pending"),
+        ),
+      );
+    if (pending.some((row) => row.payloadJson.draftId === draft.id)) {
+      return getContentDraftById(brandId, draftId);
     }
 
     const startedAt = Date.now();
@@ -563,10 +609,8 @@ export class ContentStudioService {
     const db = this.readDbProvider();
     const [draft] = await db
       .select({
-        id: contentDrafts.id,
         mediaJobId: contentDrafts.mediaJobId,
         mediaUrl: contentDrafts.mediaUrl,
-        updatedAt: contentDrafts.updatedAt,
       })
       .from(contentDrafts)
       .where(
@@ -583,42 +627,23 @@ export class ContentStudioService {
     }
 
     const mediaJobId = draft.mediaJobId;
-    const storedJob = await this.mediaGenerator.getJobState(mediaJobId);
-    const [trace] = storedJob
-      ? [null]
-      : await db
-          .select({ createdAt: executionTraces.createdAt })
-          .from(executionTraces)
-          .where(
-            and(
-              eq(executionTraces.brandId, brandId),
-              eq(executionTraces.toolName, "generate_asset"),
-            ),
-          )
-          .orderBy(desc(executionTraces.createdAt))
-          .limit(1);
-
-    const createdAt = trace?.createdAt ?? draft.updatedAt;
-
-    const resolveState = async () => {
-      const latest = await this.mediaGenerator.getJobState(mediaJobId);
-      if (latest) {
-        return latest;
-      }
-      const fallback = this.guardrails.computeMediaJobProgress({
+    const resolveState = async () =>
+      (await this.mediaGenerator.getJobState(mediaJobId)) ?? {
         jobId: mediaJobId,
-        createdAt,
-      });
-      return {
-        ...fallback,
-        mediaUrl: draft.mediaUrl ?? null,
+        draftId,
+        status: draft.mediaUrl ? ("completed" as const) : ("failed" as const),
+        progress: draft.mediaUrl ? 100 : 0,
+        message: draft.mediaUrl
+          ? "Gambar sudah tersimpan di draf."
+          : "Status job sudah kedaluwarsa. Buat gambar lagi.",
+        mediaUrl: draft.mediaUrl,
       };
-    };
 
     return { hasJob: true as const, resolveState };
   }
 
-  public async triggerMediaJob(
+  /** Registers an image job. The caller runs `run` after the response is sent. */
+  public async queueMediaJob(
     brand: AccessibleBrand,
     draftId: string,
     brief?: string,
@@ -645,56 +670,65 @@ export class ContentStudioService {
 
     const jobId = `img-${randomBytes(4).toString("hex")}`;
     const startedAt = Date.now();
+    const job = await this.mediaGenerator.queueJob(jobId, draft.id);
+    await db
+      .update(contentDrafts)
+      .set({ mediaJobId: jobId, updatedAt: new Date() })
+      .where(eq(contentDrafts.id, draft.id));
 
-    const jobState = await this.mediaGenerator.executeJob({
-      jobId,
-      draftId: draft.id,
-      brandName: brand.name,
-      channel: draft.channel,
-      caption: draft.caption,
-      brief,
-      primaryColor: brand.colors.primary,
-      accentColor: brand.colors.accent,
-    });
+    const run = async () => {
+      const jobState = await this.mediaGenerator.executeJob({
+        jobId,
+        draftId: draft.id,
+        brandName: brand.name,
+        channel: draft.channel,
+        caption: draft.caption,
+        brief,
+        primaryColor: brand.colors.primary,
+        accentColor: brand.colors.accent,
+      });
 
-    await db.transaction(async (tx) => {
-      await tx
-        .update(contentDrafts)
-        .set({
-          mediaJobId: jobId,
-          mediaUrl: jobState.mediaUrl,
-          updatedAt: new Date(),
-        })
-        .where(eq(contentDrafts.id, draft.id));
+      await db.transaction(async (tx) => {
+        // A newer job for the same draft wins.
+        await tx
+          .update(contentDrafts)
+          .set({ mediaUrl: jobState.mediaUrl, updatedAt: new Date() })
+          .where(
+            and(
+              eq(contentDrafts.id, draft.id),
+              eq(contentDrafts.mediaJobId, jobId),
+            ),
+          );
 
-      await this.tracer.record(
-        {
-          brandId: brand.id,
-          runPrefix: "media",
-          toolName: "generate_asset",
-          inputJson: {
-            draftId: draft.id,
-            assetType: "image",
-            brief: brief ?? null,
+        await this.tracer.record(
+          {
+            brandId: brand.id,
+            runPrefix: "media",
+            toolName: "generate_asset",
+            inputJson: {
+              draftId: draft.id,
+              assetType: "image",
+              brief: brief ?? null,
+            },
+            outputJson: {
+              jobId,
+              status: jobState.status,
+              mode: jobState.mode,
+              model: jobState.model,
+              hasMediaUrl: Boolean(jobState.mediaUrl),
+            },
+            startedAtMs: startedAt,
           },
-          outputJson: {
-            jobId,
-            status: jobState.status,
-            mode: jobState.mode,
-            model: jobState.model,
-            hasMediaUrl: Boolean(jobState.mediaUrl),
-          },
-          startedAtMs: startedAt,
-        },
-        tx,
-      );
-    });
+          tx,
+        );
+      });
+    };
 
-    const updatedDraft = await getContentDraftById(brand.id, draftId);
     return {
       jobId,
-      job: jobState,
-      draft: updatedDraft,
+      job,
+      draft: await getContentDraftById(brand.id, draftId),
+      run,
     };
   }
 }

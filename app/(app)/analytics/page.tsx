@@ -33,6 +33,7 @@ async function AnalyticsContent() {
   return (
     <AnalyticsWorkspace
       brandName={activeBrand.name}
+      isSampleData={activeBrand.isGuestDemo}
       hasSession
       initialData={data}
       initialTab="attribution"

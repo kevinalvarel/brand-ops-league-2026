@@ -8,8 +8,9 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { ChannelPreview } from "@/components/features/channel-preview";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
+  LiveChannel,
   PublisherDraftItem,
   PublisherJobItem,
 } from "@/lib/publisher/queries";
@@ -66,6 +68,7 @@ export function PublisherWorkspace({
   automationPaused,
   initialDrafts,
   initialJobs,
+  initialLiveChannels = [],
   initialTab = "preview",
 }: {
   hasSession: boolean;
@@ -74,6 +77,7 @@ export function PublisherWorkspace({
   automationPaused: boolean;
   initialDrafts: PublisherDraftItem[];
   initialJobs: PublisherJobItem[];
+  initialLiveChannels?: LiveChannel[];
   initialTab?: PublisherTabKey;
 }) {
   const router = useRouter();
@@ -90,6 +94,49 @@ export function PublisherWorkspace({
 
   const activeDraft =
     drafts.find((d) => d.id === selectedDraftId) ?? drafts[0] ?? null;
+  const isLive = initialLiveChannels.some(
+    (channel) => channel === activeDraft?.channel,
+  );
+  const needsApproval =
+    activeDraft !== null &&
+    activeDraft.status !== "published" &&
+    activeDraft.approvalStatus !== "approved";
+  const publishBlocked =
+    busyAction !== null ||
+    automationPaused ||
+    needsApproval ||
+    activeDraft?.claimStatus !== "bersumber";
+
+  // Runs due schedules while the page is open, so they do not wait for the daily cron.
+  useEffect(() => {
+    if (!hasSession) return;
+    let cancelled = false;
+    async function runDue() {
+      const response = await fetch("/api/publish/run-due", {
+        method: "POST",
+      }).catch(() => null);
+      if (!response?.ok) return;
+      const result = (await response.json().catch(() => null)) as {
+        published?: number;
+        data?: {
+          drafts: PublisherDraftItem[];
+          jobs: PublisherJobItem[];
+        } | null;
+      } | null;
+      if (cancelled || !result?.data) return;
+      setDrafts(result.data.drafts);
+      setJobs(result.data.jobs);
+      if (result.published) {
+        setNotice(`${result.published} konten terjadwal baru saja diterbitkan.`);
+      }
+    }
+    void runDue();
+    const timer = setInterval(runDue, 30_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [hasSession]);
 
   async function handlePublish(mode: "now" | "schedule") {
     if (!activeDraft) {
@@ -130,9 +177,11 @@ export function PublisherWorkspace({
       setNotice(
         data.deduplicated
           ? "Idempotency guard aktif: draf ini sudah pernah diterbitkan, tidak ada unggahan ganda."
-          : mode === "now"
-            ? "Konten diterbitkan (mode simulasi berlabel) beserta tautan atribusi /r/[code]."
-            : "Konten masuk antrean jadwal publikasi beserta idempotency key."
+          : mode === "schedule"
+            ? "Konten dijadwalkan. Sistem menerbitkannya saat waktunya tiba."
+            : isLive
+              ? "Konten diterbitkan ke LinkedIn beserta tautan atribusi."
+              : "Konten ditandai terbit dalam mode simulasi beserta tautan atribusi."
       );
       router.refresh();
     } catch {
@@ -171,7 +220,7 @@ export function PublisherWorkspace({
       setNotice(
         data.deduplicated
           ? "Job ini sudah selesai diterbitkan sebelumnya (tanpa duplikasi)."
-          : "Job berhasil diproses ulang dan diterbitkan (mode simulasi)."
+          : "Job berhasil diproses ulang."
       );
       router.refresh();
     } catch {
@@ -216,9 +265,8 @@ export function PublisherWorkspace({
           Publisher ({brandName})
         </h2>
         <p className="text-muted-foreground text-sm">
-          Pratinjau per platform dan penjadwalan idempoten. Koneksi maupun
-          pencabutan token OAuth dikelola terpusat di Pengaturan. Publikasi
-          memakai simulasi berlabel hingga API kanal produksi dihubungkan.
+          Hanya draf yang sudah disetujui yang bisa terbit. LinkedIn memposting
+          sungguhan bila akunnya tersambung di Pengaturan. Kanal lain disimulasikan.
         </p>
       </div>
 
@@ -350,48 +398,41 @@ export function PublisherWorkspace({
                         >
                           Klaim: {getClaimStatusLabel(activeDraft.claimStatus)}
                         </Badge>
-                        <Badge variant="outline">Mode Simulasi Berlabel</Badge>
+                        <Badge variant="outline">
+                          {isLive ? "Kanal nyata" : "Simulasi"}
+                        </Badge>
+                        <Badge
+                          variant={needsApproval ? "destructive" : "secondary"}
+                        >
+                          {needsApproval ? "Belum disetujui" : "Disetujui"}
+                        </Badge>
                       </div>
                     </div>
                     <CardDescription>
-                      Setiap publikasi otomatis menyisipkan tautan berkode{" "}
+                      Setiap publikasi menyisipkan tautan berkode{" "}
                       <code className="font-mono">/r/[code]</code> untuk
-                      melacak atribusi klik sampai transaksi.
+                      melacak klik sampai transaksi.
                     </CardDescription>
                   </CardHeader>
 
                   <CardContent className="space-y-5">
-                    <div className="border-border bg-muted/20 space-y-3 rounded-xl border p-5">
-                      <div className="flex items-center gap-3">
-                        <div className="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
-                          {brandName.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">
-                            {brandName}
-                          </p>
-                          <p className="text-muted-foreground text-xs">
-                            {getChannelDisplayLabel(activeDraft.channel)} ·
-                            Pratinjau unggahan
-                          </p>
-                        </div>
-                      </div>
+                    <ChannelPreview
+                      attributionCode={activeDraft.attributionCode}
+                      brandName={brandName}
+                      caption={activeDraft.caption}
+                      channel={activeDraft.channel}
+                      mediaUrl={activeDraft.mediaUrl}
+                    />
 
-                      <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                        {activeDraft.caption}
+                    {needsApproval ? (
+                      <p className="text-destructive text-xs">
+                        Draf belum disetujui.{" "}
+                        <Link className="underline underline-offset-4" href="/studio">
+                          Ajukan persetujuan di Content Studio
+                        </Link>
+                        , lalu setujui di Panel Persetujuan.
                       </p>
-
-                      {activeDraft.attributionCode ? (
-                        <div className="border-border bg-background rounded-lg border px-3 py-2 font-mono text-xs">
-                          Tautan atribusi tertaut: /r/{activeDraft.attributionCode}
-                        </div>
-                      ) : (
-                        <p className="text-muted-foreground font-mono text-xs">
-                          Tautan atribusi /r/[code] dibuat otomatis saat
-                          diterbitkan atau dijadwalkan.
-                        </p>
-                      )}
-                    </div>
+                    ) : null}
 
                     {automationPaused ? (
                       <p className="text-destructive text-xs">
@@ -426,12 +467,7 @@ export function PublisherWorkspace({
                       <div className="flex flex-wrap gap-2">
                         <Button
                           className="min-h-11 sm:min-h-9"
-                          disabled={
-                            busyAction !== null ||
-                            automationPaused ||
-                            activeDraft.claimStatus !== "bersumber" ||
-                            !scheduleAt
-                          }
+                          disabled={publishBlocked || !scheduleAt}
                           onClick={() => void handlePublish("schedule")}
                           size="sm"
                           type="button"
@@ -443,11 +479,7 @@ export function PublisherWorkspace({
                         </Button>
                         <Button
                           className="min-h-11 sm:min-h-9"
-                          disabled={
-                            busyAction !== null ||
-                            automationPaused ||
-                            activeDraft.claimStatus !== "bersumber"
-                          }
+                          disabled={publishBlocked}
                           onClick={() => void handlePublish("now")}
                           size="sm"
                           type="button"
@@ -458,7 +490,9 @@ export function PublisherWorkspace({
                               ? "Menerbitkan..."
                               : activeDraft.status === "published"
                                 ? "Terbit (Idempoten)"
-                                : "Terbitkan (Simulasi)"}
+                                : isLive
+                                  ? "Terbitkan ke LinkedIn"
+                                  : "Terbitkan (Simulasi)"}
                           </span>
                         </Button>
                       </div>
@@ -517,6 +551,9 @@ export function PublisherWorkspace({
                           {job.idempotencyKey}
                           {job.externalPostId ? (
                             <div className="text-muted-foreground text-[11px]">
+                              {/^(sim-post|demo)-/.test(job.externalPostId)
+                                ? "Simulasi: "
+                                : ""}
                               {job.externalPostId}
                             </div>
                           ) : null}

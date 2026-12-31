@@ -6,7 +6,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { AddBrandCard } from "@/components/features/add-brand-card";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
+import {
+  AutoReplyCard,
+  MessagingChannelsCard,
+} from "@/components/features/messaging-settings-card";
 import { OAuthVaultCard } from "@/components/features/oauth-vault-card";
 import {
   AlertDialog,
@@ -37,12 +42,14 @@ export function SettingsWorkspace({
   isGuest,
   userEmail,
   activeBrand,
+  brandCount,
   oauthNotice,
 }: {
   hasSession: boolean;
   isGuest: boolean;
   userEmail: string | null;
   activeBrand: AccessibleBrand | null;
+  brandCount: number;
   oauthNotice?: {
     status: string | null;
     error: string | null;
@@ -154,6 +161,15 @@ export function SettingsWorkspace({
 
       {/* Centralized OAuth Connect & Revoke Vault */}
       <OAuthVaultCard brandId={activeBrand.id} oauthNotice={oauthNotice} />
+
+      <AutoReplyCard
+        approvedAt={activeBrand.autoReplyApprovedAt}
+        brandId={activeBrand.id}
+        key={activeBrand.id}
+      />
+      <MessagingChannelsCard key={`channels-${activeBrand.id}`} />
+
+      <AddBrandCard brandCount={brandCount} />
 
       {/* Centralized Data Deletion (UU PDP) */}
       <Card className="border-destructive/30">

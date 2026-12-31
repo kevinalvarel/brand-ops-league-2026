@@ -332,3 +332,46 @@ export function buildChannelCopyTemplates(
   });
 }
 
+export interface ProfileDifference {
+  field: string;
+  expected: string;
+  actual: string;
+}
+
+/** Compares what a platform profile says with Brand Hub. Blank fields are skipped. */
+export function compareChannelProfile(
+  brand: Pick<
+    AccessibleBrand,
+    "name" | "bio" | "websiteUrl" | "businessEmail" | "businessPhone"
+  >,
+  profile: {
+    displayName?: string;
+    bio?: string;
+    website?: string;
+    email?: string;
+    phone?: string;
+  }
+): ProfileDifference[] {
+  const text = (value: string) =>
+    value.toLowerCase().replace(/\s+/g, " ").trim();
+  const url = (value: string) =>
+    text(value)
+      .replace(/^https?:\/\/(www\.)?/, "")
+      .replace(/\/+$/, "");
+  const phone = (value: string) =>
+    normalizePhoneDigits(value).replace(/^0/, "62");
+
+  const fields = [
+    ["Nama", brand.name, profile.displayName, text],
+    ["Bio", brand.bio, profile.bio, text],
+    ["Situs", brand.websiteUrl, profile.website, url],
+    ["Email", brand.businessEmail, profile.email, text],
+    ["Telepon", brand.businessPhone, profile.phone, phone],
+  ] as const;
+
+  return fields.flatMap(([field, expected, actual, normalize]) =>
+    expected && actual && normalize(expected) !== normalize(actual)
+      ? [{ field, expected, actual }]
+      : []
+  );
+}

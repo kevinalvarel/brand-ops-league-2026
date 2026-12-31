@@ -26,10 +26,15 @@ function LeadsSectionSkeleton() {
 
 async function LeadsSectionContent({
   sectionPromise,
+  queryPromise,
 }: {
   sectionPromise: Promise<{ section: string }>;
+  queryPromise: Promise<{ icp?: string | string[] }>;
 }) {
   const { section } = await sectionPromise;
+  // Campaigns link here with their lead criteria prefilled.
+  const { icp } = await queryPromise;
+  const initialKeywords = typeof icp === "string" ? icp.slice(0, 200) : "";
   const initialTab = SECTION_TAB_MAP[section];
   if (!initialTab) {
     notFound();
@@ -59,6 +64,7 @@ async function LeadsSectionContent({
       brandName={activeBrand.name}
       factsCount={data.factsCount}
       hasSession
+      initialKeywords={initialKeywords}
       initialLeads={data.leads}
       initialTab={initialTab}
     />
@@ -67,12 +73,17 @@ async function LeadsSectionContent({
 
 export default function LeadsSectionPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ section: string }>;
+  searchParams: Promise<{ icp?: string | string[] }>;
 }) {
   return (
     <Suspense fallback={<LeadsSectionSkeleton />}>
-      <LeadsSectionContent sectionPromise={params} />
+      <LeadsSectionContent
+        queryPromise={searchParams}
+        sectionPromise={params}
+      />
     </Suspense>
   );
 }
