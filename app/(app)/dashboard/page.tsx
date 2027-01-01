@@ -41,9 +41,26 @@ import { getDailyBrief } from "@/lib/dashboard/daily-brief";
 import { getDashboardOverview } from "@/lib/dashboard/overview";
 import { formatDay } from "@/lib/dashboard/series";
 import {
+  formatActivityToolLabel,
+  formatDraftStatus,
+  formatFactCategoryLabel,
+  formatFactKeyLabel,
+  formatInfoCheckStatus,
+} from "@/lib/ui-labels";
+import {
   getCompanySizeLabel,
   getIndustryLabel,
 } from "@/lib/validations/onboarding";
+
+function formatShortTimeWib(date: Date): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
 
 function DashboardSkeleton() {
   return (
@@ -72,12 +89,12 @@ async function DashboardContent() {
           <CardHeader>
             <CardTitle>Ruang Kerja BrandOps</CardTitle>
             <CardDescription>
-              Masuk dengan akun Anda atau muat data sintetis NusaLogistik B2B
-              lewat Mode Tamu untuk mencoba seluruh alur.
+              Masuk dengan akun Anda atau buka contoh bisnis demo NusaLogistik
+              B2B untuk mencoba seluruh fitur.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <GuestEntryButton label="Muat Data Sintetis (Mode Tamu)" />
+            <GuestEntryButton label="Coba Demo Gratis" />
           </CardContent>
         </Card>
       </div>
@@ -162,9 +179,7 @@ async function DashboardContent() {
     db
       .select({
         id: executionTraces.id,
-        runId: executionTraces.runId,
         toolName: executionTraces.toolName,
-        latencyMs: executionTraces.latencyMs,
         createdAt: executionTraces.createdAt,
       })
       .from(executionTraces)
@@ -188,25 +203,25 @@ async function DashboardContent() {
 
   const priorityActions = [
     {
-      title: "Persetujuan & Cek Klaim",
+      title: "Persetujuan & Cek Info",
       description:
         waitingApprovalCount > 0 || heldDraftCount > 0
-          ? `${waitingApprovalCount} menunggu persetujuan, ${heldDraftCount} draf ditahan klaim`
-          : "Semua klaim konten dan persetujuan dalam kondisi bersih",
+          ? `${waitingApprovalCount} menunggu izin, ${heldDraftCount} draf ditahan`
+          : "Semua info konten dan persetujuan sudah beres",
       metric: `${waitingApprovalCount} antrean`,
       href: heldDraftCount > 0 ? "/studio/claims" : "/approvals",
       icon: TaskDone01Icon,
     },
     {
-      title: "Kampanye & Content Studio",
-      description: `${overview.activeCampaigns} kampanye aktif dan ${drafts.length} draf konten terhubung ke Brand Hub`,
+      title: "Kampanye & Studio Konten",
+      description: `${overview.activeCampaigns} promosi aktif dan ${drafts.length} draf konten siap kelola`,
       metric: `${drafts.length} draf`,
       href: "/campaigns/brief",
       icon: Megaphone01Icon,
     },
     {
-      title: "Inbox & Lead Finder",
-      description: `${conversationRows.length} percakapan aktif dan ${warmLeadCount} prospek hangat siap ditindaklanjuti`,
+      title: "Kotak Masuk & Prospek",
+      description: `${conversationRows.length} percakapan aktif dan ${warmLeadCount} calon klien hangat siap dihubungi`,
       metric: `${leadRows.length} prospek`,
       href: "/inbox",
       icon: InboxIcon,
@@ -269,7 +284,7 @@ async function DashboardContent() {
             size="sm"
             variant="secondary"
           >
-            Kelola Brand Hub
+            Kelola Data Bisnis
           </Button>
         </div>
       </section>
@@ -338,11 +353,10 @@ async function DashboardContent() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
               <h2 className="text-base font-semibold tracking-tight">
-                Fakta Brand Hub ({facts.length})
+                Data Resmi Bisnis ({facts.length})
               </h2>
               <p className="text-muted-foreground text-sm">
-                Sumber kebenaran tunggal untuk verifikasi klaim konten dan
-                balasan.
+                Acuan harga, layanan, dan jadwal untuk konten serta balasan.
               </p>
             </div>
             <Button
@@ -352,14 +366,14 @@ async function DashboardContent() {
               size="sm"
               variant="secondary"
             >
-              Ubah Fakta
+              Ubah Data
             </Button>
           </div>
 
           {facts.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              Belum ada fakta tercatat. Tambahkan produk, harga, dan FAQ di
-              Brand Hub.
+              Belum ada data tercatat. Tambahkan layanan, harga, dan info umum
+              di Pusat Data.
             </p>
           ) : (
             <dl className="divide-border divide-y">
@@ -370,10 +384,11 @@ async function DashboardContent() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <dt className="text-muted-foreground text-xs font-medium">
-                      {fact.category} / {fact.key}
+                      {formatFactCategoryLabel(fact.category)} ·{" "}
+                      {formatFactKeyLabel(fact.key)}
                     </dt>
-                    <span className="bg-secondary rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium">
-                      v{fact.version}
+                    <span className="bg-secondary rounded-md px-1.5 py-0.5 text-[11px] font-medium">
+                      Versi {fact.version}
                     </span>
                   </div>
                   <dd className="text-sm leading-snug">{fact.value}</dd>
@@ -409,9 +424,11 @@ async function DashboardContent() {
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline">{draft.channel}</Badge>
-                      <Badge variant="secondary">{draft.claimStatus}</Badge>
-                      <span className="text-muted-foreground ml-auto font-mono text-[11px]">
-                        {draft.status}
+                      <Badge variant="secondary">
+                        {formatInfoCheckStatus(draft.claimStatus)}
+                      </Badge>
+                      <span className="text-muted-foreground ml-auto text-[11px] font-medium">
+                        {formatDraftStatus(draft.status)}
                       </span>
                     </div>
                     <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
@@ -426,18 +443,18 @@ async function DashboardContent() {
           <div className="border-border space-y-3 border-t pt-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-semibold tracking-tight">
-                Prospek prioritas
+                Calon klien prioritas
               </h2>
               <Link
                 className="text-muted-foreground hover:text-foreground text-xs font-medium underline underline-offset-4"
                 href="/leads"
               >
-                Buka Lead Finder
+                Cari Prospek
               </Link>
             </div>
             {leadRows.length === 0 ? (
               <p className="text-muted-foreground text-sm">
-                Belum ada prospek untuk brand ini.
+                Belum ada calon klien untuk bisnis ini.
               </p>
             ) : (
               <ul className="divide-border divide-y">
@@ -449,8 +466,8 @@ async function DashboardContent() {
                     <span className="truncate font-medium">
                       {lead.companyName}
                     </span>
-                    <span className="bg-secondary rounded-md px-2 py-0.5 font-mono text-xs font-semibold">
-                      skor {lead.score}
+                    <span className="bg-secondary rounded-md px-2 py-0.5 text-xs font-medium">
+                      Cocok {lead.score}
                     </span>
                   </li>
                 ))}
@@ -460,11 +477,11 @@ async function DashboardContent() {
 
           <div className="border-border space-y-2.5 border-t pt-5">
             <h2 className="text-base font-semibold tracking-tight">
-              Jejak aktivitas sistem
+              Riwayat kerja terbaru
             </h2>
             {traces.length === 0 ? (
               <p className="text-muted-foreground text-sm">
-                Belum ada catatan trace untuk brand ini.
+                Belum ada aktivitas terbaru untuk bisnis ini.
               </p>
             ) : (
               <ul className="divide-border divide-y">
@@ -473,11 +490,11 @@ async function DashboardContent() {
                     className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0"
                     key={trace.id}
                   >
-                    <span className="font-mono font-medium">
-                      {trace.toolName}
+                    <span className="font-medium">
+                      {formatActivityToolLabel(trace.toolName)}
                     </span>
-                    <span className="text-muted-foreground font-mono">
-                      {trace.runId} ({trace.latencyMs} ms)
+                    <span className="text-muted-foreground">
+                      {formatShortTimeWib(trace.createdAt)} WIB
                     </span>
                   </li>
                 ))}

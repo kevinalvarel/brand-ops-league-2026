@@ -96,7 +96,7 @@ export function WorkspaceSidebar({
     ? "Mode Tamu"
     : (session.user?.name ?? "Pengguna");
   const userEmail = session.isGuest
-    ? "Sesi demo data sintetis"
+    ? "Ruang demo 24 jam"
     : (session.user?.email ?? "");
   const initials = getInitials(userName);
 
@@ -163,7 +163,7 @@ export function WorkspaceSidebar({
                   {activeBrand?.automationPaused
                     ? "Otomatisasi ditahan"
                     : activeBrand?.isGuestDemo
-                      ? "Data sintetis demo"
+                      ? "Contoh bisnis demo"
                       : "Otomatisasi aktif"}
                 </p>
               </div>
@@ -197,7 +197,7 @@ export function WorkspaceSidebar({
                         {brand.automationPaused
                           ? "Otomatisasi ditahan"
                           : brand.isGuestDemo
-                            ? "Data sintetis"
+                            ? "Contoh demo"
                             : "Aktif"}
                       </p>
                     </div>
@@ -353,7 +353,7 @@ export function WorkspaceSidebar({
                   className="size-4"
                   icon={Settings01Icon}
                 />
-                <span>Pengaturan & OAuth</span>
+                <span>Pengaturan & Koneksi</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="cursor-pointer"

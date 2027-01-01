@@ -44,7 +44,7 @@ export function CrisisControl({
         body: JSON.stringify({
           automationPaused: targetPaused,
           reason: targetPaused
-            ? "Diaktifkan lewat Tombol Krisis di header."
+            ? "Diaktifkan lewat tombol Jeda Darurat di header."
             : "Otomatisasi diaktifkan kembali oleh pengguna.",
         }),
       });
@@ -82,9 +82,9 @@ export function CrisisControl({
               icon={paused ? CheckmarkCircle02Icon : Alert02Icon}
             />
             <span className="hidden sm:inline">
-              {paused ? "Aktifkan Otomatisasi" : "Tombol Krisis"}
+              {paused ? "Aktifkan Otomatisasi" : "Jeda Darurat"}
             </span>
-            <span className="sm:hidden">{paused ? "Aktifkan" : "Krisis"}</span>
+            <span className="sm:hidden">{paused ? "Aktifkan" : "Jeda"}</span>
           </Button>
         }
       />
@@ -97,8 +97,8 @@ export function CrisisControl({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {targetPaused
-              ? `Semua jadwal unggah, outreach, dan balasan otomatis untuk ${brandName} akan ditahan hingga Anda mengaktifkannya kembali.`
-              : `Brand ${brandName} akan kembali mengizinkan aksi otomatis yang sudah lolos persetujuan dan Cek Klaim.`}
+              ? `Semua jadwal unggah, pesan perkenalan, dan balasan otomatis untuk ${brandName} akan ditahan hingga Anda mengaktifkannya kembali.`
+              : `Bisnis ${brandName} akan kembali mengizinkan aksi otomatis yang sudah lolos pengecekan info dan persetujuan Anda.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error ? (

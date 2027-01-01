@@ -55,14 +55,14 @@ export function FunnelCard({
 }) {
   const deals = summary.dealsOpen + summary.dealsWon + summary.dealsLost;
   const stages = [
-    { label: "Klik tautan berkode", value: summary.totalClicks, won: false },
+    { label: "Klik tautan konten", value: summary.totalClicks, won: false },
     {
-      label: "Prospek dari tautan",
+      label: "Calon klien dari konten",
       value: summary.attributedLeadsTotal,
       won: false,
     },
     { label: "Transaksi tercatat", value: deals, won: false },
-    { label: "Transaksi menang", value: summary.dealsWon, won: true },
+    { label: "Transaksi berhasil", value: summary.dealsWon, won: true },
   ];
   const max = Math.max(...stages.map((stage) => stage.value));
 
@@ -77,10 +77,10 @@ export function FunnelCard({
             className="text-base font-semibold tracking-tight"
             id="funnel-heading"
           >
-            Dari klik konten sampai transaksi
+            Dari postingan sampai transaksi
           </h2>
           <p className="text-muted-foreground text-sm">
-            Seluruh periode, disinkronkan dengan halaman Analytics.
+            Ringkasan hasil promosi Anda.
           </p>
         </div>
         <Button
@@ -90,14 +90,14 @@ export function FunnelCard({
           size="sm"
           variant="secondary"
         >
-          {max === 0 ? "Buka Publisher" : "Lihat Analytics"}
+          {max === 0 ? "Buka Jadwal & Terbit" : "Lihat Laporan"}
         </Button>
       </div>
 
       {max === 0 ? (
         <p className="text-muted-foreground text-sm">
-          Belum ada klik atau prospek dari tautan berkode. Tautan dibuat saat
-          konten diterbitkan dari Publisher.
+          Belum ada klik atau calon klien dari postingan. Tautan pelacak dibuat
+          saat konten diterbitkan.
         </p>
       ) : (
         <ul className="space-y-3.5">
@@ -351,10 +351,10 @@ export function PipelineCard({
           className="text-base font-semibold tracking-tight"
           id="pipeline-heading"
         >
-          Posisi draf dan prospek
+          Posisi draf dan calon klien
         </h2>
         <p className="text-muted-foreground text-sm">
-          Distribusi status konten dan prioritas prospek saat ini.
+          Sebaran status konten dan prioritas calon klien saat ini.
         </p>
       </div>
 
@@ -370,7 +370,7 @@ export function PipelineCard({
             </Link>{" "}
             atau{" "}
             <Link className={inlineLink} href="/studio">
-              Content Studio
+              Studio Konten
             </Link>
             .
           </p>
@@ -388,13 +388,13 @@ export function PipelineCard({
 
       <div className="border-border space-y-2.5 border-t pt-4">
         <h3 className="text-xs font-medium text-muted-foreground">
-          Prospek menurut skor ICP
+          Prioritas calon klien
         </h3>
         {leadScores.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            Belum ada prospek. Tambahkan lewat{" "}
+            Belum ada calon klien. Tambahkan lewat{" "}
             <Link className={inlineLink} href="/leads">
-              Lead Finder
+              Cari Prospek
             </Link>
             .
           </p>

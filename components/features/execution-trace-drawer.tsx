@@ -29,6 +29,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatActivityToolLabel } from "@/lib/ui-labels";
 import { cn } from "@/lib/utils";
 import {
   type ExecutionTraceItem,
@@ -63,10 +64,9 @@ function TraceRow({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate font-mono text-xs font-semibold">
-              {trace.toolName}
+            <span className="truncate text-xs font-semibold">
+              {formatActivityToolLabel(trace.toolName)}
             </span>
-            <Badge variant="outline">{trace.latencyMs} ms</Badge>
             {approvalLabel ? (
               <Badge
                 variant={
@@ -81,8 +81,8 @@ function TraceRow({
               </Badge>
             ) : null}
           </div>
-          <p className="text-muted-foreground font-mono text-[11px] break-all">
-            {trace.runId} · {formatTraceTime(trace.createdAt)}
+          <p className="text-muted-foreground text-[11px]">
+            {formatTraceTime(trace.createdAt)}
           </p>
         </div>
 
@@ -118,7 +118,7 @@ function TraceRow({
             )}
             icon={ArrowDown01Icon}
           />
-          <span>{expanded ? "Sembunyikan payload" : "Lihat payload"}</span>
+          <span>{expanded ? "Sembunyikan detail" : "Lihat detail"}</span>
         </CollapsibleTrigger>
 
         <CollapsibleContent className="mt-2 space-y-2">
@@ -177,7 +177,7 @@ export function ExecutionTraceDrawer({
           error?: string;
         } | null;
         if (!controller.signal.aborted) {
-          setError(data?.error ?? "Gagal memuat Execution Trace.");
+          setError(data?.error ?? "Gagal memuat riwayat kerja.");
         }
         return;
       }
@@ -191,7 +191,7 @@ export function ExecutionTraceDrawer({
       }
     } catch {
       if (!controller.signal.aborted) {
-        setError("Koneksi terputus saat membaca Execution Trace.");
+        setError("Koneksi terputus saat membaca riwayat kerja.");
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -217,7 +217,7 @@ export function ExecutionTraceDrawer({
       <SheetTrigger
         render={
           <Button
-            aria-label="Buka Execution Trace"
+            aria-label="Buka Riwayat Kerja"
             className="min-h-11 sm:min-h-8"
             size="sm"
             type="button"
@@ -226,8 +226,8 @@ export function ExecutionTraceDrawer({
         }
       >
         <HugeiconsIcon aria-hidden="true" icon={Activity01Icon} />
-        <span className="hidden lg:inline">Execution Trace</span>
-        <span className="hidden sm:inline lg:hidden">Trace</span>
+        <span className="hidden lg:inline">Riwayat Kerja</span>
+        <span className="hidden sm:inline lg:hidden">Riwayat</span>
       </SheetTrigger>
 
       <SheetContent
@@ -235,28 +235,27 @@ export function ExecutionTraceDrawer({
         side="right"
       >
         <SheetHeader className="space-y-1 pr-12 pb-3">
-          <SheetTitle>Execution Trace</SheetTitle>
+          <SheetTitle>Riwayat Kerja</SheetTitle>
           <SheetDescription>
-            Kronologi pemanggilan tool dan aksi sistem untuk{" "}
-            <strong className="text-foreground">{brandName}</strong> dari tabel{" "}
-            <code className="font-mono">execution_traces</code>.
+            Catatan langkah kerja AI dan perubahan pengaturan untuk{" "}
+            <strong className="text-foreground">{brandName}</strong>.
           </SheetDescription>
         </SheetHeader>
 
         <div className="flex items-center gap-2 px-4 pb-3">
           <Label className="sr-only" htmlFor="trace-search-input">
-            Cari tool atau run ID
+            Cari aktivitas
           </Label>
           <Input
             className="h-11 flex-1 md:h-9"
             id="trace-search-input"
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Cari tool_name atau run_id..."
+            placeholder="Cari aktivitas..."
             type="search"
             value={searchQuery}
           />
           <Button
-            aria-label="Muat ulang Execution Trace"
+            aria-label="Muat ulang Riwayat Kerja"
             className="min-h-11 shrink-0 sm:min-h-9"
             disabled={loading}
             onClick={() => void loadTraces(brandId)}
@@ -301,17 +300,19 @@ export function ExecutionTraceDrawer({
           ) : activeTraces.length === 0 ? (
             <div className="space-y-1.5 p-6 text-center">
               <p className="text-sm font-medium">
-                Belum ada catatan trace untuk brand ini
+                Belum ada catatan aktivitas untuk bisnis ini
               </p>
               <p className="text-muted-foreground text-xs">
-                Aktivitas seperti onboarding, perubahan fakta, publikasi,
-                Tombol Krisis, dan koneksi OAuth akan tercatat di sini.
+                Aktivitas seperti pengisian profil awal, perubahan harga,
+                publikasi, Jeda Darurat, dan koneksi kanal akan tercatat di
+                sini.
               </p>
             </div>
           ) : filteredTraces.length === 0 ? (
             <div className="space-y-3 p-6 text-center">
               <p className="text-sm font-medium">
-                Tidak ada trace yang cocok dengan &ldquo;{searchQuery}&rdquo;
+                Tidak ada aktivitas yang cocok dengan &ldquo;{searchQuery}
+                &rdquo;
               </p>
               <Button
                 className="min-h-11 sm:min-h-8"
@@ -340,10 +341,10 @@ export function ExecutionTraceDrawer({
 
         <div className="text-muted-foreground flex items-center justify-between px-4 py-2.5 text-xs">
           <span>
-            Menampilkan {filteredTraces.length} dari {activeTraces.length} trace
-            terbaru
+            Menampilkan {filteredTraces.length} dari {activeTraces.length}{" "}
+            aktivitas terbaru
           </span>
-          <span className="font-mono">maks. 50</span>
+          <span>maks. 50</span>
         </div>
       </SheetContent>
     </Sheet>

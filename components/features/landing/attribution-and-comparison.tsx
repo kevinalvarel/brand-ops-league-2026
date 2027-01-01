@@ -5,18 +5,16 @@ import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { Button } from "@/components/ui/button";
 import { AttributionRelaySection } from "./attribution-relay-section";
 import {
-  ARCHITECTURE_LAYERS,
   COMPARISON_ROWS,
   FOOTER_LINKS,
+  PRACTICAL_GUARANTEES,
 } from "./landing-data";
 
 export function AttributionAndComparison() {
   return (
     <>
-      {/* Section 6: Organic Content to Deal Attribution (Relay Flow) */}
       <AttributionRelaySection />
 
-      {/* Section 7: Honest Positioning Comparison & Monorepo Architecture */}
       <section
         aria-labelledby="arsitektur-title"
         className="landing-scroll-reveal bg-secondary/50 border-border border-y py-14 sm:py-20 lg:py-24"
@@ -29,30 +27,25 @@ export function AttributionAndComparison() {
                 className="landing-serif landing-section-title text-foreground font-normal text-balance"
                 id="arsitektur-title"
               >
-                Dirancang dalam pada kebenaran klaim dan atribusi organik.
+                Fokus pada info yang akurat dan hasil penjualan nyata.
               </h2>
               <p className="text-muted-foreground text-sm leading-relaxed sm:text-base">
-                Banyak perangkat sudah menawarkan jadwal unggah atau inbox AI.
-                BrandOps memfokuskan kedalaman pada integritas fakta brand,
-                persetujuan server-side, dan keterlacakan prospek.
+                Lihat perbedaan cara kerja BrandOps dibanding alat promosi biasa.
               </p>
             </div>
 
             <div className="bg-card border-border overflow-x-auto rounded-[24px] border">
-              <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[540px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-border border-b">
                     <th className="text-foreground px-5 py-4 font-semibold">
-                      Kemampuan
+                      Kebutuhan
                     </th>
                     <th className="text-foreground px-5 py-4 font-semibold">
                       BrandOps
                     </th>
                     <th className="text-muted-foreground px-5 py-4 font-medium">
-                      Pendekatan umum
-                    </th>
-                    <th className="text-muted-foreground px-5 py-4 font-medium">
-                      Dampak operasional
+                      Alat Biasa
                     </th>
                   </tr>
                 </thead>
@@ -68,9 +61,6 @@ export function AttributionAndComparison() {
                       <td className="text-muted-foreground px-5 py-4">
                         {row.typicalSuite}
                       </td>
-                      <td className="text-muted-foreground px-5 py-4 text-xs leading-relaxed sm:text-[13px]">
-                        {row.note}
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -78,33 +68,24 @@ export function AttributionAndComparison() {
             </div>
           </div>
 
-          <div className="space-y-4">
-            <p className="text-muted-foreground text-xs font-medium">
-              Arsitektur monorepo hybrid yang berjalan di repositori ini
-            </p>
-            <div className="landing-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {ARCHITECTURE_LAYERS.map((item) => (
-                <div
-                  className="bg-card border-border space-y-2 rounded-2xl border p-5"
-                  key={item.id}
-                >
-                  <h3 className="text-foreground text-sm font-semibold">
-                    {item.layer}
-                  </h3>
-                  <p className="text-foreground font-mono text-[11px] leading-relaxed">
-                    {item.stack}
-                  </p>
-                  <p className="text-muted-foreground text-xs leading-relaxed">
-                    {item.role}
-                  </p>
-                </div>
-              ))}
-            </div>
+          <div className="landing-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {PRACTICAL_GUARANTEES.map((item) => (
+              <div
+                className="bg-card border-border space-y-2 rounded-2xl border p-5"
+                key={item.id}
+              >
+                <h3 className="text-foreground text-sm font-semibold">
+                  {item.title}
+                </h3>
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  {item.detail}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Section 8: Closing Conversion */}
       <section
         aria-labelledby="mulai-title"
         className="landing-scroll-reveal mx-auto w-full max-w-[1320px] px-4 py-16 sm:px-6 sm:py-22 lg:px-8 lg:py-28"
@@ -115,17 +96,17 @@ export function AttributionAndComparison() {
               className="landing-serif landing-section-title text-foreground font-normal text-balance"
               id="mulai-title"
             >
-              Uji alur BrandOps langsung tanpa menyiapkan data dulu.
+              Coba langsung sekarang, tanpa perlu siapkan data dulu.
             </h2>
             <p className="text-muted-foreground mx-auto max-w-xl text-sm leading-relaxed sm:text-base">
-              Mode tamu membuat salinan ruang kerja sintetis NusaLogistik B2B
-              terisolasi selama 24 jam di PostgreSQL. Untuk data perusahaan
-              sendiri, buat akun dan jalankan wizard onboarding.
+              Buka ruang demo pribadi selama 24 jam dengan contoh bisnis
+              NusaLogistik B2B. Kalau sudah cocok, buat akun untuk memakai data
+              bisnis Anda sendiri.
             </p>
             <div className="flex flex-col items-stretch justify-center gap-3 pt-3 sm:flex-row sm:items-center">
               <GuestEntryButton
                 className="min-h-11 w-full rounded-xl px-6 text-sm font-medium sm:w-auto"
-                label="Coba Mode Tamu (Data Sintetis)"
+                label="Coba Demo Gratis"
                 variant="default"
               />
               <Button
@@ -163,9 +144,8 @@ export function LandingFooter() {
             <BrandOpsLogo className="h-6 w-auto" />
           </Link>
           <p className="text-muted-foreground max-w-md text-xs leading-relaxed">
-            Data demo bersifat sintetis (NusaLogistik B2B). Password disimpan
-            dengan bcrypt, token OAuth dienkripsi AES-256-GCM, dan kontrol
-            persetujuan ditegakkan di server.
+            Tampilan demo memakai contoh bisnis NusaLogistik B2B. Semua
+            postingan dan balasan penting tetap menunggu persetujuan Anda.
           </p>
         </div>
 
@@ -197,4 +177,3 @@ export function LandingFooter() {
     </footer>
   );
 }
-

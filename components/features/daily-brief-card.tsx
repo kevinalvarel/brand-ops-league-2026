@@ -14,31 +14,31 @@ export function DailyBriefCard({
   const actions = [
     {
       label: "Persetujuan menunggu",
-      hint: "Tinjau draf terbit atau balasan sensitif",
+      hint: "Tinjau draf terbit atau balasan penting",
       count: brief.pendingApprovals,
       href: "/approvals",
     },
     {
-      label: "Draf ditahan karena klaim",
-      hint: "Perbarui fakta yang berubah di Cek Klaim",
+      label: "Draf perlu diperbarui",
+      hint: "Ada harga atau info yang berubah di Pusat Data",
       count: brief.heldDrafts,
       href: "/studio/claims",
     },
     {
       label: "Pesan belum dijawab",
-      hint: "Tindak lanjuti percakapan masuk di Inbox",
+      hint: "Tindak lanjuti percakapan masuk di Kotak Masuk",
       count: brief.unanswered,
       href: "/inbox",
     },
     {
-      label: "Prospek hangat belum dihubungi",
-      hint: "Siapkan draf outreach di Lead Finder",
+      label: "Calon klien hangat belum dihubungi",
+      hint: "Siapkan pesan perkenalan di Cari Prospek",
       count: brief.warmLeads,
       href: "/leads",
     },
     {
-      label: "Follow-up dalam 24 jam",
-      hint: "Jendela balasan bebas WhatsApp masih terbuka",
+      label: "Tindak lanjut dalam 24 jam",
+      hint: "Jendela balasan WhatsApp pelanggan masih terbuka",
       count: brief.followUpsSoon,
       href: "/inbox",
     },
@@ -59,7 +59,7 @@ export function DailyBriefCard({
         <p className="text-muted-foreground text-sm">
           {actions.length > 0
             ? "Prioritas yang menunggu keputusan atau tindak lanjut Anda."
-            : "Semua antrean persetujuan, klaim, dan percakapan sudah tertangani."}
+            : "Semua antrean persetujuan, info konten, dan percakapan sudah beres."}
         </p>
       </div>
 
@@ -95,31 +95,15 @@ export function DailyBriefCard({
         </ul>
       ) : null}
 
-      <div className="text-muted-foreground border-border mt-auto space-y-1 border-t pt-3.5 text-xs">
-        {!brief.geminiConfigured ? (
-          <p>
-            Gemini belum dikonfigurasi di server, sehingga agen memakai mode
-            cadangan deterministik.
-          </p>
-        ) : null}
-        {brief.quota.length > 0 ? (
-          <p>
-            Sisa kuota sesi tamu hari ini:{" "}
-            {brief.quota
-              .map(
-                (item) => `${item.label} ${item.remaining} dari ${item.limit}`,
-              )
-              .join(", ")}
-            .
-          </p>
-        ) : null}
-        {!isGuest ? (
-          <p>
-            Akun terdaftar tidak dibatasi kuota harian BrandOps; batas mengikuti
-            kuota kunci Gemini di server.
-          </p>
-        ) : null}
-      </div>
+      {isGuest && brief.quota.length > 0 ? (
+        <p className="text-muted-foreground border-border mt-auto border-t pt-3.5 text-xs">
+          Sisa kuota ruang demo hari ini:{" "}
+          {brief.quota
+            .map((item) => `${item.label} ${item.remaining} dari ${item.limit}`)
+            .join(", ")}
+          .
+        </p>
+      ) : null}
     </section>
   );
 }

@@ -25,16 +25,16 @@ export function WorkflowModulesSection() {
             className="landing-serif landing-section-title text-foreground font-normal text-balance"
             id="modul-title"
           >
-            Enam modul kerja, satu alur yang terhubung.
+            Enam langkah kerja dalam satu alur yang rapi.
           </h2>
           <p className="text-muted-foreground text-sm leading-relaxed sm:text-base">
-            Pilih setiap tahap untuk melihat pekerjaan yang ditangani, tool agen
-            AI yang aktif, serta batas persetujuan manusia di sisi server.
+            Pilih tiap langkah untuk melihat apa yang dibantu AI dan bagian mana
+            yang tetap menunggu keputusan Anda.
           </p>
         </div>
 
         <div
-          aria-label="Tahapan siklus modul BrandOps"
+          aria-label="Enam langkah kerja BrandOps"
           className="mt-8 flex flex-wrap gap-2"
           role="tablist"
         >
@@ -64,20 +64,17 @@ export function WorkflowModulesSection() {
 
         <div
           aria-labelledby={`module-tab-${current.id}`}
-          className="bg-card border-border landing-grid mt-6 grid gap-8 rounded-[28px] border p-6 sm:p-8 lg:grid-cols-[1.1fr_0.9fr] lg:p-10"
+          className="bg-card border-border landing-grid mt-6 grid gap-8 rounded-[28px] border p-6 sm:p-8 lg:grid-cols-[1.08fr_0.92fr] lg:p-10"
           id={`module-panel-${current.id}`}
           role="tabpanel"
         >
           <div className="flex flex-col justify-between gap-6">
-            <div className="space-y-4">
+            <div className="space-y-3">
               <h3 className="landing-serif text-foreground text-3xl font-normal sm:text-4xl">
                 {current.name}
               </h3>
-              <p className="text-foreground max-w-xl text-base leading-relaxed">
-                {current.job}
-              </p>
-              <p className="text-muted-foreground max-w-xl text-sm leading-relaxed">
-                {current.outcome}
+              <p className="text-muted-foreground max-w-xl text-sm leading-relaxed sm:text-base">
+                {current.description}
               </p>
             </div>
 
@@ -95,28 +92,26 @@ export function WorkflowModulesSection() {
 
           <div className="space-y-3">
             <p className="text-muted-foreground text-xs font-medium">
-              Tool agen pada tahap ini
+              Yang dikerjakan AI pada tahap ini
             </p>
             <ul className="divide-border border-border divide-y rounded-2xl border">
-              {current.tools.map((tool) => (
+              {current.tasks.map((task) => (
                 <li
                   className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
-                  key={tool.name}
+                  key={task.name}
                 >
-                  <span className="text-foreground font-mono text-xs font-medium sm:text-[13px]">
-                    {tool.name}
+                  <span className="text-foreground text-sm font-medium">
+                    {task.name}
                   </span>
                   <span
                     className={cn(
                       "rounded-lg px-2.5 py-1 text-xs font-medium",
-                      tool.requiresApproval
+                      task.requiresApproval
                         ? "bg-[var(--landing-terracotta)]/14 text-[var(--landing-terracotta)]"
                         : "bg-secondary text-muted-foreground",
                     )}
                   >
-                    {tool.requiresApproval
-                      ? "Wajib persetujuan"
-                      : "Otomatis aman"}
+                    {task.requiresApproval ? "Perlu izin Anda" : "Otomatis"}
                   </span>
                 </li>
               ))}
@@ -127,4 +122,3 @@ export function WorkflowModulesSection() {
     </section>
   );
 }
-

@@ -20,22 +20,21 @@ const CHANNEL_ICONS = {
 } as const;
 
 export function ClaimCheckSimulator() {
-  const [factVersion, setFactVersion] = useState<"v1" | "v2">("v1");
+  const [priceState, setPriceState] = useState<"old" | "new">("old");
   const [selectedDraftId, setSelectedDraftId] = useState(
     CLAIM_SIMULATOR_DRAFTS[0].id,
   );
-  const isUpdated = factVersion === "v2";
+  const isUpdated = priceState === "new";
 
   const heldCount = isUpdated
-    ? CLAIM_SIMULATOR_DRAFTS.filter(
-        (item) => item.factKey === "paket_kargo_reguler",
-      ).length
+    ? CLAIM_SIMULATOR_DRAFTS.filter((item) => item.sourceGroup === "tarif-jawa")
+        .length
     : 0;
 
   const relayAgents: RelayAgent[] = useMemo(
     () =>
       CLAIM_SIMULATOR_DRAFTS.map((draft) => {
-        const isHeld = isUpdated && draft.factKey === "paket_kargo_reguler";
+        const isHeld = isUpdated && draft.sourceGroup === "tarif-jawa";
         const iconDef =
           CHANNEL_ICONS[draft.channel as keyof typeof CHANNEL_ICONS] ??
           Mail01Icon;
@@ -43,8 +42,8 @@ export function ClaimCheckSimulator() {
         return {
           id: draft.id,
           name: `${draft.channel} · ${draft.kind === "terjadwal" ? "Terjadwal" : "Draf"}`,
-          task: draft.factKey,
-          badge: isHeld ? "Ditahan" : "Selaras v1",
+          task: draft.sourceLabel,
+          badge: isHeld ? "Ditahan" : "Aman",
           color: isHeld ? "#c45d3e" : "#536c3e",
           icon: (
             <HugeiconsIcon
@@ -62,7 +61,7 @@ export function ClaimCheckSimulator() {
     CLAIM_SIMULATOR_DRAFTS.find((item) => item.id === selectedDraftId) ??
     CLAIM_SIMULATOR_DRAFTS[0];
   const isSelectedHeld =
-    isUpdated && selectedDraft.factKey === "paket_kargo_reguler";
+    isUpdated && selectedDraft.sourceGroup === "tarif-jawa";
 
   return (
     <section
@@ -77,29 +76,29 @@ export function ClaimCheckSimulator() {
               className="landing-serif landing-section-title text-foreground font-normal text-balance"
               id="cek-klaim-title"
             >
-              Satu harga berubah, draf lama langsung ditahan.
+              Saat harga berubah, postingan lama otomatis ditahan.
             </h2>
             <p className="text-muted-foreground text-sm leading-relaxed sm:text-base">
-              Ubah fakta Brand Hub lalu klik tiap node pada Relay untuk melihat
-              aliran pemeriksaan server. Hanya materi yang bergantung pada fakta
-              tersebut yang ditahan otomatis.
+              Coba ubah harga di bawah, lalu klik tiap materi di sebelah kanan.
+              Hanya konten dan draf chat yang memakai harga lama yang ditahan
+              agar tidak salah kirim.
             </p>
           </div>
 
           <div className="landing-card-3d landing-card-3d-tilt-left space-y-4 p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-muted-foreground font-mono text-xs">
-                {CLAIM_SIMULATOR_FACT.factKey}
+              <span className="text-muted-foreground text-xs font-medium">
+                {CLAIM_SIMULATOR_FACT.label}
               </span>
               <span
                 className={cn(
-                  "rounded-lg px-2.5 py-1 font-mono text-xs font-medium",
+                  "rounded-lg px-2.5 py-1 text-xs font-medium",
                   isUpdated
                     ? "bg-[var(--landing-terracotta)]/14 text-[var(--landing-terracotta)]"
                     : "bg-secondary text-foreground",
                 )}
               >
-                {factVersion}
+                {isUpdated ? "Harga Baru" : "Harga Lama"}
               </span>
             </div>
 
@@ -113,9 +112,9 @@ export function ClaimCheckSimulator() {
               <Button
                 className="min-h-11 rounded-xl px-5 text-sm font-medium"
                 onClick={() => {
-                  setFactVersion((current) => {
-                    const next = current === "v1" ? "v2" : "v1";
-                    if (next === "v2") {
+                  setPriceState((current) => {
+                    const next = current === "old" ? "new" : "old";
+                    if (next === "new") {
                       setSelectedDraftId("draft-linkedin");
                     }
                     return next;
@@ -124,57 +123,52 @@ export function ClaimCheckSimulator() {
                 type="button"
               >
                 {isUpdated
-                  ? "Kembalikan ke v1 (Rp 4.200/kg)"
-                  : "Ubah harga ke Rp 4.550/kg (v2)"}
+                  ? "Kembalikan ke Rp 4.200/kg"
+                  : "Coba naikkan harga jadi Rp 4.550/kg"}
               </Button>
             </div>
-
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              Simulasi ini mencerminkan relasi `brand_facts` di PostgreSQL pada{" "}
-              {CLAIM_SIMULATOR_FACT.brand}.
-            </p>
           </div>
         </div>
 
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <p className="text-foreground text-sm font-medium">
-              Aliran Cek Klaim ke Studio &amp; Publisher
+              Konten &amp; draf chat yang terhubung
             </p>
             <p
               aria-live="polite"
               className={cn(
-                "font-mono text-xs font-medium",
+                "text-xs font-medium",
                 heldCount > 0
                   ? "text-[var(--landing-terracotta)]"
                   : "text-[var(--landing-olive-strong)]",
               )}
             >
               {heldCount > 0
-                ? `${heldCount} materi ditahan server`
-                : "Semua materi selaras v1"}
+                ? `${heldCount} materi ditahan dulu`
+                : "Semua info masih cocok"}
             </p>
           </div>
 
           <Relay
             agents={relayAgents}
-            ariaLabel="Pilih materi konten untuk memeriksa keterkaitan fakta Brand Hub"
+            ariaLabel="Pilih materi untuk mengecek kecocokan harga"
             duration={680}
             hubSize={66}
-            label={`fakta ${factVersion}`}
+            label={isUpdated ? "Harga baru" : "Harga lama"}
             listBasis="66%"
             onChange={setSelectedDraftId}
             rowHeight={68}
             spacing={14}
             value={selectedDraftId}
             width="100%"
-            wirePulseKey={factVersion}
+            wirePulseKey={priceState}
           />
 
           <article
             aria-live="polite"
             className={cn(
-              "landing-card-3d landing-card-3d-tilt-c space-y-3 p-5 sm:p-6",
+              "landing-card-3d landing-card-3d-tilt-c space-y-2.5 p-5 sm:p-6",
               isSelectedHeld ? "landing-card-3d-held" : "",
             )}
           >
@@ -196,8 +190,8 @@ export function ClaimCheckSimulator() {
                 )}
               >
                 {isSelectedHeld
-                  ? "Ditahan: fakta v1 kedaluwarsa"
-                  : "Bersumber (v1)"}
+                  ? "Ditahan: masih pakai harga lama"
+                  : "Info cocok"}
               </span>
             </div>
 
@@ -207,23 +201,6 @@ export function ClaimCheckSimulator() {
             <p className="text-muted-foreground text-sm leading-relaxed">
               {selectedDraft.excerpt}
             </p>
-
-            <div className="border-border/80 flex flex-wrap items-center justify-between gap-2 border-t pt-3 font-mono text-[11px]">
-              <span className="text-muted-foreground">
-                Sumber: {selectedDraft.factKey} ({selectedDraft.boundVersion})
-              </span>
-              <span
-                className={cn(
-                  isSelectedHeld
-                    ? "text-[var(--landing-terracotta)]"
-                    : "text-[var(--landing-olive-strong)]",
-                )}
-              >
-                {isSelectedHeld
-                  ? "Wajib ditinjau sebelum terbit"
-                  : "Siap masuk persetujuan"}
-              </span>
-            </div>
           </article>
         </div>
       </div>

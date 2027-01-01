@@ -11,7 +11,6 @@ export interface StoryPillar {
   description: string;
   ctaLabel: string;
   ctaHref: string;
-  toolChips: string[];
 }
 
 export interface ClaimDraftItem {
@@ -19,8 +18,8 @@ export interface ClaimDraftItem {
   channel: string;
   title: string;
   excerpt: string;
-  factKey: string;
-  boundVersion: "v1";
+  sourceGroup: "tarif-jawa" | "jadwal-gudang";
+  sourceLabel: string;
   kind: "draf" | "terjadwal";
 }
 
@@ -28,9 +27,8 @@ export interface WorkflowModule {
   id: string;
   name: string;
   href: string;
-  job: string;
-  outcome: string;
-  tools: Array<{
+  description: string;
+  tasks: Array<{
     name: string;
     requiresApproval: boolean;
   }>;
@@ -38,140 +36,131 @@ export interface WorkflowModule {
 
 export interface InboxSample {
   id: "safe" | "sensitive" | "risky";
-  tierLabel: "Aman" | "Sensitif" | "Berisiko";
+  tierLabel: "Aman" | "Sensitif" | "Perlu Tim";
   channel: "WhatsApp" | "Email";
   sender: string;
   message: string;
   classification: string;
-  serverAction: string;
+  actionText: string;
   draftReply: string;
-  windowNote: string;
 }
 
 export interface AttributionStep {
   id: string;
   title: string;
   detail: string;
-  artifact: string;
+  channelNote: string;
+  example: string;
 }
 
 export interface ComparisonRow {
   capability: string;
   brandOps: string;
   typicalSuite: string;
-  note: string;
 }
 
-export interface ArchitectureLayer {
+export interface PracticalGuarantee {
   id: string;
-  layer: string;
-  stack: string;
-  role: string;
+  title: string;
+  detail: string;
 }
 
 export const LANDING_NAV_ITEMS: LandingNavItem[] = [
   { label: "Cara Kerja", href: "#cerita" },
-  { label: "Cek Klaim", href: "#cek-klaim" },
-  { label: "Modul", href: "#modul" },
-  { label: "Guardrail", href: "#guardrail" },
+  { label: "Cek Info", href: "#cek-klaim" },
+  { label: "Fitur", href: "#modul" },
+  { label: "Keamanan", href: "#guardrail" },
 ];
 
 export const STORY_PILLARS: StoryPillar[] = [
   {
     id: "agents",
-    label: "Agen AI & Trace",
-    summary: "Gemini native & jejak audit",
-    heading: "Agen AI & Trace",
+    label: "Asisten AI",
+    summary: "Langkah kerja terbuka",
+    heading: "Asisten AI Transparan",
     description:
-      "Instruksi kampanye dipecah langsung oleh Gemini API di server Next.js menjadi sub-tugas terstruktur. Setiap pemanggilan tool tercatat di Execution Trace sehingga Anda tahu persis dasar keputusan agen.",
-    ctaLabel: "Lihat Siklus Modul",
+      "Tulis saja tujuan promosi Anda. AI menyusun jadwal konten dan daftar tugasnya, lengkap dengan riwayat kerja yang bisa Anda cek kapan saja.",
+    ctaLabel: "Lihat Semua Fitur",
     ctaHref: "#modul",
-    toolChips: ["plan_campaign", "generate_asset", "review_draft"],
   },
   {
     id: "claims",
-    label: "Klaim Berbukti",
-    summary: "Terikat versi Brand Hub",
-    heading: "Klaim Berbukti",
+    label: "Info Akurat",
+    summary: "Sesuai data resmi Anda",
+    heading: "Info Selalu Akurat",
     description:
-      "Harga, SLA pengiriman, dan FAQ dikelola terpusat di Brand Hub. Setiap draf menyimpan nomor versi fakta yang dipakai, lalu otomatis ditahan bila fakta sumber berubah.",
-    ctaLabel: "Coba Simulator Klaim",
+      "Simpan daftar harga, jam buka, dan info layanan di satu tempat. Jika harga berubah, draf lama yang masih memakai harga sebelumnya langsung ditahan otomatis.",
+    ctaLabel: "Coba Simulasi Harga",
     ctaHref: "#cek-klaim",
-    toolChips: ["get_brand_facts", "check_claims", "propose_brand_rule"],
   },
   {
     id: "inbox",
-    label: "Inbox 3 Tingkat",
-    summary: "Email & WhatsApp terkendali",
-    heading: "Inbox 3 Tingkat",
+    label: "Balas Chat",
+    summary: "Email & WhatsApp rapi",
+    heading: "Balas Chat Terkendali",
     description:
-      "Pesan masuk diklasifikasikan ke tingkat Aman, Sensitif, atau Berisiko. Pertanyaan FAQ dapat dibalas sesuai aturan, penawaran menunggu persetujuan, dan komplain diteruskan ke manusia.",
-    ctaLabel: "Uji Klasifikasi Pesan",
+      "Pesan masuk dipilah otomatis sesuai tingkat keamanannya. Pertanyaan umum bisa dijawab cepat, penawaran menunggu izin Anda, dan keluhan diserahkan ke tim.",
+    ctaLabel: "Uji Contoh Pesan",
     ctaHref: "#guardrail",
-    toolChips: ["send_message", "pause_automation", "jendela 24 jam WA"],
   },
   {
     id: "integrations",
-    label: "Integrasi & Atribusi",
-    summary: "OAuth, Scraper, /r/[code]",
-    heading: "Integrasi & Atribusi",
+    label: "Terhubung",
+    summary: "Kanal sosial & pelacak",
+    heading: "Terhubung & Terlacak",
     description:
-      "Terhubung dengan OAuth 2.0 (LinkedIn, X, Instagram, Meta, Google), Resend, WhatsApp Cloud API, dan layanan Python Safe Scraper khusus. Tautan berkode mengikat konten ke transaksi.",
-    ctaLabel: "Lihat Alur Atribusi",
+      "Sambungkan LinkedIn, Instagram, WhatsApp, dan Email bisnis Anda. Setiap postingan memakai tautan khusus agar Anda tahu konten mana yang mendatangkan pembeli.",
+    ctaLabel: "Lihat Alur Pelacakan",
     ctaHref: "#atribusi",
-    toolChips: ["OAuth AES-256-GCM", "Safe Scraper", "trace_attribution"],
   },
 ];
 
 export const STORY_INTEGRATIONS = [
-  { name: "LinkedIn", detail: "OAuth 2.0 publikasi" },
-  { name: "Instagram", detail: "Graph API pratinjau" },
-  { name: "WhatsApp", detail: "Business Cloud 24 jam" },
-  { name: "Email", detail: "Webhook & Resend" },
-  { name: "X / Twitter", detail: "PKCE OAuth 2.0" },
-  { name: "Safe Scraper", detail: "Anti-SSRF & robots.txt" },
+  { name: "LinkedIn", detail: "Siap unggah terjadwal" },
+  { name: "Instagram", detail: "Pratinjau sebelum tayang" },
+  { name: "WhatsApp", detail: "Balas pesan pelanggan" },
+  { name: "Email", detail: "Kirim & terima rapi" },
+  { name: "X / Twitter", detail: "Jadwal postingan" },
+  { name: "Pencari Kontak", detail: "Dari situs bisnis publik" },
 ];
 
 export const CLAIM_SIMULATOR_FACT = {
-  brand: "NusaLogistik B2B (Data Sintetis)",
-  factKey: "brand_facts: paket_kargo_reguler",
-  v1Price: "Rp 4.200/kg",
-  v2Price: "Rp 4.550/kg",
+  label: "Daftar Harga: Kirim Pulau Jawa",
   v1Text:
-    "Biaya distribusi pallet rute Jawa mulai Rp 4.200/kg (minimal 250 kg) dengan estimasi tiba 24 sampai 48 jam kerja.",
+    "Tarif kirim pallet rute Jawa mulai Rp 4.200/kg (minimal 250 kg), estimasi tiba 1 sampai 2 hari kerja.",
   v2Text:
-    "Biaya distribusi pallet rute Jawa mulai Rp 4.550/kg (minimal 250 kg) dengan estimasi tiba 24 sampai 48 jam kerja.",
+    "Tarif kirim pallet rute Jawa mulai Rp 4.550/kg (minimal 250 kg), estimasi tiba 1 sampai 2 hari kerja.",
 };
 
 export const CLAIM_SIMULATOR_DRAFTS: ClaimDraftItem[] = [
   {
     id: "draft-linkedin",
     channel: "LinkedIn",
-    title: "Post edukasi tarif pallet koridor Jawa",
+    title: "Postingan tarif kirim Pulau Jawa",
     excerpt:
-      "Rencanakan pengiriman gudang Anda dengan tarif mulai Rp 4.200/kg (min. 250 kg) dan SLA tiba 24 sampai 48 jam kerja.",
-    factKey: "paket_kargo_reguler",
-    boundVersion: "v1",
+      "Kirim barang gudang antar kota di Jawa mulai Rp 4.200/kg (minimal 250 kg) dengan estimasi tiba 1 sampai 2 hari kerja.",
+    sourceGroup: "tarif-jawa",
+    sourceLabel: "Pakai info tarif Jawa",
     kind: "terjadwal",
   },
   {
     id: "draft-wa-followup",
     channel: "WhatsApp",
-    title: "Draf tindak lanjut prospek distributor",
+    title: "Draf balasan calon klien distributor",
     excerpt:
-      "Estimasi pengiriman pallet Surabaya ke Bekasi mulai Rp 4.200/kg. Mau kami buatkan hitungan volume bulanan?",
-    factKey: "paket_kargo_reguler",
-    boundVersion: "v1",
+      "Estimasi kirim pallet Surabaya ke Bekasi mulai Rp 4.200/kg. Mau kami hitungkan biaya untuk pengiriman bulanan?",
+    sourceGroup: "tarif-jawa",
+    sourceLabel: "Pakai info tarif Jawa",
     kind: "draf",
   },
   {
     id: "draft-faq-email",
     channel: "Email",
-    title: "Ringkasan layanan SLA gudang",
+    title: "Info jadwal layanan gudang",
     excerpt:
-      "Armada kami beroperasi Senin sampai Sabtu dengan SLA konfirmasi resi di bawah 2 jam kerja.",
-    factKey: "sla_operasional",
-    boundVersion: "v1",
+      "Tim kami beroperasi Senin sampai Sabtu dengan konfirmasi resi di bawah 2 jam kerja.",
+    sourceGroup: "jadwal-gudang",
+    sourceLabel: "Pakai info jadwal layanan",
     kind: "draf",
   },
 ];
@@ -179,78 +168,72 @@ export const CLAIM_SIMULATOR_DRAFTS: ClaimDraftItem[] = [
 export const WORKFLOW_MODULES: WorkflowModule[] = [
   {
     id: "brand-hub",
-    name: "Brand Hub",
+    name: "Pusat Data Bisnis",
     href: "/brand-hub",
-    job: "Menjadi sumber kebenaran tunggal untuk profil, warna, gaya bahasa, harga, SLA, dan FAQ.",
-    outcome:
-      "Setiap fakta menyimpan sumber, tanggal pembaruan, dan nomor versi yang menjadi acuan agen.",
-    tools: [
-      { name: "get_brand_facts", requiresApproval: false },
-      { name: "propose_brand_rule", requiresApproval: true },
+    description:
+      "Satu tempat untuk menyimpan profil usaha, harga, jam buka, gaya bahasa, dan jawaban umum pelanggan agar semua konten tetap seragam.",
+    tasks: [
+      { name: "Membaca daftar harga & info resmi", requiresApproval: false },
+      { name: "Menyimpan aturan gaya bahasa baru", requiresApproval: true },
     ],
   },
   {
     id: "campaigns-studio",
-    name: "Kampanye & Content Studio",
+    name: "Kampanye & Studio",
     href: "/studio",
-    job: "Mengubah brief menjadi rencana sub-tugas, kalender konten, caption, visual, dan draf video.",
-    outcome:
-      "Klaim tanpa sumber langsung ditandai sebelum masuk antrean terbit. Tersedia juga Uji Sebelum Terbit.",
-    tools: [
-      { name: "plan_campaign", requiresApproval: true },
-      { name: "generate_asset", requiresApproval: false },
-      { name: "check_claims", requiresApproval: false },
-      { name: "review_draft", requiresApproval: false },
+    description:
+      "Ubah ide promosi menjadi jadwal konten, teks postingan, gambar, dan draf video pendek tanpa mengetik dari nol.",
+    tasks: [
+      { name: "Menyusun rencana promosi", requiresApproval: true },
+      { name: "Membuat teks, gambar & video", requiresApproval: false },
+      { name: "Mengecek kecocokan harga & info", requiresApproval: false },
+      { name: "Meninjau kelayakan sebelum tayang", requiresApproval: false },
     ],
   },
   {
     id: "approvals",
     name: "Panel Persetujuan",
     href: "/approvals",
-    job: "Gerbang server-side terpusat bagi seluruh aksi berisiko tinggi sebelum menyentuh pelanggan.",
-    outcome:
-      "Keputusan setuju, sunting, atau tolak diperiksa langsung oleh kode server dan PostgreSQL, bukan model AI.",
-    tools: [
-      { name: "publish_post", requiresApproval: true },
-      { name: "send_message (sensitif)", requiresApproval: true },
+    description:
+      "Semua postingan dan balasan penting berkumpul di sini. Tidak ada pesan sensitif yang terkirim sebelum Anda menyetujuinya.",
+    tasks: [
+      { name: "Menerbitkan postingan media sosial", requiresApproval: true },
+      { name: "Mengirim penawaran harga atau jadwal rapat", requiresApproval: true },
     ],
   },
   {
     id: "publisher",
-    name: "Publisher",
+    name: "Jadwal & Publikasi",
     href: "/publisher",
-    job: "Menampilkan pratinjau per kanal dan mengelola jadwal unggah dengan idempotency key.",
-    outcome:
-      "Mencegah unggahan ganda saat retry dan menampilkan alasan gagal secara transparan per kanal.",
-    tools: [
-      { name: "publish_post", requiresApproval: true },
-      { name: "pause_automation", requiresApproval: false },
+    description:
+      "Lihat tampilan postingan sebelum tayang dan atur jadwal terbitnya ke tiap kanal tanpa khawatir unggahan ganda.",
+    tasks: [
+      { name: "Mengunggah postingan sesuai jadwal", requiresApproval: true },
+      { name: "Menghentikan semua jadwal saat darurat", requiresApproval: false },
     ],
   },
   {
     id: "leads-inbox",
-    name: "Lead Finder & Inbox Agent",
+    name: "Prospek & Kotak Masuk",
     href: "/inbox",
-    job: "Mencari kontak bisnis publik secara aman, memberi skor prospek, lalu mengklasifikasi pesan masuk.",
-    outcome:
-      "Menghormati robots.txt, mengisolasi prompt injection sebagai data mentah, dan memisahkan tiga tingkat risiko pesan.",
-    tools: [
-      { name: "find_leads", requiresApproval: false },
-      { name: "score_lead", requiresApproval: false },
-      { name: "send_message (aman)", requiresApproval: false },
+    description:
+      "Temukan kontak bisnis dari situs publik, urutkan calon klien yang paling cocok, lalu pilah pesan WhatsApp dan Email yang masuk.",
+    tasks: [
+      { name: "Mencari kontak bisnis dari situs publik", requiresApproval: false },
+      { name: "Menilai kecocokan calon klien", requiresApproval: false },
+      { name: "Membalas pertanyaan umum yang aman", requiresApproval: false },
     ],
   },
   {
     id: "analytics",
-    name: "Analytics & Atribusi",
+    name: "Laporan & Hasil",
     href: "/analytics",
-    job: "Menghubungkan konten organik ke klik, percakapan, prospek, dan status transaksi.",
-    outcome:
-      "Memberikan saran revisi kampanye berikutnya berdasarkan peluang nyata, bukan angka suka semata.",
-    tools: [
-      { name: "analyze_performance", requiresApproval: false },
-      { name: "trace_attribution", requiresApproval: false },
-      { name: "daily_brief", requiresApproval: false },
+    description:
+      "Pantau konten mana yang benar-benar menghasilkan percakapan dan transaksi, lalu terima saran topik untuk promosi berikutnya.",
+    tasks: [
+      { name: "Meringkas hasil promosi", requiresApproval: false },
+      { name: "Melacak konten penghasil pembeli", requiresApproval: false },
+      { name: "Menyiapkan daftar tugas prioritas harian", requiresApproval: false },
     ],
   },
 ];
@@ -261,166 +244,161 @@ export const INBOX_SAMPLES: InboxSample[] = [
     tierLabel: "Aman",
     channel: "WhatsApp",
     sender: "Calon Klien Gudang",
-    message: "Halo, jam operasional penjemputan pallet hari Sabtu sampai jam berapa ya?",
-    classification: "FAQ operasional yang cocok penuh dengan Brand Hub.",
-    serverAction: "Boleh dibalas otomatis bila aturan balas aktif dan tidak sedang jeda krisis.",
+    message: "Halo, penjemputan barang hari Sabtu buka sampai jam berapa ya?",
+    classification: "Pertanyaan umum yang jawabannya sudah ada di data bisnis.",
+    actionText: "Boleh dibalas otomatis selama fitur balas aktif.",
     draftReply:
-      "Jam operasional penjemputan NusaLogistik B2B adalah Senin sampai Sabtu pukul 08.00 sampai 17.00 WIB. (Sumber: brand_facts.jam_operasional v1)",
-    windowNote: "Masih dalam jendela 24 jam pesan pelanggan WhatsApp.",
+      "Penjemputan kami buka Senin sampai Sabtu pukul 08.00 sampai 17.00 WIB.",
   },
   {
     id: "sensitive",
     tierLabel: "Sensitif",
     channel: "Email",
-    sender: "Tim Procurement Manufaktur",
+    sender: "Tim Pembelian Pabrik",
     message:
-      "Kami kirim sekitar 40 pallet per minggu rute Bekasi ke Surabaya. Bisa ajukan diskon kontrak 15% dan jadwalkan meeting?",
-    classification: "Negosiasi harga khusus dan komitmen jadwal rapat.",
-    serverAction: "Disimpan sebagai draf di Panel Persetujuan. Tidak dikirim sebelum manusia menyetujui.",
+      "Kami kirim sekitar 40 pallet per minggu ke Surabaya. Bisa kasih diskon 15% dan atur jadwal rapat?",
+    classification: "Permintaan harga khusus dan janji jadwal rapat.",
+    actionText:
+      "Disimpan sebagai draf dulu. Tidak terkirim sebelum Anda menyetujuinya.",
     draftReply:
-      "Terima kasih atas rencana pengiriman 40 pallet per minggu. Tarif dasar rute Jawa mulai Rp 4.200/kg (min. 250 kg); pengajuan harga kontrak khusus akan kami konfirmasikan bersama tim komersial sebelum jadwal rapat.",
-    windowNote: "Wajib melewati persetujuan manusia di server sebelum dikirim.",
+      "Terima kasih atas rencana pengiriman 40 pallet per minggu. Tarif dasar rute Jawa mulai Rp 4.200/kg, dan diskon kontrak khusus akan kami konfirmasi dulu bersama tim.",
   },
   {
     id: "risky",
-    tierLabel: "Berisiko",
+    tierLabel: "Perlu Tim",
     channel: "WhatsApp",
     sender: "Pelanggan Aktif",
     message:
-      "Pengiriman minggu lalu terlambat 2 hari dan sebagian dus basah. Kami minta kompensasi penuh atau akan kami proses secara hukum.",
-    classification: "Komplain layanan, tuntutan ganti rugi, dan risiko hukum.",
-    serverAction: "Balas otomatis diblokir. Percakapan langsung dieskalasi ke tim manusia.",
+      "Pengiriman minggu lalu terlambat 2 hari dan sebagian dus basah. Kami minta ganti rugi penuh.",
+    classification: "Keluhan pengiriman dan permintaan ganti rugi.",
+    actionText:
+      "Balasan otomatis dimatikan. Percakapan langsung diteruskan ke tim Anda.",
     draftReply:
-      "Otomatisasi dihentikan untuk percakapan ini. Tim manusia perlu memverifikasi nomor resi dan foto barang terlebih dahulu.",
-    windowNote: "Eskalasi wajib dengan log audit dan penanda belum ditangani.",
+      "Tim Anda perlu memeriksa nomor resi dan foto kondisi barang sebelum membalas pelanggan ini.",
   },
 ];
 
 export const SECURITY_CONTROLS = [
   {
-    title: "Enkripsi password & sesi server",
-    detail: "Hash bcrypt (cost 12) lewat bcryptjs, cookie HttpOnly SameSite Lax, dan proxy guard Next.js 16.",
+    title: "Data setiap bisnis terpisah",
+    detail: "Info harga, draf, dan kontak usaha Anda tidak pernah bercampur dengan akun lain.",
   },
   {
-    title: "OAuth Token Vault",
-    detail: "Token kanal disimpan terenkripsi AES-256-GCM di PostgreSQL dan dapat dicabut kapan saja.",
+    title: "Akun & koneksi media sosial aman",
+    detail: "Kata sandi dan akses kanal disimpan terenkripsi, serta bisa Anda putus kapan saja.",
   },
   {
-    title: "Safe Scraper anti-SSRF",
-    detail: "Validasi DNS lokal/privat, batas ukuran respons, dan pemeriksaan robots.txt di layanan Python /scraper.",
+    title: "Kontak hanya dari sumber publik",
+    detail: "Pencarian calon klien menghormati aturan situs dan tidak memaksa masuk ke halaman privat.",
   },
   {
-    title: "Isolasi Prompt Injection & UU PDP",
-    detail: "Isi situs hasil scraping dan pesan masuk diperlakukan sebagai data mentah. Hapus total data tersedia per brand.",
+    title: "Bebas hapus data kapan saja",
+    detail: "Seluruh data bisnis, riwayat chat, dan draf konten bisa dihapus bersih dari pengaturan.",
   },
 ];
 
 export const ATTRIBUTION_STEPS: AttributionStep[] = [
   {
     id: "content",
-    title: "Konten terbit",
-    detail: "Post LinkedIn tarif kargo Jawa yang sudah lolos Cek Klaim dan persetujuan manusia.",
-    artifact: "content_drafts",
+    title: "Konten tayang",
+    detail: "Postingan Anda tayang setelah lolos pengecekan info dan persetujuan.",
+    channelNote: "LinkedIn & Instagram",
+    example: "Postingan tarif kirim Jawa sudah disetujui dan tayang di LinkedIn.",
   },
   {
     id: "shortlink",
-    title: "Tautan berkode",
-    detail: "Setiap kanal membawa tautan /r/[code] yang mencatat klik atribusi di server.",
-    artifact: "/r/[code]",
+    title: "Tautan pelacak diklik",
+    detail: "Setiap postingan membawa tautan khusus untuk mengenali asal pengunjung.",
+    channelNote: "Tautan khusus konten",
+    example: "Calon klien menekan tautan dari postingan LinkedIn Tarif Jawa.",
   },
   {
     id: "contact",
-    title: "Formulir atau Inbox",
-    detail: "Prospek masuk melalui /kontak/[code], email, atau WhatsApp dengan sumber tercatat.",
-    artifact: "/kontak/[code]",
+    title: "Calon pembeli menghubungi",
+    detail: "Pesan masuk lewat formulir, Email, atau WhatsApp dengan asal postingan tercatat.",
+    channelNote: "Formulir, Email, atau WA",
+    example: "Pertanyaan pengiriman baru masuk dan otomatis tertaut ke postingan tadi.",
   },
   {
     id: "score",
-    title: "Skor prospek",
-    detail: "Agen menilai kecocokan profil klien ideal beserta alasan yang bisa diaudit.",
-    artifact: "score_lead",
+    title: "Penilaian kecocokan",
+    detail: "AI membantu menilai seberapa cocok calon klien dengan layanan Anda beserta alasannya.",
+    channelNote: "Prioritas calon klien",
+    example: "Ditandai prioritas hangat karena butuh pengiriman rutin di Pulau Jawa.",
   },
   {
     id: "deal",
-    title: "Status transaksi",
-    detail: "Pengguna menandai progres penawaran, berhasil, atau batal secara eksplisit.",
-    artifact: "deals",
+    title: "Catat hasil transaksi",
+    detail: "Tim Anda menandai perkembangan dari penawaran hingga jadi deal atau batal.",
+    channelNote: "Penawaran sampai deal",
+    example: "Tim memperbarui status menjadi deal setelah kesepakatan harga disetujui.",
   },
   {
     id: "loop",
-    title: "Saran revisi",
-    detail: "Analytics merangkum konten mana yang menghasilkan peluang nyata untuk kampanye berikut.",
-    artifact: "analyze_performance",
+    title: "Saran promosi berikutnya",
+    detail: "Laporan merangkum topik yang paling sering membawa peluang nyata untuk konten selanjutnya.",
+    channelNote: "Fokus topik berhasil",
+    example: "Topik tarif rute Jawa disarankan untuk dilanjutkan pada jadwal minggu depan.",
   },
 ];
 
 export const COMPARISON_ROWS: ComparisonRow[] = [
   {
-    capability: "Cek klaim terhadap fakta brand",
-    brandOps: "Tersedia (berversi)",
-    typicalSuite: "Tidak disorot",
-    note: "Mengubah satu harga di Brand Hub otomatis menahan draf dan jadwal terkait.",
+    capability: "Cek harga & info sebelum tayang",
+    brandOps: "Otomatis menahan draf lama",
+    typicalSuite: "Harus dicek manual satu per satu",
   },
   {
-    capability: "Jejak konten organik ke transaksi",
-    brandOps: "Tersedia (/r/[code])",
-    typicalSuite: "Umumnya fokus iklan berbayar",
-    note: "Menghubungkan konten edukasi B2B ke klik, prospek, dan status transaksi.",
+    capability: "Lacak sumber pembeli dari konten",
+    brandOps: "Terhubung dari postingan ke transaksi",
+    typicalSuite: "Umumnya sebatas iklan berbayar",
   },
   {
-    capability: "Persetujuan server-side & audit trace",
-    brandOps: "Wajib di server",
-    typicalSuite: "Bervariasi per alat",
-    note: "Keputusan izin diperiksa kode backend, setiap tool call terekam di Execution Trace.",
+    capability: "Persetujuan & riwayat kerja AI",
+    brandOps: "Wajib izin Anda, langkah terlihat jelas",
+    typicalSuite: "Berbeda-beda di tiap alat",
   },
   {
-    capability: "Tombol Krisis satu klik",
-    brandOps: "Tersedia",
-    typicalSuite: "Pengaturan manual per kanal",
-    note: "Menahan seluruh jadwal unggah, outreach, dan balasan otomatis dalam satu kontrol.",
+    capability: "Jeda darurat satu klik",
+    brandOps: "Berhenti seketika di semua kanal",
+    typicalSuite: "Perlu dimatikan manual per kanal",
   },
   {
-    capability: "Mode tamu terisolasi untuk evaluasi",
-    brandOps: "Salinan DB 24 jam",
-    typicalSuite: "Umumnya wajib kartu / daftar",
-    note: "Pengunjung mencoba data sintetis NusaLogistik B2B tanpa memengaruhi akun lain.",
+    capability: "Coba demo tanpa daftar dulu",
+    brandOps: "Ruang demo pribadi 24 jam",
+    typicalSuite: "Umumnya wajib registrasi penuh",
   },
 ];
 
-export const ARCHITECTURE_LAYERS: ArchitectureLayer[] = [
+export const PRACTICAL_GUARANTEES: PracticalGuarantee[] = [
   {
-    id: "web-agents",
-    layer: "Web App, Guardrail & AI Agents",
-    stack: "Next.js 16 (App Router) · TypeScript · Gemini API",
-    role: "UI, autentikasi, Panel Persetujuan, orkestrasi tool AI native, dan Execution Trace.",
+    id: "plain-setup",
+    title: "Mulai dari satu halaman",
+    detail: "Cukup isi nama bisnis, layanan, dan harga dasar. Sistem langsung menyesuaikan gaya bahasa konten Anda.",
   },
   {
-    id: "scraper",
-    layer: "Layanan Safe Scraping Khusus",
-    stack: "Python 3.12+ · FastAPI · Pydantic",
-    role: "Terpisah di /scraper untuk validasi DNS anti-SSRF, robots.txt, dan ekstraksi kontak publik.",
+    id: "human-control",
+    title: "Tidak ada kirim tanpa izin",
+    detail: "Balasan harga khusus dan postingan terjadwal selalu berhenti di daftar persetujuan Anda.",
   },
   {
-    id: "database",
-    layer: "Database Relasional",
-    stack: "Neon Serverless PostgreSQL · Drizzle ORM",
-    role: "Menyimpan fakta berversi, sesi, persetujuan, atribusi, dan isolasi per brand.",
+    id: "safe-reply",
+    title: "Keluhan langsung ke tim",
+    detail: "Pesan yang sensitif atau berisi komplain tidak pernah dijawab sembarangan oleh AI.",
   },
   {
-    id: "redis",
-    layer: "Rate Limit & Status Job",
-    stack: "Upstash Redis Serverless (REST)",
-    role: "Pembatasan laju request, kuota mode tamu, dan status antrean pembuatan media.",
+    id: "clean-exit",
+    title: "Data milik Anda sepenuhnya",
+    detail: "Putuskan koneksi media sosial atau hapus seluruh data bisnis Anda kapan saja tanpa syarat.",
   },
 ];
 
 export const FOOTER_LINKS = [
   { label: "Cara Kerja", href: "#cerita" },
-  { label: "Cek Klaim", href: "#cek-klaim" },
-  { label: "Modul", href: "#modul" },
-  { label: "Guardrail", href: "#guardrail" },
+  { label: "Cek Info", href: "#cek-klaim" },
+  { label: "Fitur", href: "#modul" },
+  { label: "Keamanan", href: "#guardrail" },
   { label: "Masuk", href: "/login" },
   { label: "Daftar", href: "/register" },
   { label: "Dashboard", href: "/dashboard" },
 ];
-

@@ -31,7 +31,7 @@ export const BRANDOPS_NAV_SECTIONS: readonly BrandOpsNavSection[] = [
         icon: <HugeiconsIcon icon={DashboardSquare01Icon} />,
       },
       {
-        title: "Brand Hub",
+        title: "Pusat Data",
         href: "/brand-hub",
         icon: <HugeiconsIcon icon={Store01Icon} />,
       },
@@ -47,7 +47,7 @@ export const BRANDOPS_NAV_SECTIONS: readonly BrandOpsNavSection[] = [
         icon: <HugeiconsIcon icon={Megaphone01Icon} />,
       },
       {
-        title: "Content Studio",
+        title: "Studio Konten",
         href: "/studio",
         icon: <HugeiconsIcon icon={Calendar03Icon} />,
       },
@@ -57,7 +57,7 @@ export const BRANDOPS_NAV_SECTIONS: readonly BrandOpsNavSection[] = [
         icon: <HugeiconsIcon icon={TaskDone01Icon} />,
       },
       {
-        title: "Publisher",
+        title: "Jadwal & Terbit",
         href: "/publisher",
         icon: <HugeiconsIcon icon={Sent02Icon} />,
       },
@@ -65,15 +65,15 @@ export const BRANDOPS_NAV_SECTIONS: readonly BrandOpsNavSection[] = [
   },
   {
     id: "prospek",
-    label: "Prospek & Pesan",
+    label: "Calon Klien & Pesan",
     items: [
       {
-        title: "Lead Finder",
+        title: "Cari Prospek",
         href: "/leads",
         icon: <HugeiconsIcon icon={UserSearch01Icon} />,
       },
       {
-        title: "Inbox",
+        title: "Kotak Masuk",
         href: "/inbox",
         icon: <HugeiconsIcon icon={InboxIcon} />,
       },
@@ -81,10 +81,10 @@ export const BRANDOPS_NAV_SECTIONS: readonly BrandOpsNavSection[] = [
   },
   {
     id: "sistem",
-    label: "Observasi & Sistem",
+    label: "Laporan & Pengaturan",
     items: [
       {
-        title: "Analytics",
+        title: "Laporan",
         href: "/analytics",
         icon: <HugeiconsIcon icon={Analytics01Icon} />,
       },

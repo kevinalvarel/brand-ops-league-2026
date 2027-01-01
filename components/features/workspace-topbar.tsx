@@ -53,34 +53,34 @@ const QUICK_SEARCH_ENTRIES: QuickSearchEntry[] = [
     keywords: `${item.title} ${item.href}`.toLowerCase(),
   })),
   {
-    label: "Buat Rencana Kampanye",
-    description: "Susun strategi kampanye baru dengan Gemini AI",
+    label: "Buat Rencana Promosi",
+    description: "Susun strategi kampanye baru bersama AI",
     href: "/campaigns/brief",
-    keywords: "kampanye buat brief gemini rencana",
+    keywords: "kampanye buat brief gemini rencana promosi",
   },
   {
-    label: "Cek Klaim Draf Konten",
-    description: "Periksa klaim kedaluwarsa atau tanpa sumber",
+    label: "Cek Info Draf Konten",
+    description: "Periksa info lama atau harga yang berubah",
     href: "/studio/claims",
-    keywords: "klaim cek harga kedaluwarsa studio",
+    keywords: "info cek harga kadaluarsa studio",
   },
   {
-    label: "Fakta & Harga Brand Hub",
-    description: "Kelola fakta berversi sebagai sumber kebenaran",
+    label: "Data & Harga Resmi Bisnis",
+    description: "Kelola daftar harga dan info di Pusat Data",
     href: "/brand-hub/facts",
-    keywords: "fakta harga faq brand hub versi",
+    keywords: "data harga faq pusat data brand hub",
   },
   {
-    label: "Ekstrak Situs Prospek",
-    description: "Cari kontak B2B publik via Safe Scraper",
+    label: "Cari Kontak Calon Klien",
+    description: "Temukan kontak bisnis publik dari situs web",
     href: "/leads/scrape",
-    keywords: "scrape prospek lead finder csv",
+    keywords: "prospek cari calon klien csv kontak",
   },
   {
-    label: "Koneksi OAuth & Hapus Data",
-    description: "Kelola token terenkripsi dan privasi UU PDP",
+    label: "Koneksi Akun & Privasi",
+    description: "Kelola akun media sosial dan pengaturan data",
     href: "/settings",
-    keywords: "oauth linkedin whatsapp email token pdp",
+    keywords: "koneksi akun linkedin whatsapp email privasi pengaturan",
   },
 ];
 
@@ -144,15 +144,16 @@ export function WorkspaceTopbar({
           id: "approvals",
           title: `${shellCounts.pendingApprovals} persetujuan menunggu`,
           description:
-            "Tinjau draf terbit atau balasan sensitif sebelum dikirim.",
+            "Tinjau draf terbit atau balasan penting sebelum dikirim.",
           href: "/approvals",
         }
       : null,
     shellCounts.heldDrafts > 0
       ? {
           id: "held-drafts",
-          title: `${shellCounts.heldDrafts} draf ditahan karena klaim`,
-          description: "Perbarui atau sahkan klaim yang berubah di Cek Klaim.",
+          title: `${shellCounts.heldDrafts} draf perlu pembaruan info`,
+          description:
+            "Ada harga atau info yang berubah di Pusat Data.",
           href: "/studio/claims",
         }
       : null,
@@ -160,7 +161,7 @@ export function WorkspaceTopbar({
       ? {
           id: "unanswered",
           title: `${shellCounts.unanswered} pesan belum dibalas`,
-          description: "Periksa percakapan masuk di Inbox Agent.",
+          description: "Periksa percakapan masuk di Kotak Masuk.",
           href: "/inbox",
         }
       : null,
@@ -461,8 +462,8 @@ export function WorkspaceTopbar({
                   <DropdownMenuSeparator />
                   {pendingItems.length === 0 ? (
                     <div className="text-muted-foreground px-3 py-4 text-xs">
-                      Semua antrean persetujuan, klaim, dan pesan sudah
-                      tertangani.
+                      Semua antrean persetujuan, info konten, dan pesan sudah
+                      beres.
                     </div>
                   ) : (
                     pendingItems.map((item) => (

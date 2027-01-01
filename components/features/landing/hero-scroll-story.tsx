@@ -71,26 +71,23 @@ function WorkspacePreviewCard() {
               NusaLogistik B2B
             </p>
             <p className="text-muted-foreground text-xs leading-tight">
-              Contoh ruang kerja sintetis
+              Contoh bisnis demo
             </p>
           </div>
-          <span className="border-border bg-secondary text-foreground rounded-lg border px-2.5 py-1 font-mono text-[11px]">
-            brand_facts · v1
-          </span>
         </div>
 
         <div className="landing-grid grid w-full gap-4 sm:grid-cols-[0.95fr_1.35fr] sm:gap-5">
           <div className="landing-card-3d landing-card-3d-tilt-left p-4 text-left sm:p-5">
             <p className="text-muted-foreground text-xs">
-              Alur status hari ini
+              Ringkasan kerja hari ini
             </p>
             <div className="mt-3 grid grid-cols-3 gap-2">
               <div>
                 <p className="text-[1.4rem] leading-none font-semibold tracking-tight text-[var(--landing-olive-strong)]">
-                  v1
+                  1
                 </p>
                 <p className="text-muted-foreground mt-1 text-[11px]">
-                  fakta aktif
+                  pusat info
                 </p>
               </div>
               <div>
@@ -98,7 +95,7 @@ function WorkspacePreviewCard() {
                   3
                 </p>
                 <p className="text-muted-foreground mt-1 text-[11px]">
-                  tingkat inbox
+                  pilah chat
                 </p>
               </div>
               <div>
@@ -106,7 +103,7 @@ function WorkspacePreviewCard() {
                   100%
                 </p>
                 <p className="text-muted-foreground mt-1 text-[11px]">
-                  cek server
+                  izin Anda
                 </p>
               </div>
             </div>
@@ -115,20 +112,16 @@ function WorkspacePreviewCard() {
           <div className="landing-card-3d landing-card-3d-tilt-right p-4 text-left sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-foreground text-xs font-semibold">
-                Cek Klaim · LinkedIn
+                Siap Tayang · LinkedIn
               </p>
               <span className="text-[11px] font-medium text-[var(--landing-olive-strong)]">
-                Bersumber
+                Info cocok
               </span>
             </div>
             <p className="text-muted-foreground mt-2 text-xs leading-relaxed sm:text-[13px]">
-              &ldquo;Biaya distribusi pallet rute Jawa mulai Rp 4.200/kg (min.
-              250 kg) dengan SLA tiba 24 sampai 48 jam kerja.&rdquo;
+              &ldquo;Tarif kirim pallet rute Jawa mulai Rp 4.200/kg (minimal 250
+              kg), estimasi tiba 1 sampai 2 hari kerja.&rdquo;
             </p>
-            <div className="border-border text-muted-foreground mt-2.5 flex items-center justify-between gap-2 border-t pt-2 font-mono text-[11px]">
-              <span className="truncate">paket_kargo_reguler</span>
-              <span className="shrink-0">check_claims</span>
-            </div>
           </div>
         </div>
       </div>
@@ -138,13 +131,13 @@ function WorkspacePreviewCard() {
 
 function StoryVisualStage({ activePillar }: { activePillar: StoryPillar }) {
   return (
-    <div className="landing-story-canvas border-border relative flex min-h-[340px] flex-col justify-between overflow-hidden rounded-[28px] border p-5 sm:min-h-[420px] sm:p-7 lg:min-h-full">
+    <div className="landing-story-canvas border-border relative flex min-h-[340px] flex-col justify-center overflow-hidden rounded-[28px] border p-5 sm:min-h-[420px] sm:p-7 lg:min-h-full">
       <div
         aria-hidden="true"
         className="landing-story-ridge pointer-events-none absolute inset-x-0 bottom-0 h-2/5 rounded-t-[48%]"
       />
 
-      <div className="relative z-10 flex items-center justify-between gap-2">
+      <div className="relative z-10 mb-5 flex items-center">
         <span className="bg-card/90 border-border text-foreground inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium">
           <HugeiconsIcon
             aria-hidden="true"
@@ -153,33 +146,32 @@ function StoryVisualStage({ activePillar }: { activePillar: StoryPillar }) {
           />
           <span>{activePillar.label}</span>
         </span>
-        <span className="text-muted-foreground font-mono text-[11px]">
-          data sintetis
-        </span>
       </div>
 
-      <div className="landing-3d-stage relative z-10 my-6">
+      <div className="landing-3d-stage relative z-10">
         {activePillar.id === "agents" ? (
           <div className="landing-card-3d landing-card-3d-tilt-c mx-auto max-w-md space-y-3 p-4 sm:p-5">
             <div className="bg-secondary rounded-xl p-3">
-              <p className="text-muted-foreground text-[11px]">Brief pengguna</p>
+              <p className="text-muted-foreground text-[11px]">
+                Permintaan Anda
+              </p>
               <p className="text-foreground mt-1 text-sm font-medium leading-snug">
-                &ldquo;Susun kampanye 2 minggu untuk klien logistik pallet di
-                koridor Jawa.&rdquo;
+                &ldquo;Buatkan jadwal promosi 2 minggu untuk layanan kirim
+                barang di Pulau Jawa.&rdquo;
               </p>
             </div>
             <div className="space-y-2 text-xs">
               {[
-                ["get_brand_facts", "Memuat 6 fakta berversi v1"],
-                ["plan_campaign", "Menyusun 4 sub-tugas & kalender"],
-                ["check_claims", "Menautkan klaim tarif & SLA"],
-              ].map(([tool, note]) => (
+                ["Langkah 1", "Membaca harga dan info bisnis"],
+                ["Langkah 2", "Menyusun jadwal postingan 2 minggu"],
+                ["Langkah 3", "Memastikan semua harga sudah cocok"],
+              ].map(([step, note]) => (
                 <div
                   className="border-border bg-background flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5"
-                  key={tool}
+                  key={step}
                 >
-                  <span className="text-foreground font-mono text-[11px] font-medium">
-                    {tool}
+                  <span className="text-foreground text-[11px] font-semibold">
+                    {step}
                   </span>
                   <span className="text-muted-foreground text-right text-[11px]">
                     {note}
@@ -194,15 +186,15 @@ function StoryVisualStage({ activePillar }: { activePillar: StoryPillar }) {
           <div className="mx-auto max-w-md space-y-3">
             <div className="landing-card-3d landing-card-3d-tilt-a p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground font-mono text-[11px]">
-                  paket_kargo_reguler
+                <span className="text-muted-foreground text-xs">
+                  Tarif Kirim Pulau Jawa
                 </span>
-                <span className="font-mono text-[11px] text-[var(--landing-terracotta)]">
-                  invalidasi reaktif
+                <span className="text-[11px] font-medium text-[var(--landing-terracotta)]">
+                  Harga berubah
                 </span>
               </div>
               <p className="text-foreground mt-2 text-sm font-medium">
-                Rp 4.200/kg (v1) menuju Rp 4.550/kg (v2)
+                Rp 4.200/kg naik jadi Rp 4.550/kg
               </p>
             </div>
             <div className="grid gap-3 text-xs sm:grid-cols-2">
@@ -231,22 +223,22 @@ function StoryVisualStage({ activePillar }: { activePillar: StoryPillar }) {
             {[
               {
                 tier: "Aman",
-                text: "Jam operasional penjemputan hari Sabtu?",
-                action: "Aturan balas otomatis",
+                text: "Penjemputan hari Sabtu buka sampai jam berapa?",
+                action: "Boleh balas otomatis",
                 tone: "text-[var(--landing-olive-strong)]",
                 tilt: "landing-card-3d-tilt-a",
               },
               {
                 tier: "Sensitif",
-                text: "Minta diskon kontrak 40 pallet/minggu.",
-                action: "Draf menunggu izin",
+                text: "Minta diskon untuk kirim 40 pallet per minggu.",
+                action: "Tunggu izin Anda",
                 tone: "text-foreground",
                 tilt: "landing-card-3d-tilt-b",
               },
               {
-                tier: "Berisiko",
-                text: "Komplain keterlambatan & tuntutan klaim.",
-                action: "Eskalasi manusia",
+                tier: "Perlu Tim",
+                text: "Barang terlambat tiba dan dus basah.",
+                action: "Diteruskan ke tim",
                 tone: "text-[var(--landing-terracotta)]",
                 tilt: "landing-card-3d-tilt-c",
               },
@@ -272,48 +264,27 @@ function StoryVisualStage({ activePillar }: { activePillar: StoryPillar }) {
         ) : null}
 
         {activePillar.id === "integrations" ? (
-          <div className="mx-auto max-w-md space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              {STORY_INTEGRATIONS.map((item, idx) => (
-                <div
-                  className={cn(
-                    "landing-card-3d p-3.5",
-                    idx % 2 === 0
-                      ? "landing-card-3d-tilt-left"
-                      : "landing-card-3d-tilt-right",
-                  )}
-                  key={item.name}
-                >
-                  <p className="text-foreground text-sm font-medium">
-                    {item.name}
-                  </p>
-                  <p className="text-muted-foreground mt-0.5 text-[11px] leading-snug">
-                    {item.detail}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <div className="landing-card-3d flex items-center justify-between gap-3 px-4 py-3 text-xs">
-              <span className="text-foreground font-medium">
-                Token OAuth Vault
-              </span>
-              <span className="text-muted-foreground font-mono text-[11px]">
-                AES-256-GCM · dapat dicabut
-              </span>
-            </div>
+          <div className="mx-auto grid max-w-md grid-cols-2 gap-3">
+            {STORY_INTEGRATIONS.map((item, idx) => (
+              <div
+                className={cn(
+                  "landing-card-3d p-3.5",
+                  idx % 2 === 0
+                    ? "landing-card-3d-tilt-left"
+                    : "landing-card-3d-tilt-right",
+                )}
+                key={item.name}
+              >
+                <p className="text-foreground text-sm font-medium">
+                  {item.name}
+                </p>
+                <p className="text-muted-foreground mt-0.5 text-[11px] leading-snug">
+                  {item.detail}
+                </p>
+              </div>
+            ))}
           </div>
         ) : null}
-      </div>
-
-      <div className="relative z-10 flex flex-wrap gap-2">
-        {activePillar.toolChips.map((chip) => (
-          <span
-            className="bg-card/90 border-border text-foreground rounded-lg border px-2.5 py-1 font-mono text-[11px]"
-            key={chip}
-          >
-            {chip}
-          </span>
-        ))}
       </div>
     </div>
   );
@@ -370,7 +341,6 @@ export function HeroScrollStory() {
       const maxScroll = Math.max(1, track.offsetHeight - window.innerHeight);
       const progress = clamp(-rect.top / maxScroll);
 
-      // Phase 1: lift hero headline and fold canvas softly upward into header band
       const heroOut = easeInOutCubic(segment(progress, 0.02, 0.24));
       const fold = easeInOutCubic(segment(progress, 0.14, 0.32));
 
@@ -406,7 +376,6 @@ export function HeroScrollStory() {
         );
       }
 
-      // Phase 2: reveal compact story header and split interactive panel
       const storyIn = easeOutCubic(segment(progress, 0.22, 0.36));
       if (storySectionRef.current) {
         storySectionRef.current.style.opacity = String(
@@ -425,7 +394,6 @@ export function HeroScrollStory() {
         storyGridRef.current.style.transform = `translate3d(0, ${((1 - storyIn) * 36).toFixed(1)}px, 0)`;
       }
 
-      // Phase 3: distribute scroll range 0.36..1.0 evenly across 4 interactive pillars
       const storyProgress = segment(progress, 0.36, 1);
       const nextIndex = Math.min(
         STORY_PILLARS.length - 1,
@@ -500,7 +468,6 @@ export function HeroScrollStory() {
   return (
     <div ref={trackRef} className="landing-story-track" id="cerita-track">
       <div className="landing-story-sticky">
-        {/* Section 1: Opening Hero Canvas */}
         <section
           aria-labelledby="hero-title"
           className="landing-hero-layer px-3 pt-3 sm:px-5 sm:pt-4"
@@ -508,7 +475,6 @@ export function HeroScrollStory() {
           ref={heroBoxRef}
         >
           <div className="landing-hero-canvas border-border relative flex flex-1 flex-col justify-between overflow-hidden rounded-[26px] border sm:rounded-[34px] lg:rounded-[38px]">
-            {/* Minimal CSS tonal horizon layers inspired by LANDING-PAGE.md */}
             <div
               aria-hidden="true"
               className="landing-hill-back pointer-events-none absolute -right-1/4 bottom-0 left-[-10%] h-[38%] rounded-t-[60%]"
@@ -526,19 +492,19 @@ export function HeroScrollStory() {
                 className="landing-serif landing-hero-title text-foreground font-normal text-balance"
                 id="hero-title"
               >
-                Kendalikan konten, klaim, dan prospek B2B dalam satu ruang
-                kerja.
+                Bikin konten, balas chat, dan cari calon pembeli dalam satu
+                tempat.
               </h1>
               <p className="text-muted-foreground mx-auto mt-5 max-w-xl text-sm leading-relaxed text-pretty sm:text-base">
-                Setiap klaim di konten dan balasan pelanggan tertaut ke fakta
-                Brand Hub. Setiap aksi berisiko tetap menunggu persetujuan Anda
-                di server.
+                AI menyiapkan postingan dan balasan sesuai harga resmi bisnis
+                Anda. Semua hal penting tetap menunggu persetujuan Anda sebelum
+                terkirim.
               </p>
 
               <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
                 <GuestEntryButton
                   className="min-h-11 w-full rounded-xl px-6 text-sm font-medium sm:w-auto"
-                  label="Coba Mode Tamu"
+                  label="Coba Demo Gratis"
                   variant="default"
                 />
                 <Button
@@ -548,7 +514,7 @@ export function HeroScrollStory() {
                   size="lg"
                   variant="outline"
                 >
-                  Masuk ke Ruang Kerja
+                  Masuk ke Akun
                 </Button>
               </div>
             </div>
@@ -569,7 +535,6 @@ export function HeroScrollStory() {
           </div>
         </section>
 
-        {/* Section 2: Sticky Split Scroll-Story (reflows cleanly as Section 2 on mobile/tablet) */}
         <section
           aria-labelledby="story-title"
           className="landing-story-layer mx-auto w-full max-w-[1408px] px-4 py-12 sm:px-6 sm:py-16 lg:px-4 lg:py-6"
@@ -584,7 +549,7 @@ export function HeroScrollStory() {
               className="landing-serif landing-story-title text-foreground font-normal text-balance"
               id="story-title"
             >
-              Satu siklus dari fakta brand hingga peluang transaksi.
+              Dari data bisnis Anda sampai pelanggan menghubungi.
             </h2>
           </div>
 
@@ -594,7 +559,7 @@ export function HeroScrollStory() {
           >
             <div className="bg-card border-border flex flex-col justify-between overflow-hidden rounded-[28px] border">
               <div
-                aria-label="Pilih pilar alur kerja BrandOps"
+                aria-label="Pilih cara kerja BrandOps"
                 className="border-border grid grid-cols-2 border-b sm:grid-cols-4"
                 role="tablist"
               >

@@ -6,13 +6,14 @@ import { cn } from "@/lib/utils";
 import { INBOX_SAMPLES, SECURITY_CONTROLS } from "./landing-data";
 
 export function GuardrailShowcase() {
-  const [sampleId, setSampleId] = useState<(typeof INBOX_SAMPLES)[number]["id"]>("safe");
-  const [crisisPaused, setCrisisPaused] = useState(false);
+  const [sampleId, setSampleId] =
+    useState<(typeof INBOX_SAMPLES)[number]["id"]>("safe");
+  const [paused, setPaused] = useState(false);
 
   const activeSample =
     INBOX_SAMPLES.find((item) => item.id === sampleId) ?? INBOX_SAMPLES[0];
 
-  const isSafeBlockedByCrisis = crisisPaused && activeSample.id === "safe";
+  const isSafePaused = paused && activeSample.id === "safe";
 
   return (
     <section
@@ -27,28 +28,28 @@ export function GuardrailShowcase() {
               className="landing-serif landing-section-title font-normal text-balance text-[var(--landing-dark-fg)]"
               id="guardrail-title"
             >
-              Keputusan izin ditegakkan server, bukan model AI.
+              AI membantu bekerja, keputusan akhir tetap di tangan Anda.
             </h2>
             <p className="text-sm leading-relaxed text-[var(--landing-dark-muted)] sm:text-base">
-              Uji bagaimana Inbox Agent memisahkan tiga tingkat risiko pesan
-              sekaligus melihat dampak Tombol Krisis saat otomatisasi dijeda.
+              Pilih contoh pesan pelanggan di bawah untuk melihat cara sistem
+              memilah pesan aman, sensitif, dan keluhan.
             </p>
           </div>
 
           <button
-            aria-pressed={crisisPaused}
+            aria-pressed={paused}
             className={cn(
               "inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border px-5 text-sm font-medium transition-colors",
-              crisisPaused
+              paused
                 ? "border-[#e28a6c] bg-[#e28a6c] text-[#141413]"
                 : "border-[var(--landing-dark-border)] bg-[var(--landing-dark-surface-2)] text-[var(--landing-dark-fg)] hover:bg-[#31302c]",
             )}
-            onClick={() => setCrisisPaused((prev) => !prev)}
+            onClick={() => setPaused((prev) => !prev)}
             type="button"
           >
-            {crisisPaused
-              ? "Tombol Krisis Aktif: Semua Dijeda"
-              : "Simulasikan Tombol Krisis"}
+            {paused
+              ? "Jeda Darurat Aktif: Semua Berhenti"
+              : "Coba Tombol Jeda Darurat"}
           </button>
         </div>
 
@@ -89,7 +90,7 @@ export function GuardrailShowcase() {
                     >
                       {sample.tierLabel}
                     </span>
-                    <span className="font-mono text-[11px] text-[var(--landing-dark-muted)]">
+                    <span className="text-[11px] text-[var(--landing-dark-muted)]">
                       {sample.channel} · {sample.sender}
                     </span>
                   </div>
@@ -103,63 +104,55 @@ export function GuardrailShowcase() {
 
           <div
             aria-labelledby={`inbox-tab-${activeSample.id}`}
-            className="flex flex-col justify-between gap-6 rounded-[24px] border border-[var(--landing-dark-border)] bg-[var(--landing-dark-surface)] p-5 sm:p-7"
+            className="space-y-4 rounded-[24px] border border-[var(--landing-dark-border)] bg-[var(--landing-dark-surface)] p-5 sm:p-7"
             id={`inbox-panel-${activeSample.id}`}
             role="tabpanel"
           >
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--landing-dark-border)] pb-4">
-                <span className="text-sm font-semibold text-[var(--landing-dark-fg)]">
-                  Keputusan server: tingkat {activeSample.tierLabel}
-                </span>
-                <span
-                  aria-live="polite"
-                  className={cn(
-                    "font-mono text-xs",
-                    crisisPaused ? "text-[#f2aa91]" : "text-[#c2d8b0]",
-                  )}
-                >
-                  {crisisPaused
-                    ? "Otomatisasi dijeda"
-                    : "Guardrail aktif"}
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                <p className="text-xs text-[var(--landing-dark-muted)]">
-                  Hasil klasifikasi maksud
-                </p>
-                <p className="text-sm leading-relaxed text-[var(--landing-dark-fg)]">
-                  {activeSample.classification}
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <p className="text-xs text-[var(--landing-dark-muted)]">
-                  Tindakan yang diizinkan server
-                </p>
-                <p className="text-sm leading-relaxed text-[var(--landing-dark-fg)]">
-                  {isSafeBlockedByCrisis
-                    ? "Ditahan sementara oleh Tombol Krisis. Tidak ada balasan otomatis yang keluar sampai pengguna mengaktifkan kembali."
-                    : activeSample.serverAction}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-[var(--landing-dark-border)] bg-[var(--landing-dark-bg)] p-4">
-                <p className="text-xs text-[var(--landing-dark-muted)]">
-                  {activeSample.id === "risky"
-                    ? "Catatan eskalasi"
-                    : "Draf balasan berbasis Brand Hub"}
-                </p>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--landing-dark-fg)]">
-                  {activeSample.draftReply}
-                </p>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-[var(--landing-dark-fg)]">
+                Kategori: {activeSample.tierLabel}
+              </span>
+              <span
+                aria-live="polite"
+                className={cn(
+                  "text-xs font-medium",
+                  paused ? "text-[#f2aa91]" : "text-[#c2d8b0]",
+                )}
+              >
+                {paused ? "Semua balasan dijeda" : "Aturan aman aktif"}
+              </span>
             </div>
 
-            <p className="font-mono text-[11px] leading-relaxed text-[var(--landing-dark-muted)]">
-              {activeSample.windowNote}
-            </p>
+            <div className="space-y-1">
+              <p className="text-xs text-[var(--landing-dark-muted)]">
+                Penilaian sistem
+              </p>
+              <p className="text-sm leading-relaxed text-[var(--landing-dark-fg)]">
+                {activeSample.classification}
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-xs text-[var(--landing-dark-muted)]">
+                Yang dilakukan
+              </p>
+              <p className="text-sm leading-relaxed text-[var(--landing-dark-fg)]">
+                {isSafePaused
+                  ? "Ditahan karena Tombol Jeda Darurat aktif. Tidak ada pesan yang keluar sampai Anda menyalakannya kembali."
+                  : activeSample.actionText}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[var(--landing-dark-border)] bg-[var(--landing-dark-bg)] p-4">
+              <p className="text-xs text-[var(--landing-dark-muted)]">
+                {activeSample.id === "risky"
+                  ? "Catatan untuk tim Anda"
+                  : "Contoh balasan otomatis"}
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--landing-dark-fg)]">
+                {activeSample.draftReply}
+              </p>
+            </div>
           </div>
         </div>
 
@@ -181,4 +174,3 @@ export function GuardrailShowcase() {
     </section>
   );
 }
-

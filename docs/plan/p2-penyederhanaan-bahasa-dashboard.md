@@ -1,0 +1,12 @@
+# Rencana Penyederhanaan Bahasa & Pembersihan Kartu Dashboard BrandOps
+
+## Ringkasan Perubahan (Tahap 1: Dashboard & App Shell)
+
+1. **`lib/ui-labels.ts`**: Helper formatter bahasa Indonesia awam untuk mengubah nilai database/tool (`draft`/`on_hold`, `verified`/`stale`/`unverified`, kunci `snake_case`, kategori fakta, dan nama tool AI) menjadi kalimat sehari-hari yang langsung dipahami pengguna non-teknis.
+2. **Halaman Dashboard ([app/(app)/dashboard/page.tsx](file:///c:/Users/Administrator/Desktop/Projects/software_engineering/brand-ops/app/(app)/dashboard/page.tsx))**: Mengganti `Cek Klaim`, `Fakta Brand Hub`, `data sintetis`, status Inggris mentah, dan daftar teknis `toolName`/`runId` menjadi label bahasa awam.
+3. **Kartu Ringkasan & Grafik ([daily-brief-card.tsx](file:///c:/Users/Administrator/Desktop/Projects/software_engineering/brand-ops/components/features/daily-brief-card.tsx), [dashboard-overview.tsx](file:///c:/Users/Administrator/Desktop/Projects/software_engineering/brand-ops/components/features/dashboard-overview.tsx))**: Menghapus footer teknis kuota Gemini server di kartu `Tindakan hari ini`, merapikan deskripsi kartu `Dari postingan sampai transaksi`, dan menghilangkan istilah `tautan berkode` serta `skor ICP`.
+4. **App Shell ([workspace-sidebar.tsx](file:///c:/Users/Administrator/Desktop/Projects/software_engineering/brand-ops/components/features/workspace-sidebar.tsx), [brandops-nav.tsx](file:///c:/Users/Administrator/Desktop/Projects/software_engineering/brand-ops/components/notra-ui/navigations/app-sidebar/constants/brandops-nav.tsx), [workspace-topbar.tsx](file:///c:/Users/Administrator/Desktop/Projects/software_engineering/brand-ops/components/features/workspace-topbar.tsx), [crisis-control.tsx](file:///c:/Users/Administrator/Desktop/Projects/software_engineering/brand-ops/components/features/crisis-control.tsx), [execution-trace-drawer.tsx](file:///c:/Users/Administrator/Desktop/Projects/software_engineering/brand-ops/components/features/execution-trace-drawer.tsx))**:
+   - Menyelaraskan menu sidebar (`Pusat Data`, `Studio Konten`, `Jadwal & Terbit`, `Cari Prospek`, `Kotak Masuk`, `Laporan`).
+   - Mengubah `Tombol Krisis` menjadi **Jeda Darurat** dan `Execution Trace` menjadi **Riwayat Kerja** (tetap menyediakan tombol `Lihat detail` untuk melihat JSON mentah bila diperlukan).
+5. **Pengujian**: Unit test baru `lib/__tests__/ui-labels.test.ts` + `bun run test`, `npx eslint`, dan `bun run build`.
+

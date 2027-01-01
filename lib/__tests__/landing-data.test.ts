@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ARCHITECTURE_LAYERS,
   ATTRIBUTION_STEPS,
   CLAIM_SIMULATOR_DRAFTS,
+  CLAIM_SIMULATOR_FACT,
   COMPARISON_ROWS,
   FOOTER_LINKS,
   INBOX_SAMPLES,
   LANDING_NAV_ITEMS,
+  PRACTICAL_GUARANTEES,
   SECURITY_CONTROLS,
+  STORY_INTEGRATIONS,
   STORY_PILLARS,
   WORKFLOW_MODULES,
 } from "../../components/features/landing/landing-data";
@@ -22,6 +24,32 @@ const VALID_SECTION_IDS = new Set([
   "#atribusi",
   "#arsitektur",
 ]);
+
+function collectVisibleStrings(value: unknown, key?: string): string[] {
+  if (typeof value === "string") {
+    // Skip internal identifiers, hrefs, and CSS/enum keys.
+    if (
+      key === "id" ||
+      key === "href" ||
+      key === "ctaHref" ||
+      key === "sourceGroup" ||
+      key === "kind" ||
+      key === "channel"
+    ) {
+      return [];
+    }
+    return [value];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap((entry) => collectVisibleStrings(entry));
+  }
+  if (value && typeof value === "object") {
+    return Object.entries(value).flatMap(([k, v]) =>
+      collectVisibleStrings(v, k),
+    );
+  }
+  return [];
+}
 
 describe("landing page structured data", () => {
   it("keeps all navigation and footer anchors pointing to real targets", () => {
@@ -48,34 +76,41 @@ describe("landing page structured data", () => {
     ]);
     expect(ATTRIBUTION_STEPS).toHaveLength(6);
     expect(COMPARISON_ROWS.length).toBeGreaterThanOrEqual(4);
-    expect(ARCHITECTURE_LAYERS).toHaveLength(4);
+    expect(PRACTICAL_GUARANTEES).toHaveLength(4);
     expect(SECURITY_CONTROLS).toHaveLength(4);
 
-    // Ensure selective invalidation: at least one draft depends on paket_kargo_reguler and one does not
+    // Ensure selective hold behavior: at least one draft follows tarif-jawa and one does not.
     const bound = CLAIM_SIMULATOR_DRAFTS.filter(
-      (d) => d.factKey === "paket_kargo_reguler",
+      (d) => d.sourceGroup === "tarif-jawa",
     );
     const independent = CLAIM_SIMULATOR_DRAFTS.filter(
-      (d) => d.factKey !== "paket_kargo_reguler",
+      (d) => d.sourceGroup !== "tarif-jawa",
     );
     expect(bound.length).toBeGreaterThan(0);
     expect(independent.length).toBeGreaterThan(0);
   });
 
-  it("contains no em-dash characters in landing copy", () => {
-    const serialized = JSON.stringify({
+  it("uses plain Indonesian copy without em-dash, snake_case identifiers, or 'klaim'", () => {
+    const visibleText = collectVisibleStrings({
       LANDING_NAV_ITEMS,
       STORY_PILLARS,
+      STORY_INTEGRATIONS,
+      CLAIM_SIMULATOR_FACT,
       CLAIM_SIMULATOR_DRAFTS,
       WORKFLOW_MODULES,
       INBOX_SAMPLES,
       SECURITY_CONTROLS,
       ATTRIBUTION_STEPS,
       COMPARISON_ROWS,
-      ARCHITECTURE_LAYERS,
+      PRACTICAL_GUARANTEES,
       FOOTER_LINKS,
-    });
-    expect(serialized).not.toContain("\u2014");
+    }).join(" ");
+
+    expect(visibleText).not.toContain("\u2014");
+    expect(visibleText).not.toMatch(/\b[a-z]+_[a-z_]+\b/);
+    expect(visibleText.toLowerCase()).not.toContain("klaim");
+    expect(visibleText.toLowerCase()).not.toContain("claim");
+    expect(visibleText).not.toContain("/r/[code]");
+    expect(visibleText).not.toContain("/kontak/[code]");
   });
 });
-

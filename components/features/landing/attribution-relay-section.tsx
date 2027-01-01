@@ -33,33 +33,6 @@ const STEP_COLORS = [
   "#536c3e",
 ] as const;
 
-const STEP_EXAMPLES: Record<string, { label: string; payload: string }> = {
-  content: {
-    label: "Contoh sumber konten",
-    payload: "Post LinkedIn koridor Jawa · status: approved (check_claims v1)",
-  },
-  shortlink: {
-    label: "Contoh klik tercatat",
-    payload: "GET /r/NL-JAWA01 -> event atribusi tersimpan di PostgreSQL",
-  },
-  contact: {
-    label: "Contoh prospek masuk",
-    payload: "POST /kontak/NL-JAWA01 -> terhubung otomatis ke sumber LinkedIn",
-  },
-  score: {
-    label: "Contoh evaluasi agen",
-    payload: "Skor ICP: Hangat (cocok rute pallet Jawa & volume rutin)",
-  },
-  deal: {
-    label: "Contoh pencatatan manusia",
-    payload: "Status transaksi diperbarui eksplisit oleh tim di Analytics",
-  },
-  loop: {
-    label: "Contoh umpan balik kampanye",
-    payload: "Usulan topik berikutnya bertumpu pada konten penghasil peluang",
-  },
-};
-
 export function AttributionRelaySection() {
   const [activeId, setActiveId] = useState(ATTRIBUTION_STEPS[0].id);
 
@@ -68,7 +41,7 @@ export function AttributionRelaySection() {
       ATTRIBUTION_STEPS.map((step, idx) => ({
         id: step.id,
         name: `${idx + 1}. ${step.title}`,
-        task: step.artifact,
+        task: step.channelNote,
         color: STEP_COLORS[idx % STEP_COLORS.length],
         icon: (
           <HugeiconsIcon
@@ -86,7 +59,6 @@ export function AttributionRelaySection() {
     ATTRIBUTION_STEPS.findIndex((step) => step.id === activeId),
   );
   const currentStep = ATTRIBUTION_STEPS[activeIndex] ?? ATTRIBUTION_STEPS[0];
-  const example = STEP_EXAMPLES[currentStep.id];
 
   const handleStep = (delta: number) => {
     const nextIndex =
@@ -106,22 +78,21 @@ export function AttributionRelaySection() {
           className="landing-serif landing-section-title text-foreground font-normal text-balance"
           id="atribusi-title"
         >
-          Jejak dari konten organik sampai status transaksi.
+          Tahu persis postingan mana yang mendatangkan pembeli.
         </h2>
         <p className="text-muted-foreground text-sm leading-relaxed sm:text-base">
-          Bukan sekadar menghitung suka. Pilih setiap tahap pada aliran Relay
-          untuk melihat bagaimana tautan berkode mengikat konten ke peluang
-          nyata dan saran revisi kampanye.
+          Bukan cuma menghitung suka. Pilih tiap langkah untuk melihat perjalanan
+          calon pelanggan dari postingan sampai jadi transaksi.
         </p>
       </div>
 
       <div className="landing-grid landing-3d-stage mt-10 grid gap-8 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:gap-12">
         <Relay
           agents={relayAgents}
-          ariaLabel="Alur jejak konten organik ke transaksi BrandOps"
+          ariaLabel="Alur pelacakan dari postingan sampai transaksi"
           duration={680}
           hubSize={64}
-          label="/r/[code]"
+          label="Pelacak"
           listBasis="66%"
           onChange={setActiveId}
           rowHeight={60}
@@ -135,11 +106,11 @@ export function AttributionRelaySection() {
           className="landing-card-3d landing-card-3d-tilt-right space-y-5 p-6 sm:p-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-muted-foreground font-mono text-xs">
-              Tahap {activeIndex + 1} dari {ATTRIBUTION_STEPS.length}
+            <span className="text-muted-foreground text-xs font-medium">
+              Langkah {activeIndex + 1} dari {ATTRIBUTION_STEPS.length}
             </span>
-            <span className="border-border bg-secondary text-foreground rounded-lg border px-2.5 py-1 font-mono text-xs font-medium">
-              {currentStep.artifact}
+            <span className="bg-secondary text-foreground rounded-lg px-2.5 py-1 text-xs font-medium">
+              {currentStep.channelNote}
             </span>
           </div>
 
@@ -152,14 +123,9 @@ export function AttributionRelaySection() {
             </p>
           </div>
 
-          {example ? (
-            <div className="bg-secondary/75 border-border rounded-2xl border p-4">
-              <p className="text-muted-foreground text-xs">{example.label}</p>
-              <p className="text-foreground mt-1.5 font-mono text-xs leading-relaxed">
-                {example.payload}
-              </p>
-            </div>
-          ) : null}
+          <p className="text-foreground border-border border-l-2 pl-3.5 text-sm leading-relaxed">
+            {currentStep.example}
+          </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Button
@@ -168,14 +134,14 @@ export function AttributionRelaySection() {
               type="button"
               variant="outline"
             >
-              Tahap Sebelumnya
+              Sebelumnya
             </Button>
             <Button
               className="min-h-11 rounded-xl px-4 text-sm font-medium"
               onClick={() => handleStep(1)}
               type="button"
             >
-              Tahap Berikutnya
+              Berikutnya
             </Button>
           </div>
         </article>
@@ -183,4 +149,3 @@ export function AttributionRelaySection() {
     </section>
   );
 }
-
