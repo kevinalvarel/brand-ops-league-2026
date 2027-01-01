@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">BrandOps</title>
+  <rect x="0" y="0" width="256" height="256" rx="48" fill="#FFFFFF"/>
+  <g transform="translate(30.72 34.56) scale(0.76)" fill="#111111">
+    <path fill-rule="evenodd" d="M35 32 H65 V107.63 A54 54 0 0 1 128 118.65 A54 54 0 1 1 128 193.35 A54 54 0 0 1 35 156 Z M89 132 A24 24 0 1 0 89 180 A24 24 0 1 0 89 132 Z M167 132 A24 24 0 1 0 167 180 A24 24 0 1 0 167 132 Z"/>
+  </g>
+</svg>
