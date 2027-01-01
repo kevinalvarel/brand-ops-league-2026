@@ -14,14 +14,16 @@ export function useSidebarCollapseSettled() {
 
   useEffect(() => {
     if (!collapsed) {
-      setSettled(false);
       return;
     }
     const timeout = window.setTimeout(
       () => setSettled(true),
       SIDEBAR_COLLAPSE_MS
     );
-    return () => window.clearTimeout(timeout);
+    return () => {
+      window.clearTimeout(timeout);
+      setSettled(false);
+    };
   }, [collapsed]);
 
   return collapsed && settled;

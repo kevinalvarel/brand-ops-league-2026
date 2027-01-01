@@ -34,6 +34,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { ApprovalItem } from "@/lib/approvals/queries";
+import { formatDateId } from "@/lib/ui-labels";
 import { cn } from "@/lib/utils";
 import {
   getApprovalActionLabel,
@@ -41,17 +42,6 @@ import {
 } from "@/lib/validations/approvals";
 
 type StatusTab = "pending" | "approved" | "rejected";
-
-function formatDateId(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat("id-ID", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
 
 export function ApprovalsWorkspace({
   hasSession,

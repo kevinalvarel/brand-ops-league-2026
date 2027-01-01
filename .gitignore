@@ -50,3 +50,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# hackathon demo video
+demo-hackathon/
+

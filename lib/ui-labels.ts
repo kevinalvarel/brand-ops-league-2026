@@ -110,3 +110,14 @@ export function formatActivityToolLabel(toolName: string): string {
   return toReadableTitle(toolName);
 }
 
+export function formatDateId(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+

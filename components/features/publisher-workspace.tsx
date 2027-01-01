@@ -40,6 +40,7 @@ import type {
   PublisherDraftItem,
   PublisherJobItem,
 } from "@/lib/publisher/queries";
+import { formatDateId } from "@/lib/ui-labels";
 import { cn } from "@/lib/utils";
 import {
   getChannelDisplayLabel,
@@ -51,17 +52,6 @@ import { getPublishJobStatusLabel } from "@/lib/validations/publisher-analytics"
 export type PublisherTabKey = "preview" | "schedule" | "channels";
 
 const LIVE_LABELS: Record<LiveChannel, string> = { linkedin: "LinkedIn", x: "X" };
-
-function formatDateId(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat("id-ID", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
 
 export function PublisherWorkspace({
   hasSession,

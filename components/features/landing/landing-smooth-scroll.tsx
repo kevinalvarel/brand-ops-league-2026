@@ -19,6 +19,19 @@ const LandingScrollContext = createContext<LandingScrollContextValue | null>(
   null,
 );
 
+function scrollToNative(target: number | string | HTMLElement) {
+  if (typeof target === "number") {
+    window.scrollTo({ top: target, behavior: "smooth" });
+    return;
+  }
+
+  const element =
+    typeof target === "string" ? document.querySelector(target) : target;
+  if (element instanceof HTMLElement) {
+    element.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
 export function LandingSmoothScroll({ children }: { children: ReactNode }) {
   const lenisRef = useRef<Lenis | null>(null);
 
@@ -48,7 +61,7 @@ export function LandingSmoothScroll({ children }: { children: ReactNode }) {
 
       const lenis = new Lenis({
         duration: 1.05,
-        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
         smoothWheel: true,
         touchMultiplier: 1.2,
         anchors: false,
@@ -80,16 +93,7 @@ export function LandingSmoothScroll({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (typeof target === "number") {
-      window.scrollTo({ top: target, behavior: "smooth" });
-      return;
-    }
-
-    const element =
-      typeof target === "string" ? document.querySelector(target) : target;
-    if (element instanceof HTMLElement) {
-      element.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    scrollToNative(target);
   }, []);
 
   const value = useMemo(() => ({ scrollTo }), [scrollTo]);
@@ -104,19 +108,7 @@ export function LandingSmoothScroll({ children }: { children: ReactNode }) {
 export function useLandingScroll(): LandingScrollContextValue {
   const ctx = useContext(LandingScrollContext);
   if (!ctx) {
-    return {
-      scrollTo: (target) => {
-        if (typeof target === "number") {
-          window.scrollTo({ top: target, behavior: "smooth" });
-          return;
-        }
-        const element =
-          typeof target === "string" ? document.querySelector(target) : target;
-        if (element instanceof HTMLElement) {
-          element.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      },
-    };
+    return { scrollTo: scrollToNative };
   }
   return ctx;
 }

@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { BrandFactRecord } from "@/lib/brand-hub/consistency";
+import { formatDateId } from "@/lib/ui-labels";
 import {
   createBrandFactSchema,
   type CreateBrandFactInput,
@@ -62,17 +63,6 @@ function resolveFactCategory(value: string): FactCategoryValue {
     return value as FactCategoryValue;
   }
   return "faq";
-}
-
-function formatDateId(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat("id-ID", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
 }
 
 export function BrandHubFactsView({

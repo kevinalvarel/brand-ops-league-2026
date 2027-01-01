@@ -20,7 +20,7 @@ export function useScrollMore<T extends HTMLElement>() {
     if (!element) {
       return;
     }
-    update();
+    const rafId = window.requestAnimationFrame(update);
     element.addEventListener("scroll", update, { passive: true });
     const observer = new ResizeObserver(update);
     observer.observe(element);
@@ -28,6 +28,7 @@ export function useScrollMore<T extends HTMLElement>() {
       observer.observe(child);
     }
     return () => {
+      window.cancelAnimationFrame(rafId);
       element.removeEventListener("scroll", update);
       observer.disconnect();
     };

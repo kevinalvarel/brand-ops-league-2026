@@ -1,4 +1,3 @@
-// --- Component ---
 "use client";
 // beui.dev/components/agents/image-generation
 
