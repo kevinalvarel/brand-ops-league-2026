@@ -16,7 +16,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { registerSchema, type RegisterInput } from "@/lib/validations/auth";
+import {
+  registerFormSchema,
+  type RegisterFormInput,
+} from "@/lib/validations/auth";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -26,18 +29,22 @@ export default function RegisterPage() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<RegisterInput>({
-    resolver: zodResolver(registerSchema),
-    defaultValues: { name: "", email: "", password: "" },
+  } = useForm<RegisterFormInput>({
+    resolver: zodResolver(registerFormSchema),
+    defaultValues: { name: "", email: "", password: "", confirmPassword: "" },
   });
 
-  async function onSubmit(values: RegisterInput) {
+  async function onSubmit(values: RegisterFormInput) {
     setServerError(null);
     try {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          name: values.name,
+          email: values.email,
+          password: values.password,
+        }),
       });
 
       if (!response.ok) {
@@ -134,9 +141,33 @@ export default function RegisterPage() {
               className="text-muted-foreground text-xs"
               id="register-password-hint"
             >
-              Gunakan minimal 8 karakter.
+              Gunakan 8 sampai 72 karakter.
             </p>
           )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="register-confirm-password">Konfirmasi password</Label>
+          <PasswordInput
+            aria-describedby={
+              errors.confirmPassword
+                ? "register-confirm-password-error"
+                : undefined
+            }
+            aria-invalid={Boolean(errors.confirmPassword)}
+            autoComplete="new-password"
+            id="register-confirm-password"
+            placeholder="Ulangi password"
+            {...register("confirmPassword")}
+          />
+          {errors.confirmPassword ? (
+            <p
+              className="text-destructive text-xs"
+              id="register-confirm-password-error"
+            >
+              {errors.confirmPassword.message}
+            </p>
+          ) : null}
         </div>
 
         {serverError ? <AuthErrorBanner message={serverError} /> : null}

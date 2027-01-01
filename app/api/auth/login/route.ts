@@ -3,7 +3,11 @@ import { NextResponse } from "next/server";
 
 import { getDb } from "@/db";
 import { brands, users } from "@/db/schema";
-import { verifyPassword } from "@/lib/auth/password";
+import {
+  hashPassword,
+  needsPasswordRehash,
+  verifyPassword,
+} from "@/lib/auth/password";
 import { createUserSession } from "@/lib/auth/session";
 import {
   checkRateLimit,
@@ -74,6 +78,19 @@ export async function POST(request: Request) {
       { error: "Email atau password tidak sesuai." },
       { status: 401 },
     );
+  }
+
+  // Transparently upgrade legacy scrypt or lower-cost bcrypt hashes on login.
+  if (needsPasswordRehash(user.passwordHash)) {
+    try {
+      const upgradedHash = await hashPassword(password);
+      await db
+        .update(users)
+        .set({ passwordHash: upgradedHash, updatedAt: new Date() })
+        .where(eq(users.id, user.id));
+    } catch (error) {
+      console.error("Gagal memperbarui hash password ke bcrypt:", error);
+    }
   }
 
   const [firstBrand] = await db

@@ -1,0 +1,378 @@
+/* Scoped landing tokens matching workspace-shell.css (Warm Cream light + Charcoal dark) */
+.brandops-landing {
+  --background: #faf9f5;
+  --foreground: #141413;
+  --card: #fdfcf9;
+  --card-foreground: #141413;
+  --popover: #fdfcf9;
+  --popover-foreground: #141413;
+  --primary: #1f1e1c;
+  --primary-foreground: #faf9f5;
+  --secondary: #f2efe8;
+  --secondary-foreground: #1f1e1c;
+  --muted: #f2efe8;
+  --muted-foreground: #5c5a54;
+  --accent: #ede9e0;
+  --accent-foreground: #141413;
+  --destructive: #b91c1c;
+  --border: #e6e2d8;
+  --input: #ded9cd;
+  --ring: #c45d3e;
+
+  --landing-terracotta: #c45d3e;
+  --landing-olive: #8fa17f;
+  --landing-olive-strong: #536c3e;
+  --landing-stage-bg: #f3efe6;
+  --landing-dark-bg: #141413;
+  --landing-dark-surface: #1c1b19;
+  --landing-dark-surface-2: #262522;
+  --landing-dark-fg: #f5f3ee;
+  --landing-dark-muted: #aba79e;
+  --landing-dark-border: rgb(245 243 238 / 12%);
+
+  --landing-card-shadow:
+    0 22px 44px -18px rgb(20 20 19 / 16%),
+    0 6px 16px -6px rgb(20 20 19 / 7%),
+    inset 0 1px 0 rgb(255 255 255 / 90%);
+  --landing-card-shadow-hover:
+    0 32px 60px -20px rgb(20 20 19 / 22%),
+    0 12px 24px -8px rgb(20 20 19 / 10%),
+    inset 0 1px 0 rgb(255 255 255 / 100%);
+  --landing-card-shadow-held:
+    0 28px 54px -20px rgb(196 93 62 / 26%),
+    0 8px 18px -6px rgb(196 93 62 / 12%),
+    inset 0 1px 0 rgb(255 255 255 / 88%);
+
+  background-color: var(--background);
+  color: var(--foreground);
+  overflow-x: clip;
+}
+
+.dark .brandops-landing {
+  --background: #141413;
+  --foreground: #f5f3ee;
+  --card: #1c1b19;
+  --card-foreground: #f5f3ee;
+  --popover: #1c1b19;
+  --popover-foreground: #f5f3ee;
+  --primary: #f5f3ee;
+  --primary-foreground: #141413;
+  --secondary: #262522;
+  --secondary-foreground: #f5f3ee;
+  --muted: #262522;
+  --muted-foreground: #aba79e;
+  --accent: #2c2b27;
+  --accent-foreground: #f5f3ee;
+  --destructive: #ef4444;
+  --border: rgb(245 243 238 / 12%);
+  --input: rgb(245 243 238 / 16%);
+  --ring: #d97757;
+
+  --landing-terracotta: #d97757;
+  --landing-olive: #8fa17f;
+  --landing-olive-strong: #9cb488;
+  --landing-stage-bg: #1c1b19;
+
+  --landing-card-shadow:
+    0 24px 48px -18px rgb(0 0 0 / 56%),
+    0 6px 16px -6px rgb(0 0 0 / 34%),
+    inset 0 1px 0 rgb(255 255 255 / 9%);
+  --landing-card-shadow-hover:
+    0 34px 66px -20px rgb(0 0 0 / 68%),
+    0 12px 24px -8px rgb(0 0 0 / 44%),
+    inset 0 1px 0 rgb(255 255 255 / 14%);
+  --landing-card-shadow-held:
+    0 30px 58px -20px rgb(217 119 87 / 32%),
+    0 10px 22px -6px rgb(0 0 0 / 42%),
+    inset 0 1px 0 rgb(255 255 255 / 12%);
+}
+
+/* Recommended Lenis integration rules */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.brandops-landing .landing-serif {
+  font-family: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  font-variation-settings: "opsz" 72;
+  letter-spacing: -0.03em;
+}
+
+/* CSS tonal atmospheric canvas (Option B: zero raster images for fast LCP) */
+.brandops-landing .landing-hero-canvas {
+  background: radial-gradient(
+    120% 80% at 50% -10%,
+    #d8e5ee 0%,
+    #eae6db 44%,
+    #f4efe3 78%,
+    #e9e2d3 100%
+  );
+}
+
+.dark .brandops-landing .landing-hero-canvas {
+  background: radial-gradient(
+    120% 80% at 50% -10%,
+    #243038 0%,
+    #1d1c19 48%,
+    #181715 100%
+  );
+}
+
+.brandops-landing .landing-hill-back {
+  background: linear-gradient(180deg, #dde2d5 0%, #c8d2bc 58%, #b6c2a8 100%);
+}
+
+.brandops-landing .landing-hill-front {
+  background: linear-gradient(180deg, #c2ceb3 0%, #aab998 62%, #97a885 100%);
+}
+
+.dark .brandops-landing .landing-hill-back {
+  background: linear-gradient(180deg, #252b22 0%, #1e231c 100%);
+}
+
+.dark .brandops-landing .landing-hill-front {
+  background: linear-gradient(180deg, #1d221b 0%, #171a15 100%);
+}
+
+.brandops-landing .landing-story-canvas {
+  background: radial-gradient(
+    100% 75% at 22% 10%,
+    #e4e9ec 0%,
+    #ece7dc 52%,
+    #e2d9c8 100%
+  );
+}
+
+.dark .brandops-landing .landing-story-canvas {
+  background: radial-gradient(
+    100% 75% at 22% 10%,
+    #232a2e 0%,
+    #1f1e1b 58%,
+    #191815 100%
+  );
+}
+
+.brandops-landing .landing-story-ridge {
+  background: linear-gradient(180deg, #d7d0c2 0%, #c4bba8 100%);
+}
+
+.dark .brandops-landing .landing-story-ridge {
+  background: linear-gradient(180deg, #282622 0%, #1d1c19 100%);
+}
+
+.brandops-landing .landing-hero-title {
+  font-size: clamp(2.15rem, 5.2vw, 4.35rem);
+  line-height: 1.04;
+}
+
+.brandops-landing .landing-story-title {
+  font-size: clamp(1.85rem, 3.6vw, 3rem);
+  line-height: 1.08;
+}
+
+.brandops-landing .landing-section-title {
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  line-height: 1.1;
+}
+
+/* Tactile floating 3D cards inspired by layered perspective showcase */
+.brandops-landing .landing-3d-stage {
+  perspective: 1200px;
+}
+
+.brandops-landing .landing-card-3d {
+  background-color: var(--card);
+  border: 1px solid color-mix(in srgb, var(--border) 88%, #ffffff 12%);
+  border-radius: 1.5rem;
+  box-shadow: var(--landing-card-shadow);
+  transform-style: preserve-3d;
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms ease,
+    background-color 280ms ease;
+}
+
+.brandops-landing .landing-card-3d-held {
+  border-color: color-mix(in srgb, var(--landing-terracotta) 55%, var(--border) 45%);
+  box-shadow: var(--landing-card-shadow-held);
+}
+
+.brandops-landing .landing-card-3d-subtle {
+  background-color: var(--card);
+  border: 1px solid color-mix(in srgb, var(--border) 90%, #ffffff 10%);
+  box-shadow:
+    0 14px 30px -16px rgb(20 20 19 / 14%),
+    0 4px 10px -4px rgb(20 20 19 / 6%),
+    inset 0 1px 0 rgb(255 255 255 / 75%);
+  transition:
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark .brandops-landing .landing-card-3d-subtle {
+  box-shadow:
+    0 18px 34px -16px rgb(0 0 0 / 50%),
+    inset 0 1px 0 rgb(255 255 255 / 8%);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .brandops-landing .landing-card-3d-tilt-a {
+    transform: perspective(1100px) rotateX(4deg) rotateY(-6deg) rotateZ(-1.4deg);
+  }
+
+  .brandops-landing .landing-card-3d-tilt-b {
+    transform: perspective(1100px) rotateX(-2.5deg) rotateY(5.5deg) rotateZ(1.3deg);
+  }
+
+  .brandops-landing .landing-card-3d-tilt-c {
+    transform: perspective(1100px) rotateX(3deg) rotateY(-4deg) rotateZ(-0.6deg);
+  }
+
+  .brandops-landing .landing-card-3d-tilt-left {
+    transform: perspective(1100px) rotateX(3.5deg) rotateY(5deg) rotateZ(-1deg);
+  }
+
+  .brandops-landing .landing-card-3d-tilt-right {
+    transform: perspective(1100px) rotateX(3.5deg) rotateY(-5deg) rotateZ(1deg);
+  }
+
+  .brandops-landing .landing-card-3d:hover,
+  .brandops-landing .landing-card-3d:focus-within {
+    transform: perspective(1100px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) translateY(-6px) scale(1.015);
+    box-shadow: var(--landing-card-shadow-hover);
+    z-index: 20;
+  }
+
+  .brandops-landing .landing-card-3d-subtle:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--landing-card-shadow);
+  }
+}
+
+/* Sticky desktop scroll-story only when reduced motion is not requested */
+.brandops-landing .landing-story-track {
+  position: relative;
+}
+
+.brandops-landing .landing-story-sticky {
+  position: relative;
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .brandops-landing .landing-story-track {
+    height: 250svh;
+  }
+
+  .brandops-landing .landing-story-sticky {
+    position: sticky;
+    top: 0;
+    display: flex;
+    height: 100svh;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .brandops-landing .landing-hero-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+  }
+
+  .brandops-landing .landing-story-layer {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* Native CSS scroll-driven reveal on below-the-fold sections (progressive enhancement) */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+    .brandops-landing .landing-scroll-reveal {
+      animation: landing-reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 28%;
+    }
+
+    @keyframes landing-reveal-up {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  }
+}
+
+/* Keep final readable state when reduced motion is enabled */
+@media (prefers-reduced-motion: reduce) {
+  .brandops-landing .landing-scroll-reveal {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .brandops-landing * {
+    scroll-behavior: auto !important;
+  }
+}
+
+.brandops-landing .landing-grid > * {
+  min-width: 0;
+}
+
+.brandops-landing .landing-scroll-hint-dot {
+  animation: landing-wheel-step 1.8s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brandops-landing .landing-scroll-hint-dot {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+@keyframes landing-wheel-step {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.brandops-landing a:focus-visible,
+.brandops-landing button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

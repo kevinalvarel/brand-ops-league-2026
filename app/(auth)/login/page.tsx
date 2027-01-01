@@ -10,7 +10,6 @@ import {
   AuthErrorBanner,
   AuthModeSwitch,
   PasswordInput,
-  sanitizeNextPath,
 } from "@/components/features/auth-form-parts";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { Button } from "@/components/ui/button";
@@ -18,12 +17,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { resolveSafeNextPath } from "@/lib/auth/redirect";
 import { loginSchema, type LoginInput } from "@/lib/validations/auth";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = sanitizeNextPath(searchParams.get("next"));
+  const nextPath = resolveSafeNextPath(searchParams.get("next"));
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {

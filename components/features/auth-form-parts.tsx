@@ -11,12 +11,10 @@ import Link from "next/link";
 import { useState, type ComponentProps } from "react";
 
 import { Input } from "@/components/ui/input";
+import { resolveSafeNextPath } from "@/lib/auth/redirect";
 
 export function sanitizeNextPath(raw: string | null | undefined): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
-    return "/dashboard";
-  }
-  return raw;
+  return resolveSafeNextPath(raw, "/dashboard");
 }
 
 export function AuthModeSwitch({ active }: { active: "login" | "register" }) {

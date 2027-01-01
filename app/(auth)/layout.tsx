@@ -2,8 +2,19 @@ import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { BrandOpsLogo } from "@/components/features/brandops-logo";
+import { getOptionalSession, needsOnboarding } from "@/lib/auth/session";
+
+async function AuthSessionGuard() {
+  const session = await getOptionalSession();
+  if (session) {
+    redirect(needsOnboarding(session) ? "/onboarding" : "/dashboard");
+  }
+  return null;
+}
 
 export default function AuthLayout({
   children,
@@ -12,6 +23,9 @@ export default function AuthLayout({
 }) {
   return (
     <div className="bg-background text-foreground min-h-svh lg:grid lg:grid-cols-[1.08fr_1fr]">
+      <Suspense fallback={null}>
+        <AuthSessionGuard />
+      </Suspense>
       {/* Editorial left panel built from BrandOps's geometric mark primitives */}
       <aside className="relative hidden overflow-hidden border-r border-neutral-800/70 bg-[#111111] p-10 text-neutral-50 lg:flex lg:flex-col lg:justify-between xl:p-14">
         <svg

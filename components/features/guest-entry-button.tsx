@@ -4,13 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-
-function resolveSafeRedirect(path?: string): string {
-  if (!path || !path.startsWith("/") || path.startsWith("//")) {
-    return "/dashboard";
-  }
-  return path;
-}
+import { resolveSafeNextPath } from "@/lib/auth/redirect";
 
 export function GuestEntryButton({
   label = "Masuk Mode Tamu (Data Sintetis)",
@@ -44,7 +38,7 @@ export function GuestEntryButton({
       router.push(
         data?.requiresOnboarding
           ? "/onboarding"
-          : resolveSafeRedirect(redirectTo)
+          : resolveSafeNextPath(redirectTo, "/dashboard")
       );
       router.refresh();
     } catch {
