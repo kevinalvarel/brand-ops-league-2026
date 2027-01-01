@@ -3,9 +3,9 @@ import Link from "next/link";
 import { BrandOpsLogo } from "@/components/features/brandops-logo";
 import { GuestEntryButton } from "@/components/features/guest-entry-button";
 import { Button } from "@/components/ui/button";
+import { AttributionRelaySection } from "./attribution-relay-section";
 import {
   ARCHITECTURE_LAYERS,
-  ATTRIBUTION_STEPS,
   COMPARISON_ROWS,
   FOOTER_LINKS,
 } from "./landing-data";
@@ -13,50 +13,8 @@ import {
 export function AttributionAndComparison() {
   return (
     <>
-      {/* Section 6: Organic Content to Deal Attribution */}
-      <section
-        aria-labelledby="atribusi-title"
-        className="landing-scroll-reveal mx-auto w-full max-w-[1320px] px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
-        id="atribusi"
-      >
-        <div className="max-w-2xl space-y-3">
-          <h2
-            className="landing-serif landing-section-title text-foreground font-normal text-balance"
-            id="atribusi-title"
-          >
-            Jejak dari konten organik sampai status transaksi.
-          </h2>
-          <p className="text-muted-foreground text-sm leading-relaxed sm:text-base">
-            Bukan sekadar menghitung suka. Tautan berkode mengikat konten yang
-            terbit ke klik, percakapan, skor prospek, dan peluang nyata sebagai
-            dasar revisi kampanye berikutnya.
-          </p>
-        </div>
-
-        <ol className="landing-grid mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-          {ATTRIBUTION_STEPS.map((step, index) => (
-            <li
-              className="landing-card-3d-subtle flex flex-col justify-between gap-4 rounded-2xl p-4 sm:p-5"
-              key={step.id}
-            >
-              <div className="space-y-2">
-                <p className="text-muted-foreground font-mono text-[11px]">
-                  Tahap {index + 1}
-                </p>
-                <h3 className="text-foreground text-sm font-semibold">
-                  {step.title}
-                </h3>
-                <p className="text-muted-foreground text-xs leading-relaxed">
-                  {step.detail}
-                </p>
-              </div>
-              <span className="border-border bg-secondary text-foreground w-fit rounded-md border px-2 py-0.5 font-mono text-[11px]">
-                {step.artifact}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {/* Section 6: Organic Content to Deal Attribution (Relay Flow) */}
+      <AttributionRelaySection />
 
       {/* Section 7: Honest Positioning Comparison & Monorepo Architecture */}
       <section
