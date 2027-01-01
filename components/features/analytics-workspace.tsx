@@ -11,7 +11,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 
 import { ContentIdeasPanel } from "@/components/features/content-ideas-panel";
 import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
@@ -28,6 +28,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -240,8 +247,15 @@ export function AnalyticsWorkspace({
     );
   }
 
-  const selectClassName =
-    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-9 md:text-sm";
+  const dealStatusItems = [
+    { value: "open", label: "Terbuka (Open)" },
+    { value: "won", label: "Berhasil (Won)" },
+    { value: "lost", label: "Gagal (Lost)" },
+  ];
+  const leadItems = data.leads.map((lead) => ({
+    value: lead.id,
+    label: lead.companyName,
+  }));
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
@@ -368,29 +382,61 @@ export function AnalyticsWorkspace({
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="deal-lead">Prospek</Label>
-                      <select
-                        className={selectClassName}
-                        id="deal-lead"
-                        {...dealForm.register("leadId")}
-                      >
-                        {data.leads.map((lead) => (
-                          <option key={lead.id} value={lead.id}>
-                            {lead.companyName}
-                          </option>
-                        ))}
-                      </select>
+                      <Controller
+                        control={dealForm.control}
+                        name="leadId"
+                        render={({ field }) => (
+                          <Select
+                            items={leadItems}
+                            onValueChange={(value) => {
+                              if (value !== null) {
+                                field.onChange(value);
+                              }
+                            }}
+                            value={field.value}
+                          >
+                            <SelectTrigger id="deal-lead" size="sm">
+                              <SelectValue placeholder="Pilih prospek" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {data.leads.map((lead) => (
+                                <SelectItem key={lead.id} value={lead.id}>
+                                  {lead.companyName}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="deal-status">Status</Label>
-                      <select
-                        className={selectClassName}
-                        id="deal-status"
-                        {...dealForm.register("status")}
-                      >
-                        <option value="open">Terbuka (Open)</option>
-                        <option value="won">Berhasil (Won)</option>
-                        <option value="lost">Gagal (Lost)</option>
-                      </select>
+                      <Controller
+                        control={dealForm.control}
+                        name="status"
+                        render={({ field }) => (
+                          <Select
+                            items={dealStatusItems}
+                            onValueChange={(value) => {
+                              if (value !== null) {
+                                field.onChange(value);
+                              }
+                            }}
+                            value={field.value}
+                          >
+                            <SelectTrigger id="deal-status" size="sm">
+                              <SelectValue placeholder="Pilih status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {dealStatusItems.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="deal-title">Judul peluang</Label>
@@ -587,22 +633,33 @@ export function AnalyticsWorkspace({
                           >
                             Status transaksi {deal.title}
                           </Label>
-                          <select
-                            className={selectClassName}
+                          <Select
                             disabled={busyDealId === deal.id}
-                            id={`deal-status-${deal.id}`}
-                            onChange={(event) =>
-                              void handleUpdateDealStatus(
-                                deal.id,
-                                event.target.value as "open" | "won" | "lost"
-                              )
-                            }
+                            items={dealStatusItems}
+                            onValueChange={(value) => {
+                              if (value !== null) {
+                                void handleUpdateDealStatus(
+                                  deal.id,
+                                  value as "open" | "won" | "lost",
+                                );
+                              }
+                            }}
                             value={deal.status}
                           >
-                            <option value="open">Terbuka (Open)</option>
-                            <option value="won">Berhasil (Won)</option>
-                            <option value="lost">Gagal (Lost)</option>
-                          </select>
+                            <SelectTrigger
+                              id={`deal-status-${deal.id}`}
+                              size="sm"
+                            >
+                              <SelectValue placeholder="Pilih status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {dealStatusItems.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </TableCell>
                       </TableRow>
                     ))}

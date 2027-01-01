@@ -33,10 +33,11 @@ import {
 
 function OnboardingSkeleton() {
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-10 sm:px-6">
-      <Skeleton className="h-10 w-64" />
-      <Skeleton className="h-12 w-full rounded-xl" />
-      <Skeleton className="h-96 w-full rounded-xl" />
+    <div className="min-h-svh w-full bg-[#faf9f5] p-3 md:p-4 dark:bg-[#141413]">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">
+        <Skeleton className="h-16 w-full rounded-2xl" />
+        <Skeleton className="h-[34rem] w-full rounded-2xl" />
+      </div>
     </div>
   );
 }
@@ -89,13 +90,13 @@ async function OnboardingContent({
   const activeBrand = getActiveBrand(session);
   if (!activeBrand) {
     return (
-      <div className="mx-auto flex min-h-svh w-full max-w-xl items-center px-4 py-12">
-        <Card className="w-full">
+      <div className="flex min-h-svh w-full items-center justify-center bg-[#faf9f5] px-4 py-12 dark:bg-[#141413]">
+        <Card className="w-full max-w-xl rounded-2xl border-[#e6e2d8] bg-[#fdfcf9] text-[#141413] dark:border-white/12 dark:bg-[#1c1b19] dark:text-[#f5f3ee]">
           <CardHeader>
-            <CardTitle>Belum Ada Brand Aktif</CardTitle>
-            <CardDescription>
-              Sesi ini belum memiliki profil brand. Buka dashboard atau buat
-              sesi tamu baru untuk melanjutkan.
+            <CardTitle>Belum Ada Profil Bisnis</CardTitle>
+            <CardDescription className="text-[#5c5a54] dark:text-[#aba79e]">
+              Sesi ini belum memiliki profil bisnis. Buka beranda kerja atau
+              mulai mode tamu untuk mencoba dengan data contoh.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 sm:flex-row">
@@ -106,7 +107,7 @@ async function OnboardingContent({
               render={<Link href="/dashboard" />}
               variant="outline"
             >
-              Ke Dashboard
+              Ke Beranda Kerja
             </Button>
           </CardContent>
         </Card>

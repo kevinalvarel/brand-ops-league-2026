@@ -23,75 +23,75 @@ export interface BrandOpsNavSection {
 export const BRANDOPS_NAV_SECTIONS: readonly BrandOpsNavSection[] = [
   {
     id: "utama",
-    label: "Utama",
+    label: "Ringkasan",
     items: [
       {
-        title: "Dashboard",
+        title: "Beranda",
         href: "/dashboard",
-        icon: <HugeiconsIcon icon={DashboardSquare01Icon} />,
+        icon: <HugeiconsIcon aria-hidden="true" icon={DashboardSquare01Icon} />,
       },
       {
-        title: "Pusat Data",
+        title: "Data Bisnis",
         href: "/brand-hub",
-        icon: <HugeiconsIcon icon={Store01Icon} />,
+        icon: <HugeiconsIcon aria-hidden="true" icon={Store01Icon} />,
       },
     ],
   },
   {
     id: "konten",
-    label: "Konten & Publikasi",
+    label: "Konten",
     items: [
       {
-        title: "Kampanye",
+        title: "Rencana Promosi",
         href: "/campaigns",
-        icon: <HugeiconsIcon icon={Megaphone01Icon} />,
+        icon: <HugeiconsIcon aria-hidden="true" icon={Megaphone01Icon} />,
       },
       {
-        title: "Studio Konten",
+        title: "Draf Konten",
         href: "/studio",
-        icon: <HugeiconsIcon icon={Calendar03Icon} />,
+        icon: <HugeiconsIcon aria-hidden="true" icon={Calendar03Icon} />,
       },
       {
         title: "Persetujuan",
         href: "/approvals",
-        icon: <HugeiconsIcon icon={TaskDone01Icon} />,
+        icon: <HugeiconsIcon aria-hidden="true" icon={TaskDone01Icon} />,
       },
       {
-        title: "Jadwal & Terbit",
+        title: "Jadwal Terbit",
         href: "/publisher",
-        icon: <HugeiconsIcon icon={Sent02Icon} />,
+        icon: <HugeiconsIcon aria-hidden="true" icon={Sent02Icon} />,
       },
     ],
   },
   {
     id: "prospek",
-    label: "Calon Klien & Pesan",
+    label: "Pelanggan",
     items: [
       {
-        title: "Cari Prospek",
+        title: "Calon Klien",
         href: "/leads",
-        icon: <HugeiconsIcon icon={UserSearch01Icon} />,
+        icon: <HugeiconsIcon aria-hidden="true" icon={UserSearch01Icon} />,
       },
       {
         title: "Kotak Masuk",
         href: "/inbox",
-        icon: <HugeiconsIcon icon={InboxIcon} />,
+        icon: <HugeiconsIcon aria-hidden="true" icon={InboxIcon} />,
       },
     ],
   },
   {
     id: "sistem",
-    label: "Laporan & Pengaturan",
+    label: "Evaluasi",
     items: [
       {
         title: "Laporan",
         href: "/analytics",
-        icon: <HugeiconsIcon icon={Analytics01Icon} />,
+        icon: <HugeiconsIcon aria-hidden="true" icon={Analytics01Icon} />,
       },
       {
         title: "Pengaturan",
         href: "/settings",
-        icon: <HugeiconsIcon icon={Settings01Icon} />,
+        icon: <HugeiconsIcon aria-hidden="true" icon={Settings01Icon} />,
       },
     ],
   },
@@ -116,5 +116,5 @@ export function resolveActiveNavHref(pathname: string): string {
 
 export function resolvePageTitle(pathname: string): string {
   const activeHref = resolveActiveNavHref(pathname);
-  return BRANDOPS_PAGE_TITLES[activeHref] ?? "Dashboard";
+  return BRANDOPS_PAGE_TITLES[activeHref] ?? "Beranda";
 }

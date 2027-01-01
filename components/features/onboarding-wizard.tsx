@@ -9,6 +9,8 @@ import {
   CheckmarkCircle02Icon,
   Delete02Icon,
   Logout01Icon,
+  Moon02Icon,
+  Sun03Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
@@ -19,14 +21,26 @@ import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
 import { BrandOpsLogo } from "@/components/features/brandops-logo";
 import { type ThinkingStep } from "@/components/features/thinking-step";
+import {
+  ThemeProvider,
+  useWorkspaceTheme,
+} from "@/components/features/theme-provider";
 import { Stepper } from "@/components/notra-ui/stepper/components/stepper";
 import type { StepperStep } from "@/components/notra-ui/stepper/types/stepper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { formatFactKeyLabel } from "@/lib/ui-labels";
 import { cn } from "@/lib/utils";
 import {
   COMPANY_INDUSTRIES,
@@ -43,39 +57,40 @@ import {
   SYNTHETIC_ONBOARDING_PRESET,
   TONE_PRESETS,
 } from "@/lib/validations/onboarding";
+import "./workspace-shell.css";
 
 const STEP_META = [
   {
     id: "identity",
-    title: "Identitas",
-    description: "Nama, sektor, lokasi, dan ringkasan perusahaan",
+    title: "Info Bisnis",
+    description: "Nama, bidang usaha, lokasi, dan ringkasan perusahaan",
   },
   {
     id: "facts",
-    title: "Produk & Fakta",
-    description: "Target klien, penawaran utama, dan fakta Brand Hub",
+    title: "Produk & Info Penting",
+    description: "Target pembeli, layanan utama, harga, dan catatan resmi",
   },
   {
     id: "voice",
-    title: "Gaya & Kanal",
-    description: "Nada komunikasi, kanal aktif, dan kontak resmi",
+    title: "Gaya Bahasa & Kanal",
+    description: "Cara bicara bisnis, kanal aktif, dan kontak resmi",
   },
   {
     id: "review",
-    title: "Tinjau & Simpan",
-    description: "Periksa data sebelum masuk ke Brand Hub",
+    title: "Periksa & Simpan",
+    description: "Tinjau ulang data sebelum masuk ke Pusat Data",
   },
 ] as const;
 
 const EXTRACT_URL_STEPS: ThinkingStep[] = [
   {
-    label: "Validasi anti-SSRF & robots.txt",
-    detail: "Memeriksa keamanan URL publik via /scraper",
+    label: "Memeriksa alamat situs",
+    detail: "Memastikan situs dapat diakses dengan aman",
     ms: 1200,
   },
   {
-    label: "Mengekstrak profil & kandidat fakta",
-    detail: "Memproses ringkasan situs dengan Gemini AI",
+    label: "Membaca isi situs web",
+    detail: "Mengambil ringkasan profil dan info penting usaha",
     ms: 2400,
   },
 ];
@@ -100,17 +115,63 @@ const STEP_FIELDS: Array<Array<keyof OnboardingInput>> = [
   [],
 ];
 
-export function OnboardingWizard({
-  initialValues,
-  isGuest,
-  userEmail,
-  isEditing,
-}: {
+const INDUSTRY_ITEMS = COMPANY_INDUSTRIES.map((item) => ({
+  value: item.value,
+  label: item.label,
+}));
+
+const FACT_CATEGORY_ITEMS = FACT_CATEGORIES.map((item) => ({
+  value: item.value,
+  label: item.label,
+}));
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function OnboardingThemeButton() {
+  const { theme, toggleTheme } = useWorkspaceTheme();
+  const isDark = theme === "dark";
+
+  return (
+    <Button
+      aria-label={isDark ? "Ubah ke mode terang" : "Ubah ke mode gelap"}
+      className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+      onClick={toggleTheme}
+      size="icon"
+      suppressHydrationWarning
+      title={isDark ? "Mode Terang" : "Mode Gelap"}
+      type="button"
+      variant="ghost"
+    >
+      <HugeiconsIcon
+        aria-hidden="true"
+        className="size-4"
+        icon={isDark ? Sun03Icon : Moon02Icon}
+      />
+    </Button>
+  );
+}
+
+interface OnboardingWizardProps {
   initialValues: OnboardingInput;
   isGuest: boolean;
   userEmail: string | null;
   isEditing: boolean;
-}) {
+}
+
+export function OnboardingWizard(props: OnboardingWizardProps) {
+  return (
+    <ThemeProvider>
+      <OnboardingWizardInner {...props} />
+    </ThemeProvider>
+  );
+}
+
+function OnboardingWizardInner({
+  initialValues,
+  isGuest,
+  userEmail,
+  isEditing,
+}: OnboardingWizardProps) {
   const router = useRouter();
   const [stepIndex, setStepIndex] = useState(0);
   const [stepErrors, setStepErrors] = useState<Record<number, boolean>>({});
@@ -144,8 +205,18 @@ export function OnboardingWizard({
   });
 
   const watchedValues = useWatch({ control });
-  const watchedChannels = watchedValues.primaryChannels ?? initialValues.primaryChannels;
+  const watchedChannels =
+    watchedValues.primaryChannels ?? initialValues.primaryChannels;
   const watchedAdditionalFacts = watchedValues.additionalFacts ?? [];
+
+  const resolvedPrimaryColor = HEX_COLOR_RE.test(
+    watchedValues.primaryColor ?? "",
+  )
+    ? (watchedValues.primaryColor as string)
+    : "#171717";
+  const resolvedAccentColor = HEX_COLOR_RE.test(watchedValues.accentColor ?? "")
+    ? (watchedValues.accentColor as string)
+    : "#b91c1c";
 
   const stepperSteps: StepperStep[] = STEP_META.map((step, index) => ({
     id: step.id,
@@ -157,7 +228,7 @@ export function OnboardingWizard({
   function moveFocusToStepHeading(nextIndex: number) {
     setStepIndex(nextIndex);
     setLiveAnnouncement(
-      `Langkah ${nextIndex + 1} dari ${STEP_META.length}: ${STEP_META[nextIndex].title}`
+      `Langkah ${nextIndex + 1} dari ${STEP_META.length}: ${STEP_META[nextIndex].title}`,
     );
     requestAnimationFrame(() => {
       stepHeadingRef.current?.focus();
@@ -171,14 +242,14 @@ export function OnboardingWizard({
 
     if (!valid) {
       setStepErrors((prev) => ({ ...prev, [stepIndex]: true }));
-      const firstInvalid = fieldsToValidate.find(
-        (fieldName) => Boolean(errors[fieldName])
+      const firstInvalid = fieldsToValidate.find((fieldName) =>
+        Boolean(errors[fieldName]),
       );
       if (firstInvalid) {
         setFocus(firstInvalid);
       }
       setLiveAnnouncement(
-        "Periksa kembali kolom yang ditandai sebelum melanjutkan."
+        "Periksa kembali kolom yang ditandai sebelum melanjutkan.",
       );
       return;
     }
@@ -207,7 +278,8 @@ export function OnboardingWizard({
     reset(EMPTY_ONBOARDING_VALUES);
     setStepErrors({});
     setServerError(null);
-    setLiveAnnouncement("Formulir dikosongkan untuk data perusahaan Anda.");
+    setExtractNotice(null);
+    setLiveAnnouncement("Formulir dikosongkan untuk data bisnis Anda.");
     moveFocusToStepHeading(0);
   }
 
@@ -222,7 +294,7 @@ export function OnboardingWizard({
   async function handleExtractFromUrl() {
     const rawUrl = (watchedValues.websiteUrl ?? "").trim();
     if (!rawUrl) {
-      setServerError("Masukkan URL situs web perusahaan terlebih dahulu.");
+      setServerError("Masukkan alamat situs web usaha terlebih dahulu.");
       return;
     }
     setExtractingUrl(true);
@@ -248,11 +320,13 @@ export function OnboardingWizard({
           businessPhone: string;
         };
         facts?: OnboardingInput["additionalFacts"];
-        mode?: string;
       } | null;
 
       if (!response.ok || !data?.profile) {
-        setServerError(data?.error ?? "Gagal mengekstrak data dari URL situs.");
+        setServerError(
+          data?.error ??
+            "Belum berhasil mengambil data dari situs tersebut. Anda tetap bisa mengisi formulir secara manual.",
+        );
         return;
       }
 
@@ -282,11 +356,11 @@ export function OnboardingWizard({
       }
 
       setExtractNotice(
-        `Profil dan ${data.facts?.length ?? 0} kandidat fakta awal berhasil diimpor (${data.mode === "agent_gemini" ? "Gemini AI" : "Fallback"}). Tinjau sebelum menyimpan.`,
+        `Profil dan ${data.facts?.length ?? 0} info awal berhasil diambil dari situs. Silakan periksa lagi sebelum disimpan.`,
       );
-      setLiveAnnouncement("Kandidat profil dan fakta awal berhasil diekstrak dari URL.");
+      setLiveAnnouncement("Profil dan info awal berhasil diambil dari situs.");
     } catch {
-      setServerError("Koneksi terputus saat mengekstrak URL situs.");
+      setServerError("Koneksi terputus saat membaca situs web.");
     } finally {
       setExtractingUrl(false);
     }
@@ -317,19 +391,17 @@ export function OnboardingWizard({
           error?: string;
         } | null;
         setServerError(
-          data?.error ?? "Gagal menyimpan data perusahaan. Silakan coba lagi."
+          data?.error ?? "Gagal menyimpan data bisnis. Silakan coba lagi.",
         );
         return;
       }
 
-      setLiveAnnouncement(
-        "Data perusahaan berhasil disimpan. Membuka Brand Hub."
-      );
+      setLiveAnnouncement("Data bisnis berhasil disimpan. Membuka Pusat Data.");
       router.push("/brand-hub/profile?onboarded=1");
       router.refresh();
     } catch {
       setServerError(
-        "Koneksi ke server terputus saat menyimpan data. Silakan coba lagi."
+        "Koneksi ke server terputus saat menyimpan data. Silakan coba lagi.",
       );
     }
   }
@@ -348,17 +420,14 @@ export function OnboardingWizard({
     }
   }
 
-  const selectClassName =
-    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-10 md:text-sm";
-
   return (
-    <div className="bg-background text-foreground flex min-h-svh flex-col">
+    <div className="brandops-shell bg-background text-foreground flex min-h-svh flex-col md:p-3 lg:p-4">
       <div aria-live="polite" className="sr-only">
         {liveAnnouncement}
       </div>
 
-      <header className="border-border bg-background/95 sticky top-0 z-20 border-b backdrop-blur-xs">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col">
+        <header className="bg-card border-border sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b px-4 md:border md:px-6 md:rounded-t-2xl">
           <div className="flex min-w-0 items-center gap-3">
             <Link
               aria-label="BrandOps, beranda"
@@ -368,8 +437,8 @@ export function OnboardingWizard({
               <BrandOpsLogo className="h-6 w-auto" priority />
             </Link>
             {isGuest ? (
-              <Badge className="hidden sm:inline-flex" variant="outline">
-                Mode Tamu: Data Sintetis
+              <Badge className="hidden sm:inline-flex" variant="secondary">
+                Mode Tamu (Data Contoh)
               </Badge>
             ) : userEmail ? (
               <span className="text-muted-foreground hidden truncate text-xs sm:inline">
@@ -378,7 +447,8 @@ export function OnboardingWizard({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <OnboardingThemeButton />
             {isEditing ? (
               <Button
                 className="min-h-11 sm:min-h-9"
@@ -386,7 +456,7 @@ export function OnboardingWizard({
                 render={<Link href="/brand-hub/profile" />}
                 variant="outline"
               >
-                Kembali ke Brand Hub
+                Kembali ke Pusat Data
               </Button>
             ) : null}
             <Button
@@ -400,1123 +470,1246 @@ export function OnboardingWizard({
               <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
             </Button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            {isEditing
-              ? "Perbarui Profil Perusahaan"
-              : "Siapkan Data Perusahaan Anda"}
-          </h1>
-          <p className="text-muted-foreground max-w-2xl text-sm leading-relaxed">
-            Data ini disimpan ke Brand Hub sebagai sumber kebenaran tunggal untuk
-            pembuatan konten, pencarian prospek, dan verifikasi klaim.
-          </p>
-        </div>
-
-        {isGuest ? (
-          <div
-            className="border-border bg-muted/40 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between"
-            role="region"
-            aria-label="Kontrol data mode tamu"
-          >
-            <div className="space-y-1">
-              <p className="text-sm font-medium">
-                Mode Tamu: Data Sintetis NusaLogistik B2B
-              </p>
-              <p className="text-muted-foreground text-xs leading-relaxed">
-                Anda dapat langsung memakai data contoh ini untuk mencoba alur
-                Brand Hub, atau mengosongkan formulir untuk mengisi profil
-                perusahaan Anda sendiri.
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <Button
-                className="min-h-11 sm:min-h-9"
-                onClick={handleClearForCustomData}
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                Kosongkan Form
-              </Button>
-              <Button
-                className="min-h-11 sm:min-h-9"
-                onClick={handleFillSyntheticPreset}
-                size="sm"
-                type="button"
-                variant="secondary"
-              >
-                Isi Data Contoh
-              </Button>
-            </div>
+        <main className="bg-card border-border flex flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8 md:border-x md:border-b md:rounded-b-2xl">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              {isEditing
+                ? "Perbarui Profil Bisnis"
+                : "Siapkan Data Bisnis Anda"}
+            </h1>
+            <p className="text-muted-foreground max-w-2xl text-sm leading-relaxed">
+              Data ini disimpan di Pusat Data sebagai acuan utama untuk menulis
+              konten, mencari calon klien, dan memastikan semua info tetap
+              akurat.
+            </p>
           </div>
-        ) : null}
 
-        <div className="hidden sm:block">
-          <Stepper
-            aria-label="Tahapan onboarding perusahaan"
-            loading={isSubmitting}
-            navigation="back"
-            onValueChange={handleStepSelect}
-            steps={stepperSteps}
-            value={stepIndex}
-            variant="rail"
-          />
-        </div>
-        <div className="sm:hidden">
-          <Stepper
-            aria-label="Tahapan onboarding perusahaan"
-            formatProgress={(step, total) => `Langkah ${step} dari ${total}`}
-            loading={isSubmitting}
-            navigation="back"
-            onValueChange={handleStepSelect}
-            steps={stepperSteps}
-            value={stepIndex}
-            variant="segments"
-          />
-        </div>
-
-        <Separator />
-
-        <form
-          aria-labelledby="onboarding-step-heading"
-          className="space-y-6"
-          noValidate
-          onKeyDown={handleFormKeyDown}
-          onSubmit={handleSubmit(onSubmit)}
-        >
-          <div
-            className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200 motion-reduce:animate-none space-y-5"
-            key={stepIndex}
-          >
-            <div className="space-y-1">
-              <h2
-                className="text-lg font-semibold tracking-tight outline-none"
-                id="onboarding-step-heading"
-                ref={stepHeadingRef}
-                tabIndex={-1}
-              >
-                {STEP_META[stepIndex].title}
-              </h2>
-              <p className="text-muted-foreground text-sm">
-                {STEP_META[stepIndex].description}
-              </p>
+          {isGuest ? (
+            <div
+              aria-label="Kontrol data contoh mode tamu"
+              className="bg-secondary/70 flex flex-col gap-3 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between"
+              role="region"
+            >
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  Sedang mencoba dengan data contoh (NusaLogistik)
+                </p>
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  Anda bisa langsung memakai data contoh ini untuk melihat cara
+                  kerja aplikasi, atau mengosongkan formulir untuk mengisi data
+                  usaha Anda sendiri.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button
+                  className="min-h-11 sm:min-h-9"
+                  onClick={handleClearForCustomData}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Kosongkan Form
+                </Button>
+                <Button
+                  className="min-h-11 sm:min-h-9"
+                  onClick={handleFillSyntheticPreset}
+                  size="sm"
+                  type="button"
+                  variant="secondary"
+                >
+                  Pakai Data Contoh
+                </Button>
+              </div>
             </div>
+          ) : null}
 
-          {stepIndex === 0 ? (
-            <div className="space-y-5">
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="onb-name">
-                    Nama perusahaan atau brand{" "}
-                    <span aria-hidden="true" className="text-destructive">
-                      *
-                    </span>
-                  </Label>
-                  <Input
-                    aria-describedby={errors.name ? "onb-name-error" : undefined}
-                    aria-invalid={Boolean(errors.name)}
-                    autoComplete="organization"
-                    className="h-11 md:h-10"
-                    enterKeyHint="next"
-                    id="onb-name"
-                    placeholder="Contoh: PT Karya Logistik Nusantara"
-                    required
-                    {...register("name")}
-                  />
-                  {errors.name ? (
-                    <p className="text-destructive text-xs" id="onb-name-error">
-                      {errors.name.message}
-                    </p>
-                  ) : null}
-                </div>
+          <div className="hidden sm:block">
+            <Stepper
+              aria-label="Tahapan penyiapan profil bisnis"
+              loading={isSubmitting}
+              navigation="back"
+              onValueChange={handleStepSelect}
+              steps={stepperSteps}
+              value={stepIndex}
+              variant="rail"
+            />
+          </div>
+          <div className="sm:hidden">
+            <Stepper
+              aria-label="Tahapan penyiapan profil bisnis"
+              formatProgress={(step, total) => `Langkah ${step} dari ${total}`}
+              loading={isSubmitting}
+              navigation="back"
+              onValueChange={handleStepSelect}
+              steps={stepperSteps}
+              value={stepIndex}
+              variant="segments"
+            />
+          </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="onb-industry">
-                    Bidang industri{" "}
-                    <span aria-hidden="true" className="text-destructive">
-                      *
-                    </span>
-                  </Label>
-                  <select
-                    aria-describedby={
-                      errors.industry ? "onb-industry-error" : undefined
-                    }
-                    aria-invalid={Boolean(errors.industry)}
-                    className={selectClassName}
-                    id="onb-industry"
-                    required
-                    {...register("industry")}
-                  >
-                    {COMPANY_INDUSTRIES.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.industry ? (
-                    <p
-                      className="text-destructive text-xs"
-                      id="onb-industry-error"
-                    >
-                      {errors.industry.message}
-                    </p>
-                  ) : null}
-                </div>
+          <Separator />
+
+          <form
+            aria-labelledby="onboarding-step-heading"
+            className="flex flex-1 flex-col gap-6"
+            noValidate
+            onKeyDown={handleFormKeyDown}
+            onSubmit={handleSubmit(onSubmit)}
+          >
+            <div
+              className="animate-in fade-in-0 slide-in-from-bottom-1 space-y-5 duration-200 motion-reduce:animate-none"
+              key={stepIndex}
+            >
+              <div className="space-y-1">
+                <h2
+                  className="text-lg font-semibold tracking-tight outline-none"
+                  id="onboarding-step-heading"
+                  ref={stepHeadingRef}
+                  tabIndex={-1}
+                >
+                  {STEP_META[stepIndex].title}
+                </h2>
+                <p className="text-muted-foreground text-sm">
+                  {STEP_META[stepIndex].description}
+                </p>
               </div>
 
-              <fieldset className="space-y-2.5">
-                <legend className="text-sm font-medium">
-                  Skala jumlah tim{" "}
-                  <span aria-hidden="true" className="text-destructive">
-                    *
-                  </span>
-                </legend>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {COMPANY_SIZES.map((size) => {
-                    const selected = watchedValues.companySize === size.value;
-                    return (
-                      <label
-                        className={cn(
-                          "border-border flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
-                          selected
-                            ? "border-primary bg-muted/50"
-                            : "hover:bg-muted/30"
-                        )}
-                        htmlFor={`onb-size-${size.value}`}
-                        key={size.value}
-                      >
-                        <input
-                          className="accent-primary mt-1 size-4 shrink-0"
-                          id={`onb-size-${size.value}`}
-                          type="radio"
-                          value={size.value}
-                          {...register("companySize")}
-                        />
-                        <span className="space-y-0.5">
-                          <span className="block text-sm font-medium">
-                            {size.label}
-                          </span>
-                          <span className="text-muted-foreground block text-xs">
-                            {size.description}
-                          </span>
+              {stepIndex === 0 ? (
+                <div className="space-y-5">
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="onb-name">
+                        Nama usaha atau merek{" "}
+                        <span aria-hidden="true" className="text-destructive">
+                          *
                         </span>
-                      </label>
-                    );
-                  })}
-                </div>
-                {errors.companySize ? (
-                  <p className="text-destructive text-xs">
-                    {errors.companySize.message}
-                  </p>
-                ) : null}
-              </fieldset>
-
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="onb-website">Situs web perusahaan</Label>
-                  <AgentThinkingSwitch
-                    active={extractingUrl}
-                    steps={EXTRACT_URL_STEPS}
-                    title="Mengimpor profil & fakta dari situs"
-                  >
-                    <div className="flex flex-col gap-2 sm:flex-row">
+                      </Label>
                       <Input
                         aria-describedby={
-                          errors.websiteUrl
-                            ? "onb-website-error"
-                            : "onb-website-hint"
+                          errors.name ? "onb-name-error" : undefined
                         }
-                        aria-invalid={Boolean(errors.websiteUrl)}
-                        autoCapitalize="none"
-                        autoComplete="url"
-                        autoCorrect="off"
-                        className="h-11 flex-1 md:h-10"
+                        aria-invalid={Boolean(errors.name)}
+                        autoComplete="organization"
+                        className="h-11 md:h-10"
                         enterKeyHint="next"
-                        id="onb-website"
-                        placeholder="https://perusahaan.id"
-                        spellCheck={false}
-                        type="url"
-                        {...register("websiteUrl")}
+                        id="onb-name"
+                        placeholder="Contoh: PT Karya Logistik Nusantara"
+                        required
+                        {...register("name")}
                       />
-                      <Button
-                        className="min-h-11 shrink-0 md:min-h-10"
-                        disabled={extractingUrl}
-                        onClick={() => void handleExtractFromUrl()}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        Impor dari URL
-                      </Button>
-                    </div>
-                  </AgentThinkingSwitch>
-                  <p
-                    className="text-muted-foreground text-xs"
-                    id="onb-website-hint"
-                  >
-                    Opsional. Isi URL publik untuk mengekstrak profil &amp; fakta
-                    awal secara aman (patuh robots.txt &amp; anti-SSRF).
-                  </p>
-                  {extractNotice ? (
-                    <p className="text-emerald-700 dark:text-emerald-400 text-xs">
-                      {extractNotice}
-                    </p>
-                  ) : null}
-                  {errors.websiteUrl ? (
-                    <p
-                      className="text-destructive text-xs"
-                      id="onb-website-error"
-                    >
-                      {errors.websiteUrl.message}
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="onb-location">Kota atau wilayah layanan</Label>
-                  <Input
-                    aria-describedby={
-                      errors.location ? "onb-location-error" : undefined
-                    }
-                    aria-invalid={Boolean(errors.location)}
-                    autoComplete="address-level2"
-                    className="h-11 md:h-10"
-                    enterKeyHint="next"
-                    id="onb-location"
-                    placeholder="Contoh: Jakarta Selatan / Jabodetabek"
-                    {...register("location")}
-                  />
-                  {errors.location ? (
-                    <p
-                      className="text-destructive text-xs"
-                      id="onb-location-error"
-                    >
-                      {errors.location.message}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="onb-bio">
-                  Deskripsi singkat perusahaan{" "}
-                  <span aria-hidden="true" className="text-destructive">
-                    *
-                  </span>
-                </Label>
-                <Textarea
-                  aria-describedby={errors.bio ? "onb-bio-error" : "onb-bio-hint"}
-                  aria-invalid={Boolean(errors.bio)}
-                  id="onb-bio"
-                  placeholder="Jelaskan bidang usaha, spesialisasi, dan nilai utama perusahaan Anda."
-                  required
-                  {...register("bio")}
-                />
-                <p className="text-muted-foreground text-xs" id="onb-bio-hint">
-                  Minimal 10 karakter. Akan tampil di Profil Brand Hub.
-                </p>
-                {errors.bio ? (
-                  <p className="text-destructive text-xs" id="onb-bio-error">
-                    {errors.bio.message}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
-          {stepIndex === 1 ? (
-            <div className="space-y-5">
-              <div className="space-y-2">
-                <Label htmlFor="onb-icp">
-                  Target klien ideal (ICP){" "}
-                  <span aria-hidden="true" className="text-destructive">
-                    *
-                  </span>
-                </Label>
-                <Textarea
-                  aria-describedby={
-                    errors.targetAudience ? "onb-icp-error" : "onb-icp-hint"
-                  }
-                  aria-invalid={Boolean(errors.targetAudience)}
-                  id="onb-icp"
-                  placeholder="Contoh: Manajer pengadaan atau pemilik distributor FMCG dengan kebutuhan pengiriman rutin antar-kota."
-                  required
-                  {...register("targetAudience")}
-                />
-                <p className="text-muted-foreground text-xs" id="onb-icp-hint">
-                  Menjadi acuan pencarian prospek di Lead Finder dan penulisan
-                  konten.
-                </p>
-                {errors.targetAudience ? (
-                  <p className="text-destructive text-xs" id="onb-icp-error">
-                    {errors.targetAudience.message}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="onb-product">
-                  Produk atau layanan utama{" "}
-                  <span aria-hidden="true" className="text-destructive">
-                    *
-                  </span>
-                </Label>
-                <Textarea
-                  aria-describedby={
-                    errors.primaryProduct
-                      ? "onb-product-error"
-                      : "onb-product-hint"
-                  }
-                  aria-invalid={Boolean(errors.primaryProduct)}
-                  id="onb-product"
-                  placeholder="Contoh: Pengiriman kargo pallet rutin antar-kota dengan SLA 24 sampai 48 jam kerja."
-                  required
-                  {...register("primaryProduct")}
-                />
-                <p
-                  className="text-muted-foreground text-xs"
-                  id="onb-product-hint"
-                >
-                  Otomatis disimpan sebagai fakta Brand Hub kategori{" "}
-                  <code className="font-mono">layanan</code>.
-                </p>
-                {errors.primaryProduct ? (
-                  <p className="text-destructive text-xs" id="onb-product-error">
-                    {errors.primaryProduct.message}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="onb-pricing">
-                    Informasi harga atau paket awal
-                  </Label>
-                  <Textarea
-                    aria-describedby={
-                      errors.pricingInfo
-                        ? "onb-pricing-error"
-                        : "onb-pricing-hint"
-                    }
-                    aria-invalid={Boolean(errors.pricingInfo)}
-                    id="onb-pricing"
-                    placeholder="Contoh: Mulai Rp 4.200/kg untuk pengiriman pallet minimal 250 kg."
-                    {...register("pricingInfo")}
-                  />
-                  <p
-                    className="text-muted-foreground text-xs"
-                    id="onb-pricing-hint"
-                  >
-                    Opsional. Disimpan sebagai fakta kategori{" "}
-                    <code className="font-mono">harga</code>.
-                  </p>
-                  {errors.pricingInfo ? (
-                    <p
-                      className="text-destructive text-xs"
-                      id="onb-pricing-error"
-                    >
-                      {errors.pricingInfo.message}
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="onb-hours">Jam operasional layanan</Label>
-                  <Input
-                    aria-describedby={
-                      errors.operationalHours
-                        ? "onb-hours-error"
-                        : "onb-hours-hint"
-                    }
-                    aria-invalid={Boolean(errors.operationalHours)}
-                    className="h-11 md:h-10"
-                    enterKeyHint="next"
-                    id="onb-hours"
-                    placeholder="Contoh: Senin sampai Sabtu, 08.00 sampai 18.00 WIB"
-                    {...register("operationalHours")}
-                  />
-                  <p
-                    className="text-muted-foreground text-xs"
-                    id="onb-hours-hint"
-                  >
-                    Opsional. Dipakai Inbox Agent untuk menjawab pertanyaan aman.
-                  </p>
-                  {errors.operationalHours ? (
-                    <p
-                      className="text-destructive text-xs"
-                      id="onb-hours-error"
-                    >
-                      {errors.operationalHours.message}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="space-y-3 pt-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-medium">
-                      Fakta atau FAQ tambahan (opsional)
-                    </h3>
-                    <p className="text-muted-foreground text-xs">
-                      Tambahkan hingga 5 fakta penting seperti garansi, wilayah
-                      cakupan, atau syarat layanan.
-                    </p>
-                  </div>
-                  <Button
-                    className="min-h-11 sm:min-h-9"
-                    disabled={fields.length >= 5}
-                    onClick={() =>
-                      append({
-                        category: "faq",
-                        key: "",
-                        value: "",
-                      })
-                    }
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                  >
-                    <HugeiconsIcon aria-hidden="true" icon={Add01Icon} />
-                    <span>Tambah Fakta</span>
-                  </Button>
-                </div>
-
-                {fields.length === 0 ? (
-                  <p className="border-border text-muted-foreground rounded-lg border border-dashed px-4 py-3 text-xs">
-                    Belum ada fakta tambahan. Anda juga bisa menambah atau
-                    mengubah seluruh fakta nanti di menu Brand Hub.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {fields.map((field, index) => {
-                      const rowError = errors.additionalFacts?.[index];
-                      return (
-                        <div
-                          className="border-border grid gap-3 rounded-lg border p-3 sm:grid-cols-[150px_180px_1fr_auto]"
-                          key={field.id}
+                      {errors.name ? (
+                        <p
+                          className="text-destructive text-xs"
+                          id="onb-name-error"
                         >
-                          <div className="space-y-1">
-                            <Label htmlFor={`fact-cat-${index}`}>Kategori</Label>
-                            <select
-                              aria-invalid={Boolean(rowError?.category)}
-                              className={selectClassName}
-                              id={`fact-cat-${index}`}
-                              {...register(`additionalFacts.${index}.category`)}
-                            >
-                              {FACT_CATEGORIES.map((cat) => (
-                                <option key={cat.value} value={cat.value}>
-                                  {cat.label}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
+                          {errors.name.message}
+                        </p>
+                      ) : null}
+                    </div>
 
-                          <div className="space-y-1">
-                            <Label htmlFor={`fact-key-${index}`}>
-                              Kunci fakta
-                            </Label>
-                            <Input
-                              aria-invalid={Boolean(rowError?.key)}
-                              className="h-11 md:h-10"
-                              id={`fact-key-${index}`}
-                              placeholder="mis. garansi_sla"
-                              {...register(`additionalFacts.${index}.key`)}
-                            />
-                            {rowError?.key ? (
-                              <p className="text-destructive text-xs">
-                                {rowError.key.message}
-                              </p>
-                            ) : null}
-                          </div>
-
-                          <div className="space-y-1">
-                            <Label htmlFor={`fact-val-${index}`}>Isi fakta</Label>
-                            <Input
-                              aria-invalid={Boolean(rowError?.value)}
-                              className="h-11 md:h-10"
-                              id={`fact-val-${index}`}
-                              placeholder="Penjelasan fakta yang terverifikasi"
-                              {...register(`additionalFacts.${index}.value`)}
-                            />
-                            {rowError?.value ? (
-                              <p className="text-destructive text-xs">
-                                {rowError.value.message}
-                              </p>
-                            ) : null}
-                          </div>
-
-                          <div className="flex items-end">
-                            <Button
-                              aria-label={`Hapus fakta tambahan ${index + 1}`}
-                              className="min-h-11 min-w-11 sm:min-h-10 sm:min-w-10"
-                              onClick={() => remove(index)}
-                              size="icon"
-                              type="button"
-                              variant="ghost"
-                            >
-                              <HugeiconsIcon
-                                aria-hidden="true"
-                                icon={Delete02Icon}
-                              />
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : null}
-
-          {stepIndex === 2 ? (
-            <div className="space-y-6">
-              <fieldset className="space-y-2.5">
-                <legend className="text-sm font-medium">
-                  Pilih contoh gaya bahasa komunikasi (opsional)
-                </legend>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {TONE_PRESETS.map((preset) => {
-                    const isSelected = watchedValues.toneOfVoice === preset.text;
-                    return (
-                      <label
-                        className={cn(
-                          "border-border flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors",
-                          isSelected
-                            ? "border-primary bg-muted/50"
-                            : "hover:bg-muted/30"
-                        )}
-                        htmlFor={`tone-preset-${preset.id}`}
-                        key={preset.id}
-                      >
-                        <input
-                          checked={isSelected}
-                          className="accent-primary mt-1 size-4 shrink-0"
-                          id={`tone-preset-${preset.id}`}
-                          name="tonePresetSelector"
-                          onChange={() =>
-                            setValue("toneOfVoice", preset.text, {
-                              shouldValidate: true,
-                              shouldDirty: true,
-                            })
-                          }
-                          type="radio"
-                        />
-                        <span className="space-y-0.5">
-                          <span className="block text-sm font-medium">
-                            {preset.label}
-                          </span>
-                          <span className="text-muted-foreground block text-xs leading-snug">
-                            {preset.text}
-                          </span>
+                    <div className="space-y-2">
+                      <Label htmlFor="onb-industry">
+                        Bidang usaha{" "}
+                        <span aria-hidden="true" className="text-destructive">
+                          *
                         </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
+                      </Label>
+                      <Controller
+                        control={control}
+                        name="industry"
+                        render={({ field }) => (
+                          <Select
+                            items={INDUSTRY_ITEMS}
+                            onValueChange={(value) => {
+                              if (value !== null) {
+                                field.onChange(value);
+                              }
+                            }}
+                            value={field.value}
+                          >
+                            <SelectTrigger
+                              aria-describedby={
+                                errors.industry
+                                  ? "onb-industry-error"
+                                  : undefined
+                              }
+                              aria-invalid={Boolean(errors.industry)}
+                              id="onb-industry"
+                            >
+                              <SelectValue placeholder="Pilih bidang usaha" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {COMPANY_INDUSTRIES.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                      {errors.industry ? (
+                        <p
+                          className="text-destructive text-xs"
+                          id="onb-industry-error"
+                        >
+                          {errors.industry.message}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="onb-tone">
-                  Aturan gaya bahasa brand{" "}
-                  <span aria-hidden="true" className="text-destructive">
-                    *
-                  </span>
-                </Label>
-                <Textarea
-                  aria-describedby={
-                    errors.toneOfVoice ? "onb-tone-error" : "onb-tone-hint"
-                  }
-                  aria-invalid={Boolean(errors.toneOfVoice)}
-                  id="onb-tone"
-                  placeholder="Contoh: Lugas, berbasis data, sopan, hindari klaim berlebihan."
-                  required
-                  {...register("toneOfVoice")}
-                />
-                <p className="text-muted-foreground text-xs" id="onb-tone-hint">
-                  Anda dapat menyunting langsung teks gaya bahasa di atas sesuai
-                  karakter perusahaan.
-                </p>
-                {errors.toneOfVoice ? (
-                  <p className="text-destructive text-xs" id="onb-tone-error">
-                    {errors.toneOfVoice.message}
-                  </p>
-                ) : null}
-              </div>
-
-              <Controller
-                control={control}
-                name="primaryChannels"
-                render={({ field }) => (
                   <fieldset className="space-y-2.5">
                     <legend className="text-sm font-medium">
-                      Kanal komunikasi utama{" "}
+                      Jumlah orang di tim{" "}
                       <span aria-hidden="true" className="text-destructive">
                         *
                       </span>
                     </legend>
                     <div className="grid gap-2.5 sm:grid-cols-2">
-                      {PRIMARY_CHANNELS.map((channel) => {
-                        const checked = field.value.includes(channel.value);
+                      {COMPANY_SIZES.map((size) => {
+                        const selected =
+                          watchedValues.companySize === size.value;
                         return (
                           <label
                             className={cn(
-                              "border-border flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
-                              checked
-                                ? "border-primary bg-muted/50"
-                                : "hover:bg-muted/30"
+                              "flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
+                              selected
+                                ? "border-ring bg-secondary"
+                                : "border-border bg-secondary/40 hover:bg-secondary/70",
                             )}
-                            htmlFor={`channel-${channel.value}`}
-                            key={channel.value}
+                            htmlFor={`onb-size-${size.value}`}
+                            key={size.value}
                           >
                             <input
-                              checked={checked}
                               className="accent-primary mt-1 size-4 shrink-0"
-                              id={`channel-${channel.value}`}
-                              onChange={(event) => {
-                                if (event.target.checked) {
-                                  field.onChange([
-                                    ...field.value,
-                                    channel.value,
-                                  ]);
-                                } else {
-                                  field.onChange(
-                                    field.value.filter(
-                                      (item) => item !== channel.value
-                                    )
-                                  );
-                                }
-                              }}
-                              type="checkbox"
+                              id={`onb-size-${size.value}`}
+                              type="radio"
+                              value={size.value}
+                              {...register("companySize")}
                             />
                             <span className="space-y-0.5">
                               <span className="block text-sm font-medium">
-                                {channel.label}
+                                {size.label}
                               </span>
                               <span className="text-muted-foreground block text-xs">
-                                {channel.description}
+                                {size.description}
                               </span>
                             </span>
                           </label>
                         );
                       })}
                     </div>
-                    {errors.primaryChannels ? (
+                    {errors.companySize ? (
                       <p className="text-destructive text-xs">
-                        {errors.primaryChannels.message}
+                        {errors.companySize.message}
                       </p>
                     ) : null}
                   </fieldset>
-                )}
-              />
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="onb-email">Email bisnis resmi</Label>
-                  <Input
-                    aria-describedby={
-                      errors.businessEmail ? "onb-email-error" : undefined
-                    }
-                    aria-invalid={Boolean(errors.businessEmail)}
-                    autoCapitalize="none"
-                    autoComplete="email"
-                    autoCorrect="off"
-                    className="h-11 md:h-10"
-                    enterKeyHint="next"
-                    id="onb-email"
-                    placeholder="halo@perusahaan.id"
-                    spellCheck={false}
-                    type="email"
-                    {...register("businessEmail")}
-                  />
-                  {errors.businessEmail ? (
-                    <p className="text-destructive text-xs" id="onb-email-error">
-                      {errors.businessEmail.message}
-                    </p>
-                  ) : null}
-                </div>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="onb-website">Alamat situs web</Label>
+                      <AgentThinkingSwitch
+                        active={extractingUrl}
+                        steps={EXTRACT_URL_STEPS}
+                        title="Mengambil info awal dari situs"
+                      >
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <Input
+                            aria-describedby={
+                              errors.websiteUrl
+                                ? "onb-website-error"
+                                : "onb-website-hint"
+                            }
+                            aria-invalid={Boolean(errors.websiteUrl)}
+                            autoCapitalize="none"
+                            autoComplete="url"
+                            autoCorrect="off"
+                            className="h-11 flex-1 md:h-10"
+                            enterKeyHint="next"
+                            id="onb-website"
+                            placeholder="https://perusahaan.id"
+                            spellCheck={false}
+                            type="url"
+                            {...register("websiteUrl")}
+                          />
+                          <Button
+                            className="min-h-11 shrink-0 md:min-h-10"
+                            disabled={extractingUrl}
+                            onClick={() => void handleExtractFromUrl()}
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                          >
+                            Isi Otomatis dari Situs
+                          </Button>
+                        </div>
+                      </AgentThinkingSwitch>
+                      <p
+                        className="text-muted-foreground text-xs"
+                        id="onb-website-hint"
+                      >
+                        Opsional. Masukkan alamat situs web usaha Anda agar data
+                        awal terisi otomatis.
+                      </p>
+                      {extractNotice ? (
+                        <p className="text-xs text-emerald-700 dark:text-emerald-400">
+                          {extractNotice}
+                        </p>
+                      ) : null}
+                      {errors.websiteUrl ? (
+                        <p
+                          className="text-destructive text-xs"
+                          id="onb-website-error"
+                        >
+                          {errors.websiteUrl.message}
+                        </p>
+                      ) : null}
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="onb-phone">Nomor WhatsApp / telepon</Label>
-                  <Input
-                    aria-describedby={
-                      errors.businessPhone ? "onb-phone-error" : undefined
-                    }
-                    aria-invalid={Boolean(errors.businessPhone)}
-                    autoComplete="tel"
-                    className="h-11 md:h-10"
-                    enterKeyHint="done"
-                    id="onb-phone"
-                    inputMode="tel"
-                    placeholder="+6281200000000"
-                    type="tel"
-                    {...register("businessPhone")}
-                  />
-                  {errors.businessPhone ? (
-                    <p className="text-destructive text-xs" id="onb-phone-error">
-                      {errors.businessPhone.message}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="onb-location">Kota atau wilayah layanan</Label>
+                      <Input
+                        aria-describedby={
+                          errors.location ? "onb-location-error" : undefined
+                        }
+                        aria-invalid={Boolean(errors.location)}
+                        autoComplete="address-level2"
+                        className="h-11 md:h-10"
+                        enterKeyHint="next"
+                        id="onb-location"
+                        placeholder="Contoh: Jakarta Selatan / Jabodetabek"
+                        {...register("location")}
+                      />
+                      {errors.location ? (
+                        <p
+                          className="text-destructive text-xs"
+                          id="onb-location-error"
+                        >
+                          {errors.location.message}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="onb-primary-color">
-                    Warna utama identitas (hex)
-                  </Label>
-                  <div className="flex items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="border-border size-10 shrink-0 rounded-lg border"
-                      style={{
-                        backgroundColor:
-                          /^#[0-9a-fA-F]{6}$/.test(
-                            watchedValues.primaryColor ?? ""
-                          )
-                            ? watchedValues.primaryColor
-                            : "#171717",
-                      }}
-                    />
-                    <Input
+                  <div className="space-y-2">
+                    <Label htmlFor="onb-bio">
+                      Deskripsi singkat usaha{" "}
+                      <span aria-hidden="true" className="text-destructive">
+                        *
+                      </span>
+                    </Label>
+                    <Textarea
                       aria-describedby={
-                        errors.primaryColor
-                          ? "onb-primary-color-error"
-                          : undefined
+                        errors.bio ? "onb-bio-error" : "onb-bio-hint"
                       }
-                      aria-invalid={Boolean(errors.primaryColor)}
-                      className="h-11 font-mono md:h-10"
-                      id="onb-primary-color"
-                      placeholder="#171717"
-                      {...register("primaryColor")}
+                      aria-invalid={Boolean(errors.bio)}
+                      id="onb-bio"
+                      placeholder="Ceritakan bidang usaha, keunggulan, dan layanan yang Anda tawarkan."
+                      required
+                      {...register("bio")}
                     />
-                  </div>
-                  {errors.primaryColor ? (
                     <p
-                      className="text-destructive text-xs"
-                      id="onb-primary-color-error"
+                      className="text-muted-foreground text-xs"
+                      id="onb-bio-hint"
                     >
-                      {errors.primaryColor.message}
+                      Minimal 10 karakter. Akan tampil di profil Pusat Data.
                     </p>
-                  ) : null}
+                    {errors.bio ? (
+                      <p className="text-destructive text-xs" id="onb-bio-error">
+                        {errors.bio.message}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
+              ) : null}
 
-                <div className="space-y-2">
-                  <Label htmlFor="onb-accent-color">
-                    Warna aksen identitas (hex)
-                  </Label>
-                  <div className="flex items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="border-border size-10 shrink-0 rounded-lg border"
-                      style={{
-                        backgroundColor:
-                          /^#[0-9a-fA-F]{6}$/.test(
-                            watchedValues.accentColor ?? ""
-                          )
-                            ? watchedValues.accentColor
-                            : "#b91c1c",
-                      }}
-                    />
-                    <Input
+              {stepIndex === 1 ? (
+                <div className="space-y-5">
+                  <div className="space-y-2">
+                    <Label htmlFor="onb-icp">
+                      Target pembeli utama{" "}
+                      <span aria-hidden="true" className="text-destructive">
+                        *
+                      </span>
+                    </Label>
+                    <Textarea
                       aria-describedby={
-                        errors.accentColor
-                          ? "onb-accent-color-error"
-                          : undefined
+                        errors.targetAudience
+                          ? "onb-icp-error"
+                          : "onb-icp-hint"
                       }
-                      aria-invalid={Boolean(errors.accentColor)}
-                      className="h-11 font-mono md:h-10"
-                      id="onb-accent-color"
-                      placeholder="#b91c1c"
-                      {...register("accentColor")}
+                      aria-invalid={Boolean(errors.targetAudience)}
+                      id="onb-icp"
+                      placeholder="Contoh: Pemilik toko grosir atau manajer pembelian pabrik yang butuh pengiriman rutin antar-kota."
+                      required
+                      {...register("targetAudience")}
                     />
-                  </div>
-                  {errors.accentColor ? (
                     <p
-                      className="text-destructive text-xs"
-                      id="onb-accent-color-error"
+                      className="text-muted-foreground text-xs"
+                      id="onb-icp-hint"
                     >
-                      {errors.accentColor.message}
+                      Dipakai sebagai acuan saat mencari calon klien dan menulis
+                      konten promosi.
                     </p>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {stepIndex === 3 ? (
-            <div className="space-y-6">
-              <div className="border-border divide-border divide-y rounded-xl border">
-                <div className="space-y-3 p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold">
-                      1. Identitas Perusahaan
-                    </h3>
-                    <Button
-                      className="min-h-9"
-                      onClick={() => moveFocusToStepHeading(0)}
-                      size="sm"
-                      type="button"
-                      variant="ghost"
-                    >
-                      Ubah
-                    </Button>
-                  </div>
-                  <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                    <div>
-                      <dt className="text-muted-foreground text-xs">
-                        Nama Perusahaan
-                      </dt>
-                      <dd className="font-medium">{watchedValues.name || "-"}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground text-xs">
-                        Industri & Skala Tim
-                      </dt>
-                      <dd>
-                        {getIndustryLabel(watchedValues.industry)} (
-                        {getCompanySizeLabel(watchedValues.companySize)})
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground text-xs">
-                        Situs Web
-                      </dt>
-                      <dd className="font-mono text-xs">
-                        {watchedValues.websiteUrl || "Belum diisi"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground text-xs">Lokasi</dt>
-                      <dd>{watchedValues.location || "Belum diisi"}</dd>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <dt className="text-muted-foreground text-xs">
-                        Deskripsi
-                      </dt>
-                      <dd className="leading-relaxed">
-                        {watchedValues.bio || "-"}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-
-                <div className="space-y-3 p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold">
-                      2. Produk & Fakta Awal Brand Hub
-                    </h3>
-                    <Button
-                      className="min-h-9"
-                      onClick={() => moveFocusToStepHeading(1)}
-                      size="sm"
-                      type="button"
-                      variant="ghost"
-                    >
-                      Ubah
-                    </Button>
-                  </div>
-                  <dl className="space-y-3 text-sm">
-                    <div>
-                      <dt className="text-muted-foreground text-xs">
-                        Target Klien Ideal (ICP)
-                      </dt>
-                      <dd className="leading-relaxed">
-                        {watchedValues.targetAudience || "-"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground text-xs">
-                        Layanan Utama (fakta: layanan_utama)
-                      </dt>
-                      <dd className="leading-relaxed">
-                        {watchedValues.primaryProduct || "-"}
-                      </dd>
-                    </div>
-                    {watchedValues.pricingInfo ? (
-                      <div>
-                        <dt className="text-muted-foreground text-xs">
-                          Informasi Harga (fakta: daftar_harga_utama)
-                        </dt>
-                        <dd>{watchedValues.pricingInfo}</dd>
-                      </div>
+                    {errors.targetAudience ? (
+                      <p className="text-destructive text-xs" id="onb-icp-error">
+                        {errors.targetAudience.message}
+                      </p>
                     ) : null}
-                    {watchedValues.operationalHours ? (
-                      <div>
-                        <dt className="text-muted-foreground text-xs">
-                          Jam Operasional (fakta: jam_operasional)
-                        </dt>
-                        <dd>{watchedValues.operationalHours}</dd>
-                      </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="onb-product">
+                      Produk atau layanan utama{" "}
+                      <span aria-hidden="true" className="text-destructive">
+                        *
+                      </span>
+                    </Label>
+                    <Textarea
+                      aria-describedby={
+                        errors.primaryProduct
+                          ? "onb-product-error"
+                          : "onb-product-hint"
+                      }
+                      aria-invalid={Boolean(errors.primaryProduct)}
+                      id="onb-product"
+                      placeholder="Contoh: Pengiriman kargo rutin antar-kota dengan estimasi tiba 1 sampai 2 hari kerja."
+                      required
+                      {...register("primaryProduct")}
+                    />
+                    <p
+                      className="text-muted-foreground text-xs"
+                      id="onb-product-hint"
+                    >
+                      Otomatis disimpan di Pusat Data pada bagian Layanan.
+                    </p>
+                    {errors.primaryProduct ? (
+                      <p
+                        className="text-destructive text-xs"
+                        id="onb-product-error"
+                      >
+                        {errors.primaryProduct.message}
+                      </p>
                     ) : null}
-                    {watchedAdditionalFacts.length > 0 ? (
+                  </div>
+
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="onb-pricing">
+                        Informasi harga atau paket awal
+                      </Label>
+                      <Textarea
+                        aria-describedby={
+                          errors.pricingInfo
+                            ? "onb-pricing-error"
+                            : "onb-pricing-hint"
+                        }
+                        aria-invalid={Boolean(errors.pricingInfo)}
+                        id="onb-pricing"
+                        placeholder="Contoh: Mulai Rp 4.200/kg untuk pengiriman minimal 250 kg."
+                        {...register("pricingInfo")}
+                      />
+                      <p
+                        className="text-muted-foreground text-xs"
+                        id="onb-pricing-hint"
+                      >
+                        Opsional. Otomatis disimpan di Pusat Data pada bagian
+                        Harga.
+                      </p>
+                      {errors.pricingInfo ? (
+                        <p
+                          className="text-destructive text-xs"
+                          id="onb-pricing-error"
+                        >
+                          {errors.pricingInfo.message}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="onb-hours">Jam operasional layanan</Label>
+                      <Input
+                        aria-describedby={
+                          errors.operationalHours
+                            ? "onb-hours-error"
+                            : "onb-hours-hint"
+                        }
+                        aria-invalid={Boolean(errors.operationalHours)}
+                        className="h-11 md:h-10"
+                        enterKeyHint="next"
+                        id="onb-hours"
+                        placeholder="Contoh: Senin sampai Sabtu, 08.00 sampai 18.00 WIB"
+                        {...register("operationalHours")}
+                      />
+                      <p
+                        className="text-muted-foreground text-xs"
+                        id="onb-hours-hint"
+                      >
+                        Opsional. Dipakai untuk menjawab pertanyaan umum
+                        pelanggan secara otomatis.
+                      </p>
+                      {errors.operationalHours ? (
+                        <p
+                          className="text-destructive text-xs"
+                          id="onb-hours-error"
+                        >
+                          {errors.operationalHours.message}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <dt className="text-muted-foreground text-xs">
-                          Fakta Tambahan ({watchedAdditionalFacts.length})
-                        </dt>
-                        <dd className="mt-1 space-y-1">
-                          {watchedAdditionalFacts.map((fact, idx) => (
+                        <h3 className="text-sm font-medium">
+                          Info penting lainnya (opsional)
+                        </h3>
+                        <p className="text-muted-foreground text-xs">
+                          Tambahkan hingga 5 info seperti garansi, wilayah
+                          jangkauan, atau syarat layanan.
+                        </p>
+                      </div>
+                      <Button
+                        className="min-h-11 sm:min-h-9"
+                        disabled={fields.length >= 5}
+                        onClick={() =>
+                          append({
+                            category: "faq",
+                            key: "",
+                            value: "",
+                          })
+                        }
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        <HugeiconsIcon aria-hidden="true" icon={Add01Icon} />
+                        <span>Tambah Info</span>
+                      </Button>
+                    </div>
+
+                    {fields.length === 0 ? (
+                      <p className="border-border text-muted-foreground rounded-xl border border-dashed px-4 py-3 text-xs">
+                        Belum ada info tambahan. Anda bisa menambah atau
+                        mengubahnya kapan saja di menu Pusat Data.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {fields.map((field, index) => {
+                          const rowError = errors.additionalFacts?.[index];
+                          return (
                             <div
-                              className="text-xs leading-relaxed"
-                              key={`${fact.category}-${fact.key}-${idx}`}
+                              className="bg-secondary/60 grid gap-3 rounded-xl p-3 sm:grid-cols-[170px_180px_1fr_auto]"
+                              key={field.id}
                             >
-                              <span className="font-medium">
-                                [{getFactCategoryLabel(fact.category ?? "faq")}]{" "}
-                                {fact.key}:
-                              </span>{" "}
-                              {fact.value}
+                              <div className="space-y-1">
+                                <Label htmlFor={`fact-cat-${index}`}>
+                                  Kategori
+                                </Label>
+                                <Controller
+                                  control={control}
+                                  name={`additionalFacts.${index}.category`}
+                                  render={({ field: categoryField }) => (
+                                    <Select
+                                      items={FACT_CATEGORY_ITEMS}
+                                      onValueChange={(value) => {
+                                        if (value !== null) {
+                                          categoryField.onChange(value);
+                                        }
+                                      }}
+                                      value={categoryField.value}
+                                    >
+                                      <SelectTrigger
+                                        aria-invalid={Boolean(
+                                          rowError?.category,
+                                        )}
+                                        className="bg-card"
+                                        id={`fact-cat-${index}`}
+                                      >
+                                        <SelectValue placeholder="Pilih kategori" />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {FACT_CATEGORIES.map((cat) => (
+                                          <SelectItem
+                                            key={cat.value}
+                                            value={cat.value}
+                                          >
+                                            {cat.label}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  )}
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <Label htmlFor={`fact-key-${index}`}>
+                                  Judul info
+                                </Label>
+                                <Input
+                                  aria-invalid={Boolean(rowError?.key)}
+                                  className="bg-card h-11 md:h-10"
+                                  id={`fact-key-${index}`}
+                                  placeholder="Contoh: Garansi kirim"
+                                  {...register(`additionalFacts.${index}.key`)}
+                                />
+                                {rowError?.key ? (
+                                  <p className="text-destructive text-xs">
+                                    {rowError.key.message}
+                                  </p>
+                                ) : null}
+                              </div>
+
+                              <div className="space-y-1">
+                                <Label htmlFor={`fact-val-${index}`}>
+                                  Penjelasan
+                                </Label>
+                                <Input
+                                  aria-invalid={Boolean(rowError?.value)}
+                                  className="bg-card h-11 md:h-10"
+                                  id={`fact-val-${index}`}
+                                  placeholder="Tulis jawaban atau keterangan resmi"
+                                  {...register(`additionalFacts.${index}.value`)}
+                                />
+                                {rowError?.value ? (
+                                  <p className="text-destructive text-xs">
+                                    {rowError.value.message}
+                                  </p>
+                                ) : null}
+                              </div>
+
+                              <div className="flex items-end">
+                                <Button
+                                  aria-label={`Hapus info tambahan ${index + 1}`}
+                                  className="min-h-11 min-w-11 sm:min-h-10 sm:min-w-10"
+                                  onClick={() => remove(index)}
+                                  size="icon"
+                                  type="button"
+                                  variant="ghost"
+                                >
+                                  <HugeiconsIcon
+                                    aria-hidden="true"
+                                    icon={Delete02Icon}
+                                  />
+                                </Button>
+                              </div>
                             </div>
-                          ))}
-                        </dd>
+                          );
+                        })}
                       </div>
-                    ) : null}
-                  </dl>
-                </div>
-
-                <div className="space-y-3 p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold">
-                      3. Gaya Bahasa, Kanal & Kontak
-                    </h3>
-                    <Button
-                      className="min-h-9"
-                      onClick={() => moveFocusToStepHeading(2)}
-                      size="sm"
-                      type="button"
-                      variant="ghost"
-                    >
-                      Ubah
-                    </Button>
+                    )}
                   </div>
-                  <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <dt className="text-muted-foreground text-xs">
-                        Gaya Bahasa
-                      </dt>
-                      <dd className="leading-relaxed">
-                        {watchedValues.toneOfVoice}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground text-xs">
-                        Kanal Utama
-                      </dt>
-                      <dd className="mt-1 flex flex-wrap gap-1.5">
-                        {watchedChannels.map((channel) => (
-                          <Badge key={channel} variant="secondary">
-                            {getChannelLabel(channel)}
-                          </Badge>
-                        ))}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground text-xs">
-                        Kontak Bisnis
-                      </dt>
-                      <dd className="space-y-0.5 text-xs">
-                        <div>
-                          Email: {watchedValues.businessEmail || "Belum diisi"}
-                        </div>
-                        <div>
-                          WhatsApp/Telp:{" "}
-                          {watchedValues.businessPhone || "Belum diisi"}
-                        </div>
-                      </dd>
-                    </div>
-                  </dl>
                 </div>
-              </div>
+              ) : null}
 
-              <label className="border-border flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm sm:p-5">
-                <input
-                  className="mt-1 size-4 shrink-0"
-                  type="checkbox"
-                  {...register("approveAutoReply")}
-                />
-                <span>
-                  <span className="font-medium">
-                    Setujui aturan balas otomatis (opsional)
-                  </span>
-                  <span className="text-muted-foreground mt-1 block text-xs leading-relaxed">
-                    Aman (FAQ, jam operasional) dibalas otomatis. Sensitif
-                    (penawaran, harga khusus, rapat) jadi draf. Berisiko
-                    (komplain, hukum) diteruskan ke Anda. Bisa diubah di
-                    Pengaturan.
-                  </span>
-                </span>
-              </label>
-            </div>
-          ) : null}
-          </div>
+              {stepIndex === 2 ? (
+                <div className="space-y-6">
+                  <fieldset className="space-y-2.5">
+                    <legend className="text-sm font-medium">
+                      Pilih contoh gaya bahasa (opsional)
+                    </legend>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      {TONE_PRESETS.map((preset) => {
+                        const isSelected =
+                          watchedValues.toneOfVoice === preset.text;
+                        return (
+                          <label
+                            className={cn(
+                              "flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border p-3.5 transition-colors",
+                              isSelected
+                                ? "border-ring bg-secondary"
+                                : "border-border bg-secondary/40 hover:bg-secondary/70",
+                            )}
+                            htmlFor={`tone-preset-${preset.id}`}
+                            key={preset.id}
+                          >
+                            <input
+                              checked={isSelected}
+                              className="accent-primary mt-1 size-4 shrink-0"
+                              id={`tone-preset-${preset.id}`}
+                              name="tonePresetSelector"
+                              onChange={() =>
+                                setValue("toneOfVoice", preset.text, {
+                                  shouldValidate: true,
+                                  shouldDirty: true,
+                                })
+                              }
+                              type="radio"
+                            />
+                            <span className="space-y-0.5">
+                              <span className="block text-sm font-medium">
+                                {preset.label}
+                              </span>
+                              <span className="text-muted-foreground block text-xs leading-snug">
+                                {preset.text}
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
 
-          {serverError ? (
-            <div
-              className="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-2 rounded-lg border p-3 text-sm"
-              role="alert"
-            >
-              <HugeiconsIcon
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-                icon={Alert02Icon}
-              />
-              <span>{serverError}</span>
-            </div>
-          ) : null}
+                  <div className="space-y-2">
+                    <Label htmlFor="onb-tone">
+                      Cara bicara bisnis Anda{" "}
+                      <span aria-hidden="true" className="text-destructive">
+                        *
+                      </span>
+                    </Label>
+                    <Textarea
+                      aria-describedby={
+                        errors.toneOfVoice ? "onb-tone-error" : "onb-tone-hint"
+                      }
+                      aria-invalid={Boolean(errors.toneOfVoice)}
+                      id="onb-tone"
+                      placeholder="Contoh: Jelas, sopan, langsung ke inti, dan hindari janji berlebihan."
+                      required
+                      {...register("toneOfVoice")}
+                    />
+                    <p
+                      className="text-muted-foreground text-xs"
+                      id="onb-tone-hint"
+                    >
+                      Anda bisa mengubah kalimat di atas agar sesuai dengan
+                      karakter usaha Anda.
+                    </p>
+                    {errors.toneOfVoice ? (
+                      <p className="text-destructive text-xs" id="onb-tone-error">
+                        {errors.toneOfVoice.message}
+                      </p>
+                    ) : null}
+                  </div>
 
-          <div className="border-border flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              {stepIndex > 0 ? (
-                <Button
-                  className="min-h-11 w-full sm:min-h-10 sm:w-auto"
-                  disabled={isSubmitting}
-                  onClick={handlePrevStep}
-                  type="button"
-                  variant="outline"
-                >
-                  <HugeiconsIcon aria-hidden="true" icon={ArrowLeft02Icon} />
-                  <span>Sebelumnya</span>
-                </Button>
+                  <Controller
+                    control={control}
+                    name="primaryChannels"
+                    render={({ field }) => (
+                      <fieldset className="space-y-2.5">
+                        <legend className="text-sm font-medium">
+                          Kanal komunikasi utama{" "}
+                          <span aria-hidden="true" className="text-destructive">
+                            *
+                          </span>
+                        </legend>
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          {PRIMARY_CHANNELS.map((channel) => {
+                            const checked = field.value.includes(channel.value);
+                            return (
+                              <label
+                                className={cn(
+                                  "flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
+                                  checked
+                                    ? "border-ring bg-secondary"
+                                    : "border-border bg-secondary/40 hover:bg-secondary/70",
+                                )}
+                                htmlFor={`channel-${channel.value}`}
+                                key={channel.value}
+                              >
+                                <input
+                                  checked={checked}
+                                  className="accent-primary mt-1 size-4 shrink-0"
+                                  id={`channel-${channel.value}`}
+                                  onChange={(event) => {
+                                    if (event.target.checked) {
+                                      field.onChange([
+                                        ...field.value,
+                                        channel.value,
+                                      ]);
+                                    } else {
+                                      field.onChange(
+                                        field.value.filter(
+                                          (item) => item !== channel.value,
+                                        ),
+                                      );
+                                    }
+                                  }}
+                                  type="checkbox"
+                                />
+                                <span className="space-y-0.5">
+                                  <span className="block text-sm font-medium">
+                                    {channel.label}
+                                  </span>
+                                  <span className="text-muted-foreground block text-xs">
+                                    {channel.description}
+                                  </span>
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                        {errors.primaryChannels ? (
+                          <p className="text-destructive text-xs">
+                            {errors.primaryChannels.message}
+                          </p>
+                        ) : null}
+                      </fieldset>
+                    )}
+                  />
+
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="onb-email">Email bisnis resmi</Label>
+                      <Input
+                        aria-describedby={
+                          errors.businessEmail ? "onb-email-error" : undefined
+                        }
+                        aria-invalid={Boolean(errors.businessEmail)}
+                        autoCapitalize="none"
+                        autoComplete="email"
+                        autoCorrect="off"
+                        className="h-11 md:h-10"
+                        enterKeyHint="next"
+                        id="onb-email"
+                        placeholder="halo@perusahaan.id"
+                        spellCheck={false}
+                        type="email"
+                        {...register("businessEmail")}
+                      />
+                      {errors.businessEmail ? (
+                        <p
+                          className="text-destructive text-xs"
+                          id="onb-email-error"
+                        >
+                          {errors.businessEmail.message}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="onb-phone">
+                        Nomor WhatsApp / telepon
+                      </Label>
+                      <Input
+                        aria-describedby={
+                          errors.businessPhone ? "onb-phone-error" : undefined
+                        }
+                        aria-invalid={Boolean(errors.businessPhone)}
+                        autoComplete="tel"
+                        className="h-11 md:h-10"
+                        enterKeyHint="done"
+                        id="onb-phone"
+                        inputMode="tel"
+                        placeholder="+6281200000000"
+                        type="tel"
+                        {...register("businessPhone")}
+                      />
+                      {errors.businessPhone ? (
+                        <p
+                          className="text-destructive text-xs"
+                          id="onb-phone-error"
+                        >
+                          {errors.businessPhone.message}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="onb-primary-color">Warna utama</Label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          aria-label="Pilih warna utama"
+                          className="border-border bg-card h-11 w-11 shrink-0 cursor-pointer rounded-lg border p-1 md:h-10 md:w-10"
+                          onChange={(event) =>
+                            setValue("primaryColor", event.target.value, {
+                              shouldValidate: true,
+                              shouldDirty: true,
+                            })
+                          }
+                          type="color"
+                          value={resolvedPrimaryColor}
+                        />
+                        <Input
+                          aria-describedby={
+                            errors.primaryColor
+                              ? "onb-primary-color-error"
+                              : "onb-primary-color-hint"
+                          }
+                          aria-invalid={Boolean(errors.primaryColor)}
+                          className="h-11 font-mono md:h-10"
+                          id="onb-primary-color"
+                          placeholder="#171717"
+                          {...register("primaryColor")}
+                        />
+                      </div>
+                      <p
+                        className="text-muted-foreground text-xs"
+                        id="onb-primary-color-hint"
+                      >
+                        Klik kotak warna untuk memilih langsung, atau ketik kode
+                        warnanya.
+                      </p>
+                      {errors.primaryColor ? (
+                        <p
+                          className="text-destructive text-xs"
+                          id="onb-primary-color-error"
+                        >
+                          {errors.primaryColor.message}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="onb-accent-color">Warna tambahan</Label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          aria-label="Pilih warna tambahan"
+                          className="border-border bg-card h-11 w-11 shrink-0 cursor-pointer rounded-lg border p-1 md:h-10 md:w-10"
+                          onChange={(event) =>
+                            setValue("accentColor", event.target.value, {
+                              shouldValidate: true,
+                              shouldDirty: true,
+                            })
+                          }
+                          type="color"
+                          value={resolvedAccentColor}
+                        />
+                        <Input
+                          aria-describedby={
+                            errors.accentColor
+                              ? "onb-accent-color-error"
+                              : "onb-accent-color-hint"
+                          }
+                          aria-invalid={Boolean(errors.accentColor)}
+                          className="h-11 font-mono md:h-10"
+                          id="onb-accent-color"
+                          placeholder="#b91c1c"
+                          {...register("accentColor")}
+                        />
+                      </div>
+                      <p
+                        className="text-muted-foreground text-xs"
+                        id="onb-accent-color-hint"
+                      >
+                        Dipakai sebagai aksen pendukung pada materi promosi.
+                      </p>
+                      {errors.accentColor ? (
+                        <p
+                          className="text-destructive text-xs"
+                          id="onb-accent-color-error"
+                        >
+                          {errors.accentColor.message}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {stepIndex === 3 ? (
+                <div className="space-y-6">
+                  <div className="border-border divide-border divide-y rounded-xl border">
+                    <div className="space-y-3 p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold">
+                          1. Info Bisnis
+                        </h3>
+                        <Button
+                          className="min-h-9"
+                          onClick={() => moveFocusToStepHeading(0)}
+                          size="sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          Ubah
+                        </Button>
+                      </div>
+                      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                        <div>
+                          <dt className="text-muted-foreground text-xs">
+                            Nama Usaha
+                          </dt>
+                          <dd className="font-medium">
+                            {watchedValues.name || "-"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground text-xs">
+                            Bidang Usaha & Jumlah Tim
+                          </dt>
+                          <dd>
+                            {getIndustryLabel(watchedValues.industry)} (
+                            {getCompanySizeLabel(watchedValues.companySize)})
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground text-xs">
+                            Alamat Situs Web
+                          </dt>
+                          <dd className="break-all text-xs">
+                            {watchedValues.websiteUrl || "Belum diisi"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground text-xs">
+                            Lokasi
+                          </dt>
+                          <dd>{watchedValues.location || "Belum diisi"}</dd>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <dt className="text-muted-foreground text-xs">
+                            Deskripsi Singkat
+                          </dt>
+                          <dd className="leading-relaxed">
+                            {watchedValues.bio || "-"}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+
+                    <div className="space-y-3 p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold">
+                          2. Produk & Info Penting
+                        </h3>
+                        <Button
+                          className="min-h-9"
+                          onClick={() => moveFocusToStepHeading(1)}
+                          size="sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          Ubah
+                        </Button>
+                      </div>
+                      <dl className="space-y-3 text-sm">
+                        <div>
+                          <dt className="text-muted-foreground text-xs">
+                            Target Pembeli Utama
+                          </dt>
+                          <dd className="leading-relaxed">
+                            {watchedValues.targetAudience || "-"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground text-xs">
+                            Produk / Layanan Utama
+                          </dt>
+                          <dd className="leading-relaxed">
+                            {watchedValues.primaryProduct || "-"}
+                          </dd>
+                        </div>
+                        {watchedValues.pricingInfo ? (
+                          <div>
+                            <dt className="text-muted-foreground text-xs">
+                              Informasi Harga
+                            </dt>
+                            <dd>{watchedValues.pricingInfo}</dd>
+                          </div>
+                        ) : null}
+                        {watchedValues.operationalHours ? (
+                          <div>
+                            <dt className="text-muted-foreground text-xs">
+                              Jam Operasional
+                            </dt>
+                            <dd>{watchedValues.operationalHours}</dd>
+                          </div>
+                        ) : null}
+                        {watchedAdditionalFacts.length > 0 ? (
+                          <div>
+                            <dt className="text-muted-foreground text-xs">
+                              Info Tambahan ({watchedAdditionalFacts.length})
+                            </dt>
+                            <dd className="mt-1 space-y-1">
+                              {watchedAdditionalFacts.map((fact, idx) => (
+                                <div
+                                  className="text-xs leading-relaxed"
+                                  key={`${fact.category}-${fact.key}-${idx}`}
+                                >
+                                  <span className="font-medium">
+                                    {getFactCategoryLabel(
+                                      fact.category ?? "faq",
+                                    )}{" "}
+                                    ({formatFactKeyLabel(fact.key ?? "")}):
+                                  </span>{" "}
+                                  {fact.value}
+                                </div>
+                              ))}
+                            </dd>
+                          </div>
+                        ) : null}
+                      </dl>
+                    </div>
+
+                    <div className="space-y-3 p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold">
+                          3. Gaya Bahasa, Kanal & Kontak
+                        </h3>
+                        <Button
+                          className="min-h-9"
+                          onClick={() => moveFocusToStepHeading(2)}
+                          size="sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          Ubah
+                        </Button>
+                      </div>
+                      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <dt className="text-muted-foreground text-xs">
+                            Cara Bicara Bisnis
+                          </dt>
+                          <dd className="leading-relaxed">
+                            {watchedValues.toneOfVoice}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground text-xs">
+                            Kanal Utama
+                          </dt>
+                          <dd className="mt-1 flex flex-wrap gap-1.5">
+                            {watchedChannels.map((channel) => (
+                              <Badge key={channel} variant="secondary">
+                                {getChannelLabel(channel)}
+                              </Badge>
+                            ))}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground text-xs">
+                            Kontak Bisnis
+                          </dt>
+                          <dd className="space-y-0.5 text-xs">
+                            <div>
+                              Email:{" "}
+                              {watchedValues.businessEmail || "Belum diisi"}
+                            </div>
+                            <div>
+                              WhatsApp/Telp:{" "}
+                              {watchedValues.businessPhone || "Belum diisi"}
+                            </div>
+                          </dd>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <dt className="text-muted-foreground text-xs">
+                            Warna Merek
+                          </dt>
+                          <dd className="mt-1 flex flex-wrap items-center gap-3 text-xs">
+                            <span className="inline-flex items-center gap-1.5">
+                              <span
+                                aria-hidden="true"
+                                className="border-border size-4 rounded border"
+                                style={{
+                                  backgroundColor: resolvedPrimaryColor,
+                                }}
+                              />
+                              Utama: {resolvedPrimaryColor}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span
+                                aria-hidden="true"
+                                className="border-border size-4 rounded border"
+                                style={{
+                                  backgroundColor: resolvedAccentColor,
+                                }}
+                              />
+                              Tambahan: {resolvedAccentColor}
+                            </span>
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  </div>
+
+                  <label className="bg-secondary/60 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl p-4 text-sm sm:p-5">
+                    <input
+                      className="accent-primary mt-1 size-4 shrink-0"
+                      type="checkbox"
+                      {...register("approveAutoReply")}
+                    />
+                    <span>
+                      <span className="font-medium">
+                        Aktifkan balas otomatis untuk pertanyaan umum (opsional)
+                      </span>
+                      <span className="text-muted-foreground mt-1 block text-xs leading-relaxed">
+                        Pertanyaan umum seperti jam buka dan info dasar akan
+                        dijawab otomatis. Pertanyaan soal harga khusus,
+                        penawaran, atau jadwal rapat disimpan sebagai draf untuk
+                        Anda periksa. Keluhan atau masalah penting langsung
+                        diteruskan kepada Anda. Aturan ini bisa diubah kapan
+                        saja di Pengaturan.
+                      </span>
+                    </span>
+                  </label>
+                </div>
               ) : null}
             </div>
 
-            {stepIndex < STEP_META.length - 1 ? (
-              <Button
-                className="min-h-11 w-full sm:min-h-10 sm:w-auto"
-                // React turns this same node into the submit button before the click ends.
-                onClick={(event) => {
-                  event.preventDefault();
-                  void handleNextStep();
-                }}
-                type="button"
-              >
-                <span>Lanjut ke {STEP_META[stepIndex + 1].title}</span>
-                <HugeiconsIcon aria-hidden="true" icon={ArrowRight02Icon} />
-              </Button>
-            ) : (
-              <Button
-                className="min-h-11 w-full sm:min-h-10 sm:w-auto"
-                disabled={isSubmitting}
-                type="submit"
+            {serverError ? (
+              <div
+                className="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-2 rounded-xl border p-3 text-sm"
+                role="alert"
               >
                 <HugeiconsIcon
                   aria-hidden="true"
-                  icon={CheckmarkCircle02Icon}
+                  className="mt-0.5 size-4 shrink-0"
+                  icon={Alert02Icon}
                 />
-                <span>
-                  {isSubmitting
-                    ? "Menyimpan ke Brand Hub..."
-                    : "Simpan Data Perusahaan & Buka Brand Hub"}
-                </span>
-              </Button>
-            )}
-          </div>
-        </form>
-      </main>
+                <span>{serverError}</span>
+              </div>
+            ) : null}
+
+            <div className="border-border mt-auto flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                {stepIndex > 0 ? (
+                  <Button
+                    className="min-h-11 w-full sm:min-h-10 sm:w-auto"
+                    disabled={isSubmitting}
+                    onClick={handlePrevStep}
+                    type="button"
+                    variant="outline"
+                  >
+                    <HugeiconsIcon aria-hidden="true" icon={ArrowLeft02Icon} />
+                    <span>Sebelumnya</span>
+                  </Button>
+                ) : null}
+              </div>
+
+              {stepIndex < STEP_META.length - 1 ? (
+                <Button
+                  className="min-h-11 w-full sm:min-h-10 sm:w-auto"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void handleNextStep();
+                  }}
+                  type="button"
+                >
+                  <span>Lanjut ke {STEP_META[stepIndex + 1].title}</span>
+                  <HugeiconsIcon aria-hidden="true" icon={ArrowRight02Icon} />
+                </Button>
+              ) : (
+                <Button
+                  className="min-h-11 w-full sm:min-h-10 sm:w-auto"
+                  disabled={isSubmitting}
+                  type="submit"
+                >
+                  <HugeiconsIcon
+                    aria-hidden="true"
+                    icon={CheckmarkCircle02Icon}
+                  />
+                  <span>
+                    {isSubmitting
+                      ? "Menyimpan ke Pusat Data..."
+                      : "Simpan & Masuk ke Pusat Data"}
+                  </span>
+                </Button>
+              )}
+            </div>
+          </form>
+        </main>
+      </div>
     </div>
   );
 }

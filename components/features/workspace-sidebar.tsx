@@ -107,15 +107,12 @@ export function WorkspaceSidebar({
   };
 
   return (
-    <Sidebar
-      className="brandops-shell border-none p-1.5"
-      collapsible="icon"
-    >
+    <Sidebar className="brandops-shell border-none p-1.5" collapsible="icon">
       <SidebarHeader className="p-0">
-        <div className="bg-card border-border rounded-2xl border p-2.5 pt-3 group-data-[collapsible=icon]:p-2!">
-          <div className="mb-3 flex items-center justify-between group-data-[collapsible=icon]:mb-2 group-data-[collapsible=icon]:justify-center">
+        <div className="bg-card border-border rounded-2xl border p-2.5 pt-3 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-2">
+          <div className="mb-3 flex w-full items-center justify-between group-data-[collapsible=icon]:mb-2 group-data-[collapsible=icon]:justify-center">
             <Link
-              aria-label="BrandOps, ke dashboard"
+              aria-label="BrandOps, ke beranda"
               className="focus-visible:ring-ring flex items-center rounded-md outline-none focus-visible:ring-2 group-data-[collapsible=icon]:hidden"
               href="/dashboard"
             >
@@ -137,15 +134,15 @@ export function WorkspaceSidebar({
               />
             </Link>
             <SidebarTrigger
-              aria-label="Ciutkan atau lebarkan sidebar"
-              className="size-9 rounded-xl [&_svg]:size-4.5 group-data-[collapsible=icon]:size-11"
+              aria-label="Ciutkan atau lebarkan navigasi"
+              className="size-9 rounded-xl [&_svg]:size-4.5 group-data-[collapsible=icon]:size-10"
             />
           </div>
 
           <DropdownMenu>
             <DropdownMenuTrigger
-              aria-label="Pilih brand aktif"
-              className="bg-secondary hover:bg-accent focus-visible:ring-ring flex w-full items-center gap-2.5 rounded-xl p-2 pr-2.5 text-left transition-colors outline-none focus-visible:ring-2 group-data-[collapsible=icon]:size-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-2"
+              aria-label="Pilih bisnis aktif"
+              className="bg-secondary hover:bg-accent focus-visible:ring-ring flex w-full items-center gap-2.5 rounded-xl p-2 pr-2.5 text-left transition-colors outline-none focus-visible:ring-2 group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-0"
               type="button"
             >
               <div className="bg-foreground text-background flex size-8 shrink-0 items-center justify-center rounded-lg">
@@ -157,14 +154,14 @@ export function WorkspaceSidebar({
               </div>
               <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
                 <p className="truncate text-xs font-semibold">
-                  {activeBrand?.name ?? "Belum ada brand"}
+                  {activeBrand?.name ?? "Belum ada bisnis"}
                 </p>
                 <p className="text-xxs text-muted-foreground truncate">
                   {activeBrand?.automationPaused
-                    ? "Otomatisasi ditahan"
+                    ? "Otomatis dijeda"
                     : activeBrand?.isGuestDemo
-                      ? "Contoh bisnis demo"
-                      : "Otomatisasi aktif"}
+                      ? "Data contoh"
+                      : "Otomatis aktif"}
                 </p>
               </div>
               <HugeiconsIcon
@@ -176,7 +173,7 @@ export function WorkspaceSidebar({
 
             <DropdownMenuContent align="start" className="w-60">
               <DropdownMenuGroup>
-                <DropdownMenuLabel>Pilih brand aktif</DropdownMenuLabel>
+                <DropdownMenuLabel>Pilih bisnis aktif</DropdownMenuLabel>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuRadioGroup
@@ -195,10 +192,10 @@ export function WorkspaceSidebar({
                       </p>
                       <p className="text-xxs text-muted-foreground truncate">
                         {brand.automationPaused
-                          ? "Otomatisasi ditahan"
+                          ? "Otomatis dijeda"
                           : brand.isGuestDemo
-                            ? "Contoh demo"
-                            : "Aktif"}
+                            ? "Data contoh"
+                            : "Otomatis aktif"}
                       </p>
                     </div>
                   </DropdownMenuRadioItem>
@@ -215,7 +212,7 @@ export function WorkspaceSidebar({
                   className="size-4"
                   icon={PlusSignIcon}
                 />
-                <span>Tambah brand baru</span>
+                <span>Tambah bisnis baru</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -240,28 +237,41 @@ export function WorkspaceSidebar({
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="no-scrollbar px-2 pt-2.5 pb-2 group-data-[collapsible=icon]:overflow-x-hidden group-data-[collapsible=icon]:overflow-y-auto">
-        <nav aria-label="Navigasi utama" className="flex flex-col gap-2">
-          {BRANDOPS_NAV_SECTIONS.map((section) => (
+      <SidebarContent className="no-scrollbar px-2 pt-2.5 pb-2 group-data-[collapsible=icon]:overflow-x-hidden group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:px-0">
+        <nav aria-label="Navigasi utama" className="flex flex-col gap-2.5 group-data-[collapsible=icon]:gap-1.5">
+          {BRANDOPS_NAV_SECTIONS.map((section, sectionIndex) => (
             <SidebarGroup className="p-0" key={section.id}>
+              {sectionIndex > 0 ? (
+                <div
+                  aria-hidden="true"
+                  className="bg-border mx-auto my-1 hidden h-px w-6 group-data-[collapsible=icon]:block"
+                />
+              ) : null}
               <SidebarGroupLabel className="text-muted-foreground mb-1 h-5 px-2.5 text-[11px] font-medium group-data-[collapsible=icon]:hidden">
                 {section.label}
               </SidebarGroupLabel>
               <SidebarGroupContent>
-                <SidebarMenu className="gap-0.5">
+                <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:gap-1">
                   {section.items.map((item) => {
                     const active = activeNavHref === item.href;
                     const badgeCount = badgeByHref[item.href] ?? 0;
+                    const tooltipText =
+                      badgeCount > 0
+                        ? `${item.title} (${badgeCount})`
+                        : item.title;
 
                     return (
-                      <SidebarMenuItem key={item.href}>
+                      <SidebarMenuItem
+                        className="group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:justify-center"
+                        key={item.href}
+                      >
                         <SidebarMenuButton
-                          className="h-auto [&_svg]:size-4.5 group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center! group-data-[collapsible=icon]:gap-0! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:[&>span]:hidden"
+                          className="relative min-h-11 rounded-xl border border-transparent px-2.5 py-1.5 text-sm font-normal text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground data-active:border-border data-active:bg-card data-active:font-medium data-active:text-foreground data-active:hover:bg-card md:min-h-9 [&_svg]:size-4.5 group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:min-h-10! group-data-[collapsible=icon]:justify-center! group-data-[collapsible=icon]:gap-0! group-data-[collapsible=icon]:p-0!"
                           isActive={active}
                           render={
                             <Link
                               aria-current={active ? "page" : undefined}
-                              className="text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:text-foreground flex min-h-11 items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-1.5 text-sm transition-colors aria-[current=page]:font-medium md:min-h-9"
+                              aria-label={tooltipText}
                               href={item.href}
                               onClick={() => {
                                 if (isMobile) {
@@ -270,16 +280,22 @@ export function WorkspaceSidebar({
                               }}
                             />
                           }
-                          tooltip={item.title}
+                          tooltip={tooltipText}
                         >
-                          <span aria-hidden="true" className="shrink-0">
-                            {item.icon}
+                          {item.icon}
+                          <span className="truncate group-data-[collapsible=icon]:hidden">
+                            {item.title}
                           </span>
-                          <span className="truncate">{item.title}</span>
                           {badgeCount > 0 ? (
-                            <span className="bg-secondary text-foreground ml-auto rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold">
-                              {badgeCount}
-                            </span>
+                            <>
+                              <span className="bg-secondary text-foreground ml-auto rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold group-data-[collapsible=icon]:hidden">
+                                {badgeCount}
+                              </span>
+                              <span
+                                aria-hidden="true"
+                                className="bg-destructive absolute top-1.5 right-1.5 hidden size-2 rounded-full group-data-[collapsible=icon]:block"
+                              />
+                            </>
                           ) : null}
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -293,14 +309,14 @@ export function WorkspaceSidebar({
       </SidebarContent>
 
       <SidebarFooter className="p-0">
-        <div className="bg-card border-border rounded-2xl border p-2 group-data-[collapsible=icon]:p-1.5">
+        <div className="bg-card border-border rounded-2xl border p-2 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-2">
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Menu akun dan tampilan"
               className="hover:bg-secondary focus-visible:ring-ring flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors outline-none focus-visible:ring-2 group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-0"
               type="button"
             >
-              <Avatar className="size-9 shrink-0">
+              <Avatar className="size-8.5 shrink-0">
                 <AvatarFallback className="bg-secondary text-foreground text-xs font-semibold">
                   {initials}
                 </AvatarFallback>
@@ -341,7 +357,7 @@ export function WorkspaceSidebar({
                   className="size-4"
                   icon={UserEdit01Icon}
                 />
-                <span>Ubah Profil Brand</span>
+                <span>Ubah Profil Bisnis</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="cursor-pointer"
@@ -353,7 +369,7 @@ export function WorkspaceSidebar({
                   className="size-4"
                   icon={Settings01Icon}
                 />
-                <span>Pengaturan & Koneksi</span>
+                <span>Pengaturan &amp; Koneksi</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="cursor-pointer"
@@ -365,7 +381,7 @@ export function WorkspaceSidebar({
                   icon={theme === "dark" ? Sun03Icon : Moon02Icon}
                 />
                 <span>
-                  {theme === "dark" ? "Mode Terang (Cream)" : "Mode Gelap"}
+                  {theme === "dark" ? "Mode Terang" : "Mode Gelap"}
                 </span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -395,4 +411,3 @@ export function WorkspaceSidebar({
     </Sidebar>
   );
 }
-

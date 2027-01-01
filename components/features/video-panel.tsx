@@ -8,7 +8,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { VideoState } from "@/lib/media/video-service";
+
+const VIDEO_RATIO_ITEMS = [
+  { value: "9:16", label: "9:16 (tegak)" },
+  { value: "16:9", label: "16:9 (lebar)" },
+];
 
 const VIDEO_STEPS: ThinkingStep[] = [
   {
@@ -157,15 +169,26 @@ export function VideoPanel({ draftId }: { draftId: string }) {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="video-ratio">Rasio</Label>
-            <select
-              className="border-input bg-background focus-visible:ring-ring/50 h-11 w-full cursor-pointer rounded-lg border px-3 text-sm outline-none focus-visible:ring-3 md:h-9"
-              id="video-ratio"
-              onChange={(event) => setAspectRatio(event.target.value)}
+            <Select
+              items={VIDEO_RATIO_ITEMS}
+              onValueChange={(value) => {
+                if (value !== null) {
+                  setAspectRatio(value);
+                }
+              }}
               value={aspectRatio}
             >
-              <option value="9:16">9:16 (tegak)</option>
-              <option value="16:9">16:9 (lebar)</option>
-            </select>
+              <SelectTrigger id="video-ratio" size="sm">
+                <SelectValue placeholder="Pilih rasio" />
+              </SelectTrigger>
+              <SelectContent>
+                {VIDEO_RATIO_ITEMS.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <Button
             className="min-h-11 sm:min-h-9"

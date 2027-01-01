@@ -1,7 +1,23 @@
+/* Prevent a second outer browser scrollbar when the framed workspace shell is active */
+html:has(.brandops-workspace-frame),
+body:has(.brandops-workspace-frame) {
+  height: 100%;
+  overflow: hidden;
+}
+
+.brandops-shell {
+  color-scheme: light;
+}
+
+.dark .brandops-shell {
+  color-scheme: dark;
+}
+
 /* Scoped Anthropic-inspired warm cream palette + Watermelon framed canvas utilities */
 .brandops-shell,
 body:has(.brandops-shell) [data-mobile="true"][data-sidebar="sidebar"],
 body:has(.brandops-shell) [data-slot="dropdown-menu-content"],
+body:has(.brandops-shell) [data-slot="select-content"],
 body:has(.brandops-shell) [data-slot="sheet-content"],
 body:has(.brandops-shell) [data-slot="tooltip-content"] {
   --radius: 0.625rem;
@@ -45,6 +61,7 @@ body:has(.brandops-shell) [data-slot="tooltip-content"] {
 .dark .brandops-shell,
 .dark body:has(.brandops-shell) [data-mobile="true"][data-sidebar="sidebar"],
 .dark body:has(.brandops-shell) [data-slot="dropdown-menu-content"],
+.dark body:has(.brandops-shell) [data-slot="select-content"],
 .dark body:has(.brandops-shell) [data-slot="sheet-content"],
 .dark body:has(.brandops-shell) [data-slot="tooltip-content"] {
   --background: #141413;

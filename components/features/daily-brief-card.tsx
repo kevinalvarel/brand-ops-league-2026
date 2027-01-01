@@ -2,6 +2,7 @@ import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 
+import { Button } from "@/components/ui/button";
 import type { DailyBrief } from "@/lib/dashboard/daily-brief";
 
 export function DailyBriefCard({
@@ -31,14 +32,14 @@ export function DailyBriefCard({
       href: "/inbox",
     },
     {
-      label: "Calon klien hangat belum dihubungi",
+      label: "Calon klien potensial belum dihubungi",
       hint: "Siapkan pesan perkenalan di Cari Prospek",
       count: brief.warmLeads,
       href: "/leads",
     },
     {
-      label: "Tindak lanjut dalam 24 jam",
-      hint: "Jendela balasan WhatsApp pelanggan masih terbuka",
+      label: "Batas balas WhatsApp hari ini",
+      hint: "Segera balas sebelum lewat 24 jam",
       count: brief.followUpsSoon,
       href: "/inbox",
     },
@@ -47,20 +48,20 @@ export function DailyBriefCard({
   return (
     <section
       aria-labelledby="daily-brief-heading"
-      className="bg-background/60 border-border flex flex-col gap-5 rounded-2xl border p-5 sm:p-6"
+      className="bg-background/60 border-border flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border p-5 sm:p-6"
     >
-      <div className="space-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
           className="text-base font-semibold tracking-tight"
           id="daily-brief-heading"
         >
-          Tindakan hari ini
+          Perlu ditangani hari ini
         </h2>
-        <p className="text-muted-foreground text-sm">
-          {actions.length > 0
-            ? "Prioritas yang menunggu keputusan atau tindak lanjut Anda."
-            : "Semua antrean persetujuan, info konten, dan percakapan sudah beres."}
-        </p>
+        {actions.length > 0 ? (
+          <span className="bg-secondary rounded-md px-2 py-0.5 font-mono text-xs font-semibold">
+            {actions.reduce((sum, item) => sum + item.count, 0)}
+          </span>
+        ) : null}
       </div>
 
       {actions.length > 0 ? (
@@ -68,14 +69,14 @@ export function DailyBriefCard({
           {actions.map((item) => (
             <li key={item.label}>
               <Link
-                className="bg-secondary hover:bg-accent focus-visible:ring-ring group flex min-h-14 items-center justify-between gap-4 rounded-2xl px-4 py-3 transition-colors outline-none focus-visible:ring-2"
+                className="bg-secondary hover:bg-accent focus-visible:ring-ring group flex min-h-14 min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl px-4 py-3 transition-colors outline-none focus-visible:ring-2"
                 href={item.href}
               >
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-foreground text-sm font-medium">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="text-foreground break-words text-sm font-medium">
                     {item.label}
                   </p>
-                  <p className="text-muted-foreground truncate text-xs">
+                  <p className="text-muted-foreground break-words text-xs sm:truncate">
                     {item.hint}
                   </p>
                 </div>
@@ -93,11 +94,26 @@ export function DailyBriefCard({
             </li>
           ))}
         </ul>
-      ) : null}
+      ) : (
+        <div className="bg-secondary/60 flex flex-col items-start justify-between gap-3 rounded-xl p-4 sm:flex-row sm:items-center">
+          <p className="text-muted-foreground text-sm">
+            Semua persetujuan, info konten, dan pesan pelanggan sudah beres.
+          </p>
+          <Button
+            className="min-h-11 shrink-0 rounded-full sm:min-h-9"
+            nativeButton={false}
+            render={<Link href="/campaigns/brief" />}
+            size="sm"
+            variant="secondary"
+          >
+            Buat Promosi Baru
+          </Button>
+        </div>
+      )}
 
       {isGuest && brief.quota.length > 0 ? (
         <p className="text-muted-foreground border-border mt-auto border-t pt-3.5 text-xs">
-          Sisa kuota ruang demo hari ini:{" "}
+          Sisa kuota demo hari ini:{" "}
           {brief.quota
             .map((item) => `${item.label} ${item.remaining} dari ${item.limit}`)
             .join(", ")}

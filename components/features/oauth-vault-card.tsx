@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Add01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import {
   connectOAuthTokenSchema,
@@ -324,8 +331,10 @@ export function OAuthVaultCard({
     }
   }
 
-  const selectClassName =
-    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-9 md:text-sm";
+  const oauthProviderItems = OAUTH_PROVIDERS.map((item) => ({
+    value: item.value,
+    label: item.label,
+  }));
 
   const featuredActiveIds = new Set<string>();
   const featuredState = FEATURED_OAUTH_PROVIDERS.map((provider) => {
@@ -405,17 +414,32 @@ export function OAuthVaultCard({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="oauth-provider">Penyedia kanal</Label>
-                <select
-                  className={selectClassName}
-                  id="oauth-provider"
-                  {...connectForm.register("provider")}
-                >
-                  {OAUTH_PROVIDERS.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
+                <Controller
+                  control={connectForm.control}
+                  name="provider"
+                  render={({ field }) => (
+                    <Select
+                      items={oauthProviderItems}
+                      onValueChange={(value) => {
+                        if (value !== null) {
+                          field.onChange(value);
+                        }
+                      }}
+                      value={field.value}
+                    >
+                      <SelectTrigger id="oauth-provider" size="sm">
+                        <SelectValue placeholder="Pilih penyedia" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {OAUTH_PROVIDERS.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
 
               <div className="space-y-1.5">

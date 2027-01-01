@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { BRANDOPS_NAV_GROUPS } from "@/components/notra-ui/navigations/app-sidebar/constants/brandops-nav";
 import { Button } from "@/components/ui/button";
 import type { AnalyticsData } from "@/lib/analytics/queries";
 import type { DashboardOverview } from "@/lib/dashboard/overview";
@@ -12,42 +11,6 @@ const numberFormat = new Intl.NumberFormat("id-ID");
 const fmt = (value: number) => numberFormat.format(value);
 const SHORT_DAY = { day: "numeric", month: "short" } as const;
 
-export function ModuleShortcuts({
-  details,
-}: {
-  details: Record<string, string>;
-}) {
-  return (
-    <nav aria-label="Pintasan modul">
-      <ul className="flex flex-wrap gap-2">
-        {BRANDOPS_NAV_GROUPS.filter((item) => item.href !== "/dashboard").map(
-          (item) => (
-            <li key={item.href}>
-              <Link
-                className="bg-secondary hover:bg-accent focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm transition-colors outline-none focus-visible:ring-2"
-                href={item.href}
-              >
-                <span
-                  aria-hidden="true"
-                  className="text-muted-foreground shrink-0 [&_svg]:size-4"
-                >
-                  {item.icon}
-                </span>
-                <span className="font-medium">{item.title}</span>
-                {details[item.href] ? (
-                  <span className="text-muted-foreground text-xs">
-                    {details[item.href]}
-                  </span>
-                ) : null}
-              </Link>
-            </li>
-          ),
-        )}
-      </ul>
-    </nav>
-  );
-}
-
 export function FunnelCard({
   summary,
 }: {
@@ -55,34 +18,29 @@ export function FunnelCard({
 }) {
   const deals = summary.dealsOpen + summary.dealsWon + summary.dealsLost;
   const stages = [
-    { label: "Klik tautan konten", value: summary.totalClicks, won: false },
+    { label: "Klik tautan", value: summary.totalClicks, won: false },
     {
-      label: "Calon klien dari konten",
+      label: "Calon klien masuk",
       value: summary.attributedLeadsTotal,
       won: false,
     },
-    { label: "Transaksi tercatat", value: deals, won: false },
-    { label: "Transaksi berhasil", value: summary.dealsWon, won: true },
+    { label: "Penawaran berjalan", value: deals, won: false },
+    { label: "Penjualan berhasil", value: summary.dealsWon, won: true },
   ];
   const max = Math.max(...stages.map((stage) => stage.value));
 
   return (
     <section
       aria-labelledby="funnel-heading"
-      className="bg-background/60 border-border flex flex-col gap-5 rounded-2xl border p-5 sm:p-6"
+      className="bg-background/60 border-border flex min-w-0 flex-col gap-5 overflow-hidden rounded-2xl border p-5 sm:p-6"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2
-            className="text-base font-semibold tracking-tight"
-            id="funnel-heading"
-          >
-            Dari postingan sampai transaksi
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            Ringkasan hasil promosi Anda.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          className="text-base font-semibold tracking-tight"
+          id="funnel-heading"
+        >
+          Hasil promosi ke penjualan
+        </h2>
         <Button
           className="min-h-11 rounded-full sm:min-h-9"
           nativeButton={false}
@@ -97,13 +55,13 @@ export function FunnelCard({
       {max === 0 ? (
         <p className="text-muted-foreground text-sm">
           Belum ada klik atau calon klien dari postingan. Tautan pelacak dibuat
-          saat konten diterbitkan.
+          otomatis saat konten diterbitkan.
         </p>
       ) : (
         <ul className="space-y-3.5">
           {stages.map((stage) => (
             <li key={stage.label}>
-              <div className="flex items-baseline justify-between gap-3 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
                 <span>{stage.label}</span>
                 <span className="font-mono font-semibold">
                   {fmt(stage.value)}
@@ -132,7 +90,7 @@ export function FunnelCard({
 
       {deals > 0 ? (
         <p className="text-muted-foreground border-border border-t pt-3.5 text-xs">
-          Nilai transaksi terbuka dan menang:{" "}
+          Total nilai penawaran &amp; penjualan:{" "}
           <span className="text-foreground font-mono font-semibold">
             {formatRupiahId(summary.pipelineValue)}
           </span>
@@ -144,7 +102,7 @@ export function FunnelCard({
 
 const SERIES = [
   { key: "inbound", label: "Pesan masuk" },
-  { key: "newLeads", label: "Prospek baru" },
+  { key: "newLeads", label: "Calon klien baru" },
   { key: "published", label: "Konten terbit" },
 ] as const;
 
@@ -159,24 +117,19 @@ export function ActivityCard({ overview }: { overview: DashboardOverview }) {
   return (
     <section
       aria-labelledby="activity-heading"
-      className="bg-background/60 border-border flex flex-col gap-5 rounded-2xl border p-5 sm:p-6"
+      className="bg-background/60 border-border relative flex min-w-0 flex-col gap-5 overflow-hidden rounded-2xl border p-5 sm:p-6"
     >
-      <div className="space-y-1">
-        <h2
-          className="text-base font-semibold tracking-tight"
-          id="activity-heading"
-        >
-          Aktivitas 14 hari terakhir
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          {formatDay(days[0], SHORT_DAY)} sampai hari ini (WIB).
-        </p>
-      </div>
+      <h2
+        className="text-base font-semibold tracking-tight"
+        id="activity-heading"
+      >
+        Aktivitas 14 hari terakhir
+      </h2>
 
       {empty ? (
         <p className="text-muted-foreground text-sm">
-          Belum ada pesan masuk, prospek baru, atau konten terbit dalam 14 hari
-          terakhir.
+          Belum ada pesan masuk, calon klien baru, atau konten terbit dalam 14
+          hari terakhir.
         </p>
       ) : (
         <div className="space-y-4">
@@ -188,7 +141,7 @@ export function ActivityCard({ overview }: { overview: DashboardOverview }) {
             className="text-muted-foreground flex justify-between text-xs"
           >
             <span>{formatDay(days[0], SHORT_DAY)}</span>
-            <span>Hari ini</span>
+            <span>Hari ini (WIB)</span>
           </div>
           <table className="sr-only">
             <caption>Aktivitas per hari, 14 hari terakhir</caption>
@@ -225,15 +178,14 @@ function ActivityRow({ label, values }: { label: string; values: number[] }) {
   const last = values.length - 1;
 
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3 text-sm">
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
         <span className="font-medium">{label}</span>
         <span className="text-muted-foreground text-xs">
-          Total{" "}
           <span className="text-foreground font-mono font-semibold">
             {fmt(sum)}
           </span>
-          {peak > 0 ? `, puncak ${fmt(peak)}/hari` : ""}
+          {peak > 0 ? ` (tertinggi ${fmt(peak)}/hari)` : ""}
         </span>
       </div>
       <div
@@ -313,19 +265,19 @@ const DRAFT_STAGES = [
 
 const LEAD_BANDS = [
   {
-    label: "Hangat (75+)",
+    label: "Sangat cocok",
     min: 75,
     max: 101,
     className: "bg-emerald-600",
   },
   {
-    label: "Sedang (50 sampai 74)",
+    label: "Cukup cocok",
     min: 50,
     max: 75,
     className: "bg-amber-600",
   },
   {
-    label: "Dingin (< 50)",
+    label: "Kurang cocok",
     min: 0,
     max: 50,
     className: "bg-chart-2",
@@ -344,19 +296,14 @@ export function PipelineCard({
   return (
     <section
       aria-labelledby="pipeline-heading"
-      className="bg-background/60 border-border flex flex-col gap-5 rounded-2xl border p-5 sm:p-6"
+      className="bg-background/60 border-border flex min-w-0 flex-col gap-5 overflow-hidden rounded-2xl border p-5 sm:p-6"
     >
-      <div className="space-y-1">
-        <h2
-          className="text-base font-semibold tracking-tight"
-          id="pipeline-heading"
-        >
-          Posisi draf dan calon klien
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          Sebaran status konten dan prioritas calon klien saat ini.
-        </p>
-      </div>
+      <h2
+        className="text-base font-semibold tracking-tight"
+        id="pipeline-heading"
+      >
+        Status konten &amp; calon klien
+      </h2>
 
       <div className="space-y-2.5">
         <h3 className="text-xs font-medium text-muted-foreground">
@@ -388,7 +335,7 @@ export function PipelineCard({
 
       <div className="border-border space-y-2.5 border-t pt-4">
         <h3 className="text-xs font-medium text-muted-foreground">
-          Prioritas calon klien
+          Kecocokan calon klien
         </h3>
         {leadScores.length === 0 ? (
           <p className="text-muted-foreground text-sm">

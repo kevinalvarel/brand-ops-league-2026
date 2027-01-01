@@ -56,7 +56,7 @@ export const PRIMARY_CHANNELS = [
     label: "Email (Google)",
     oauthLabel: "Google OAuth",
     oauthProviders: ["google", "email"] as const,
-    description: "Penawaran resmi dan outreach B2B lewat akun Google",
+    description: "Penawaran resmi dan pesan perkenalan lewat akun Google",
   },
   {
     value: "whatsapp",
@@ -171,18 +171,18 @@ export const optionalHexColorSchema = z
 
 export const additionalFactItemSchema = z.object({
   category: z.enum(FACT_CATEGORY_VALUES, {
-    message: "Pilih kategori fakta yang valid.",
+    message: "Pilih kategori info yang sesuai.",
   }),
   key: z
     .string()
     .trim()
-    .min(2, "Label kunci fakta minimal 2 karakter.")
-    .max(60, "Label kunci fakta maksimal 60 karakter."),
+    .min(2, "Judul info minimal 2 karakter.")
+    .max(60, "Judul info maksimal 60 karakter."),
   value: z
     .string()
     .trim()
-    .min(3, "Isi fakta minimal 3 karakter.")
-    .max(500, "Isi fakta maksimal 500 karakter."),
+    .min(3, "Penjelasan minimal 3 karakter.")
+    .max(500, "Penjelasan maksimal 500 karakter."),
 });
 
 export const onboardingStep1Schema = z.object({
@@ -213,8 +213,8 @@ export const onboardingStep2Schema = z.object({
   targetAudience: z
     .string()
     .trim()
-    .min(5, "Target klien ideal minimal 5 karakter.")
-    .max(400, "Target klien ideal maksimal 400 karakter."),
+    .min(5, "Target pembeli utama minimal 5 karakter.")
+    .max(400, "Target pembeli utama maksimal 400 karakter."),
   primaryProduct: z
     .string()
     .trim()
@@ -230,7 +230,7 @@ export const onboardingStep2Schema = z.object({
     .max(300, "Jam operasional maksimal 300 karakter."),
   additionalFacts: z
     .array(additionalFactItemSchema)
-    .max(5, "Maksimal 5 fakta tambahan saat onboarding."),
+    .max(5, "Maksimal 5 info tambahan saat penyiapan awal."),
 });
 
 export const onboardingStep3Schema = z.object({
@@ -239,8 +239,8 @@ export const onboardingStep3Schema = z.object({
     .trim()
     .min(5, "Gaya bahasa komunikasi minimal 5 karakter.")
     .max(300, "Gaya bahasa maksimal 300 karakter."),
-  primaryColor: optionalHexColorSchema,
   accentColor: optionalHexColorSchema,
+  primaryColor: optionalHexColorSchema,
   primaryChannels: z
     .array(z.enum(PRIMARY_CHANNEL_VALUES))
     .min(1, "Pilih minimal satu kanal komunikasi utama."),
@@ -323,7 +323,7 @@ export const SYNTHETIC_ONBOARDING_PRESET: OnboardingInput = {
   companySize: "11-50",
   websiteUrl: "https://contoh.nusalogistik.invalid",
   location: "Bekasi, Jawa Barat",
-  bio: "Layanan distribusi kargo dan pergudangan B2B antar-kota untuk distributor FMCG dan manufaktur ringan di Indonesia. (Data sintetis demo)",
+  bio: "Layanan distribusi kargo dan pergudangan B2B antar-kota untuk distributor FMCG dan manufaktur ringan di Indonesia. (Data contoh)",
   targetAudience:
     "Distributor FMCG dan manufaktur ringan skala menengah di koridor Jakarta, Bandung, Semarang, dan Surabaya.",
   primaryProduct:

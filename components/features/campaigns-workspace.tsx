@@ -36,6 +36,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -280,8 +287,11 @@ export function CampaignsWorkspace({
     );
   }
 
-  const selectClassName =
-    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-9 md:text-sm";
+  const durationItems = [
+    { value: "7", label: "7 hari (1 minggu)" },
+    { value: "14", label: "14 hari (2 minggu)" },
+    { value: "30", label: "30 hari (1 bulan)" },
+  ];
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
@@ -395,15 +405,32 @@ export function CampaignsWorkspace({
 
                   <div className="space-y-1.5">
                     <Label htmlFor="camp-duration">Durasi kampanye</Label>
-                    <select
-                      className={selectClassName}
-                      id="camp-duration"
-                      {...briefForm.register("durationDays")}
-                    >
-                      <option value="7">7 hari (1 minggu)</option>
-                      <option value="14">14 hari (2 minggu)</option>
-                      <option value="30">30 hari (1 bulan)</option>
-                    </select>
+                    <Controller
+                      control={briefForm.control}
+                      name="durationDays"
+                      render={({ field }) => (
+                        <Select
+                          items={durationItems}
+                          onValueChange={(value) => {
+                            if (value !== null) {
+                              field.onChange(value);
+                            }
+                          }}
+                          value={field.value}
+                        >
+                          <SelectTrigger id="camp-duration" size="sm">
+                            <SelectValue placeholder="Pilih durasi" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {durationItems.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
                   </div>
                 </div>
 

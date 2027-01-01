@@ -22,6 +22,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -204,8 +211,14 @@ export function ApprovalsWorkspace({
     );
   }
 
-  const selectClassName =
-    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-9 md:text-sm";
+  const approvalTypeItems = [
+    { value: "all", label: "Semua jenis aksi" },
+    { value: "publish_post", label: "Publikasi Konten" },
+    { value: "review_outdated_claims", label: "Klaim Kedaluwarsa" },
+    { value: "send_message", label: "Balasan Inbox" },
+    { value: "send_outreach", label: "Outreach Prospek" },
+    { value: "plan_campaign", label: "Rencana Kampanye" },
+  ];
 
   const blockedByClaimLock =
     activeItem?.actionType === "publish_post" &&
@@ -282,19 +295,26 @@ export function ApprovalsWorkspace({
           <Label className="sr-only" htmlFor="approvals-type-filter">
             Filter jenis aksi
           </Label>
-          <select
-            className={selectClassName}
-            id="approvals-type-filter"
-            onChange={(event) => setTypeFilter(event.target.value)}
+          <Select
+            items={approvalTypeItems}
+            onValueChange={(value) => {
+              if (value !== null) {
+                setTypeFilter(value);
+              }
+            }}
             value={typeFilter}
           >
-            <option value="all">Semua jenis aksi</option>
-            <option value="publish_post">Publikasi Konten</option>
-            <option value="review_outdated_claims">Klaim Kedaluwarsa</option>
-            <option value="send_message">Balasan Inbox</option>
-            <option value="send_outreach">Outreach Prospek</option>
-            <option value="plan_campaign">Rencana Kampanye</option>
-          </select>
+            <SelectTrigger id="approvals-type-filter" size="sm">
+              <SelectValue placeholder="Semua jenis aksi" />
+            </SelectTrigger>
+            <SelectContent>
+              {approvalTypeItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 

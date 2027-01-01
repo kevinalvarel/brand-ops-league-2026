@@ -12,7 +12,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 
 import {
   AlertDialog,
@@ -35,6 +35,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { BrandFactRecord } from "@/lib/brand-hub/consistency";
 import {
@@ -270,8 +277,17 @@ export function BrandHubFactsView({
     }
   }
 
-  const selectClassName =
-    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-10 md:text-sm";
+  const categoryFilterItems = [
+    { value: "all", label: `Semua kategori (${facts.length})` },
+    ...FACT_CATEGORIES.map((category) => ({
+      value: category.value,
+      label: category.label,
+    })),
+  ];
+  const factCategoryItems = FACT_CATEGORIES.map((category) => ({
+    value: category.value,
+    label: category.label,
+  }));
 
   return (
     <div className="space-y-6">
@@ -342,19 +358,26 @@ export function BrandHubFactsView({
               <Label className="sr-only" htmlFor="facts-category-filter">
                 Filter kategori fakta
               </Label>
-              <select
-                className={selectClassName}
-                id="facts-category-filter"
-                onChange={(event) => setCategoryFilter(event.target.value)}
+              <Select
+                items={categoryFilterItems}
+                onValueChange={(value) => {
+                  if (value !== null) {
+                    setCategoryFilter(value);
+                  }
+                }}
                 value={categoryFilter}
               >
-                <option value="all">Semua kategori ({facts.length})</option>
-                {FACT_CATEGORIES.map((category) => (
-                  <option key={category.value} value={category.value}>
-                    {category.label}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="facts-category-filter">
+                  <SelectValue placeholder="Semua kategori" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categoryFilterItems.map((category) => (
+                    <SelectItem key={category.value} value={category.value}>
+                      {category.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </search>
 
@@ -411,17 +434,35 @@ export function BrandHubFactsView({
                               <Label htmlFor={`edit-cat-${fact.id}`}>
                                 Kategori
                               </Label>
-                              <select
-                                className={selectClassName}
-                                id={`edit-cat-${fact.id}`}
-                                {...editForm.register("category")}
-                              >
-                                {FACT_CATEGORIES.map((cat) => (
-                                  <option key={cat.value} value={cat.value}>
-                                    {cat.label}
-                                  </option>
-                                ))}
-                              </select>
+                              <Controller
+                                control={editForm.control}
+                                name="category"
+                                render={({ field }) => (
+                                  <Select
+                                    items={factCategoryItems}
+                                    onValueChange={(value) => {
+                                      if (value !== null) {
+                                        field.onChange(value);
+                                      }
+                                    }}
+                                    value={field.value}
+                                  >
+                                    <SelectTrigger id={`edit-cat-${fact.id}`}>
+                                      <SelectValue placeholder="Pilih kategori" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {FACT_CATEGORIES.map((cat) => (
+                                        <SelectItem
+                                          key={cat.value}
+                                          value={cat.value}
+                                        >
+                                          {cat.label}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                )}
+                              />
                             </div>
                             <div className="space-y-1.5">
                               <Label htmlFor={`edit-key-${fact.id}`}>
@@ -606,17 +647,35 @@ export function BrandHubFactsView({
             >
               <div className="space-y-1.5">
                 <Label htmlFor="new-fact-category">Kategori</Label>
-                <select
-                  className={selectClassName}
-                  id="new-fact-category"
-                  {...createForm.register("category")}
-                >
-                  {FACT_CATEGORIES.map((category) => (
-                    <option key={category.value} value={category.value}>
-                      {category.label}
-                    </option>
-                  ))}
-                </select>
+                <Controller
+                  control={createForm.control}
+                  name="category"
+                  render={({ field }) => (
+                    <Select
+                      items={factCategoryItems}
+                      onValueChange={(value) => {
+                        if (value !== null) {
+                          field.onChange(value);
+                        }
+                      }}
+                      value={field.value}
+                    >
+                      <SelectTrigger id="new-fact-category">
+                        <SelectValue placeholder="Pilih kategori" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {FACT_CATEGORIES.map((category) => (
+                          <SelectItem
+                            key={category.value}
+                            value={category.value}
+                          >
+                            {category.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
 
               <div className="space-y-1.5">

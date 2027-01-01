@@ -13,7 +13,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 
 import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
 import { DraftReviewPanel } from "@/components/features/draft-review-panel";
@@ -46,6 +46,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -707,8 +714,22 @@ export function StudioWorkspace({
     );
   }
 
-  const selectClassName =
-    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-9 md:text-sm";
+  const contentChannelItems = CONTENT_CHANNELS.map((ch) => ({
+    value: ch.value,
+    label: ch.label,
+  }));
+  const channelFilterItems = [
+    { value: "all", label: "Semua kanal" },
+    ...contentChannelItems,
+  ];
+  const statusFilterItems = [
+    { value: "all", label: "Semua status" },
+    { value: "on_hold", label: "Ditahan (on_hold)" },
+    { value: "draft", label: "Draf" },
+    { value: "ready", label: "Siap" },
+    { value: "scheduled", label: "Terjadwal" },
+    { value: "published", label: "Terbit" },
+  ];
 
   const highlightedSegments = activeDraft
     ? highlightCaptionSegments(
@@ -795,17 +816,32 @@ export function StudioWorkspace({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="new-draft-channel">Kanal publikasi</Label>
-                  <select
-                    className={selectClassName}
-                    id="new-draft-channel"
-                    {...createForm.register("channel")}
-                  >
-                    {CONTENT_CHANNELS.map((ch) => (
-                      <option key={ch.value} value={ch.value}>
-                        {ch.label}
-                      </option>
-                    ))}
-                  </select>
+                  <Controller
+                    control={createForm.control}
+                    name="channel"
+                    render={({ field }) => (
+                      <Select
+                        items={contentChannelItems}
+                        onValueChange={(value) => {
+                          if (value !== null) {
+                            field.onChange(value);
+                          }
+                        }}
+                        value={field.value}
+                      >
+                        <SelectTrigger id="new-draft-channel" size="sm">
+                          <SelectValue placeholder="Pilih kanal" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {CONTENT_CHANNELS.map((ch) => (
+                            <SelectItem key={ch.value} value={ch.value}>
+                              {ch.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
                 </div>
 
                 <div className="space-y-1.5">
@@ -885,38 +921,52 @@ export function StudioWorkspace({
               <Label className="sr-only" htmlFor="studio-channel-filter">
                 Filter kanal
               </Label>
-              <select
-                className={selectClassName}
-                id="studio-channel-filter"
-                onChange={(event) => setChannelFilter(event.target.value)}
+              <Select
+                items={channelFilterItems}
+                onValueChange={(value) => {
+                  if (value !== null) {
+                    setChannelFilter(value);
+                  }
+                }}
                 value={channelFilter}
               >
-                <option value="all">Semua kanal</option>
-                {CONTENT_CHANNELS.map((ch) => (
-                  <option key={ch.value} value={ch.value}>
-                    {ch.label}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="studio-channel-filter" size="sm">
+                  <SelectValue placeholder="Semua kanal" />
+                </SelectTrigger>
+                <SelectContent>
+                  {channelFilterItems.map((ch) => (
+                    <SelectItem key={ch.value} value={ch.value}>
+                      {ch.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="sm:w-52">
               <Label className="sr-only" htmlFor="studio-status-filter">
                 Filter status draf
               </Label>
-              <select
-                className={selectClassName}
-                id="studio-status-filter"
-                onChange={(event) => setStatusFilter(event.target.value)}
+              <Select
+                items={statusFilterItems}
+                onValueChange={(value) => {
+                  if (value !== null) {
+                    setStatusFilter(value);
+                  }
+                }}
                 value={statusFilter}
               >
-                <option value="all">Semua status</option>
-                <option value="on_hold">Ditahan (on_hold)</option>
-                <option value="draft">Draf</option>
-                <option value="ready">Siap</option>
-                <option value="scheduled">Terjadwal</option>
-                <option value="published">Terbit</option>
-              </select>
+                <SelectTrigger id="studio-status-filter" size="sm">
+                  <SelectValue placeholder="Semua status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {statusFilterItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -1153,22 +1203,26 @@ export function StudioWorkspace({
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="editor-channel">Kanal</Label>
-                      <select
-                        className={selectClassName}
-                        id="editor-channel"
-                        onChange={(event) =>
-                          setEditorChannel(
-                            event.target.value as ContentChannelValue,
-                          )
-                        }
+                      <Select
+                        items={contentChannelItems}
+                        onValueChange={(value) => {
+                          if (value !== null) {
+                            setEditorChannel(value as ContentChannelValue);
+                          }
+                        }}
                         value={editorChannel}
                       >
-                        {CONTENT_CHANNELS.map((ch) => (
-                          <option key={ch.value} value={ch.value}>
-                            {ch.label}
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger id="editor-channel" size="sm">
+                          <SelectValue placeholder="Pilih kanal" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {CONTENT_CHANNELS.map((ch) => (
+                            <SelectItem key={ch.value} value={ch.value}>
+                              {ch.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
 
                     <div className="space-y-1.5">

@@ -46,6 +46,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import {
   Table,
@@ -501,8 +508,15 @@ export function LeadsWorkspace({
     );
   }
 
-  const selectClassName =
-    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-9 md:text-sm";
+  const scoreFilterItems = [
+    { value: "0", label: `Semua skor (${leads.length})` },
+    { value: "75", label: "Prioritas tinggi (>= 75)" },
+    { value: "50", label: "Skor menengah ke atas (>= 50)" },
+  ];
+  const outreachChannelItems = [
+    { value: "email", label: "Email Bisnis" },
+    { value: "whatsapp", label: "WhatsApp Business" },
+  ];
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
@@ -726,16 +740,26 @@ export function LeadsWorkspace({
               <Label className="sr-only" htmlFor="leads-score-filter">
                 Filter skor minimum
               </Label>
-              <select
-                className={selectClassName}
-                id="leads-score-filter"
-                onChange={(event) => setMinScoreFilter(event.target.value)}
+              <Select
+                items={scoreFilterItems}
+                onValueChange={(value) => {
+                  if (value !== null) {
+                    setMinScoreFilter(value);
+                  }
+                }}
                 value={minScoreFilter}
               >
-                <option value="0">Semua skor ({leads.length})</option>
-                <option value="75">Prioritas tinggi (&gt;= 75)</option>
-                <option value="50">Skor menengah ke atas (&gt;= 50)</option>
-              </select>
+                <SelectTrigger id="leads-score-filter" size="sm">
+                  <SelectValue placeholder="Semua skor" />
+                </SelectTrigger>
+                <SelectContent>
+                  {scoreFilterItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </search>
 
@@ -1026,23 +1050,31 @@ export function LeadsWorkspace({
                             <Label htmlFor="outreach-channel">
                               Pilih kanal outreach
                             </Label>
-                            <select
-                              className={selectClassName}
-                              id="outreach-channel"
-                              onChange={(event) =>
-                                setOutreachChannel(
-                                  event.target.value === "whatsapp"
-                                    ? "whatsapp"
-                                    : "email",
-                                )
-                              }
+                            <Select
+                              items={outreachChannelItems}
+                              onValueChange={(value) => {
+                                if (value !== null) {
+                                  setOutreachChannel(
+                                    value === "whatsapp" ? "whatsapp" : "email",
+                                  );
+                                }
+                              }}
                               value={outreachChannel}
                             >
-                              <option value="email">Email Bisnis</option>
-                              <option value="whatsapp">
-                                WhatsApp Business
-                              </option>
-                            </select>
+                              <SelectTrigger id="outreach-channel" size="sm">
+                                <SelectValue placeholder="Pilih kanal" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {outreachChannelItems.map((item) => (
+                                  <SelectItem
+                                    key={item.value}
+                                    value={item.value}
+                                  >
+                                    {item.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </div>
 
                           <Button

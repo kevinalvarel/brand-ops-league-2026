@@ -94,7 +94,7 @@ export function AppShell({
   return (
     <ThemeProvider>
       <SidebarProvider
-        className="brandops-shell no-scrollbar h-svh gap-3 overflow-hidden md:gap-4"
+        className="brandops-shell brandops-workspace-frame no-scrollbar h-full max-h-full max-w-full gap-3 overflow-hidden md:gap-4"
         style={
           {
             "--sidebar-width": "16.5rem",
@@ -134,9 +134,9 @@ export function AppShell({
                 icon={Alert02Icon}
               />
               <span>
-                Tombol Krisis aktif untuk {activeBrand.name}. Seluruh jadwal
-                unggah, outreach, dan balasan otomatis ditahan hingga diaktifkan
-                kembali.
+                Jeda Darurat aktif untuk {activeBrand.name}. Semua jadwal
+                terbit, pesan perkenalan, dan balasan otomatis sedang ditahan
+                sampai Anda aktifkan kembali.
               </span>
             </div>
           ) : null}

@@ -66,9 +66,9 @@ const QUICK_SEARCH_ENTRIES: QuickSearchEntry[] = [
   },
   {
     label: "Data & Harga Resmi Bisnis",
-    description: "Kelola daftar harga dan info di Pusat Data",
+    description: "Kelola daftar harga dan info di Data Bisnis",
     href: "/brand-hub/facts",
-    keywords: "data harga faq pusat data brand hub",
+    keywords: "data harga faq pusat data bisnis brand hub",
   },
   {
     label: "Cari Kontak Calon Klien",
@@ -208,7 +208,7 @@ export function WorkspaceTopbar({
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        if (window.matchMedia("(max-width: 767px)").matches) {
+        if (window.matchMedia("(max-width: 1023px)").matches) {
           setIsMobileSearchOpen(true);
           requestAnimationFrame(() => mobileSearchInputRef.current?.focus());
           return;
@@ -236,9 +236,9 @@ export function WorkspaceTopbar({
   }, []);
 
   return (
-    <header className="bg-card border-border relative flex h-16 items-center justify-between gap-2 border px-3 md:rounded-t-2xl md:px-6">
+    <header className="bg-card border-border relative flex h-16 w-full min-w-0 items-center justify-between gap-2 border px-3 md:rounded-t-2xl md:px-6">
       {isMobileSearchOpen ? (
-        <div className="relative flex w-full items-center gap-2 md:hidden">
+        <div className="relative flex w-full items-center gap-2 lg:hidden">
           <InputGroup className="bg-secondary h-11 flex-1 border-none px-2.5">
             <InputGroupAddon className="pl-0">
               <HugeiconsIcon
@@ -248,14 +248,14 @@ export function WorkspaceTopbar({
               />
             </InputGroupAddon>
             <InputGroupInput
-              aria-label="Cari modul atau aksi BrandOps"
+              aria-label="Cari menu atau fitur BrandOps"
               className="h-full p-0 px-1.5!"
               onChange={(event) => {
                 setSearchQuery(event.target.value);
                 setActiveIndex(0);
               }}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Cari modul atau aksi..."
+              placeholder="Cari menu atau fitur..."
               ref={mobileSearchInputRef}
               value={searchQuery}
             />
@@ -281,7 +281,7 @@ export function WorkspaceTopbar({
           <div className="bg-popover border-border absolute inset-x-0 top-13 z-50 rounded-xl border p-1.5 shadow-md">
             {filteredResults.length === 0 ? (
               <p className="text-muted-foreground px-3 py-2.5 text-xs">
-                Tidak ada modul yang cocok dengan &ldquo;{searchQuery}&rdquo;.
+                Tidak ada menu yang cocok dengan &ldquo;{searchQuery}&rdquo;.
               </p>
             ) : (
               <ul role="listbox">
@@ -310,13 +310,13 @@ export function WorkspaceTopbar({
         </div>
       ) : (
         <>
-          <div className="flex min-w-0 items-center gap-2.5 md:gap-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 md:gap-3 lg:gap-4">
             <SidebarTrigger
               aria-label="Buka menu navigasi"
               className="size-11 shrink-0 rounded-xl md:hidden [&_svg]:size-5"
             />
 
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 shrink items-center gap-2">
               {currentNav ? (
                 <span
                   aria-hidden="true"
@@ -330,8 +330,11 @@ export function WorkspaceTopbar({
               </h1>
             </div>
 
-            <div className="relative hidden md:block" ref={searchContainerRef}>
-              <InputGroup className="bg-secondary h-9 w-64 border-none px-2.5 lg:w-72">
+            <div
+              className="relative hidden min-w-0 flex-1 lg:block lg:max-w-56 xl:max-w-72"
+              ref={searchContainerRef}
+            >
+              <InputGroup className="bg-secondary h-9 w-full border-none px-2.5">
                 <InputGroupAddon className="pl-0">
                   <HugeiconsIcon
                     aria-hidden="true"
@@ -341,8 +344,8 @@ export function WorkspaceTopbar({
                 </InputGroupAddon>
                 <InputGroupInput
                   aria-expanded={searchOpen}
-                  aria-label="Cari modul atau aksi BrandOps"
-                  className="h-full p-0 px-1.5! text-sm"
+                  aria-label="Cari menu atau fitur BrandOps"
+                  className="h-full min-w-0 p-0 px-1.5! text-sm"
                   onChange={(event) => {
                     setSearchQuery(event.target.value);
                     setSearchOpen(true);
@@ -350,14 +353,14 @@ export function WorkspaceTopbar({
                   }}
                   onFocus={() => setSearchOpen(true)}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder="Cari modul atau aksi..."
+                  placeholder="Cari menu atau fitur..."
                   ref={searchInputRef}
                   value={searchQuery}
                 />
                 {searchQuery === "" ? (
                   <InputGroupAddon
                     align="inline-end"
-                    className="text-input-addon-foreground pr-0"
+                    className="text-input-addon-foreground hidden pr-0 xl:flex"
                   >
                     <kbd className="bg-card border-border rounded border px-1.5 py-0.5 font-mono text-[10px]">
                       Ctrl K
@@ -370,7 +373,7 @@ export function WorkspaceTopbar({
                 <div className="bg-popover border-border absolute top-11 left-0 z-50 w-80 rounded-xl border p-1.5 shadow-md">
                   {filteredResults.length === 0 ? (
                     <p className="text-muted-foreground px-3 py-2.5 text-xs">
-                      Tidak ada modul yang cocok dengan &ldquo;{searchQuery}
+                      Tidak ada menu yang cocok dengan &ldquo;{searchQuery}
                       &rdquo;.
                     </p>
                   ) : (
@@ -412,8 +415,8 @@ export function WorkspaceTopbar({
             ) : null}
 
             <Button
-              aria-label="Cari modul atau aksi"
-              className="size-11 rounded-full md:hidden"
+              aria-label="Cari menu atau fitur"
+              className="size-11 rounded-full lg:hidden md:size-9"
               onClick={() => {
                 setIsMobileSearchOpen(true);
                 requestAnimationFrame(() =>
@@ -456,7 +459,10 @@ export function WorkspaceTopbar({
                   </span>
                 ) : null}
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-76">
+              <DropdownMenuContent
+                align="end"
+                className="w-[min(19rem,calc(100vw-2rem))]"
+              >
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>Tindakan Menunggu</DropdownMenuLabel>
                   <DropdownMenuSeparator />

@@ -1,10 +1,3 @@
-import {
-  ArrowUpRight01Icon,
-  InboxIcon,
-  Megaphone01Icon,
-  TaskDone01Icon,
-} from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { asc, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -31,8 +24,6 @@ import {
   approvalRequests,
   brandFacts,
   contentDrafts,
-  conversations,
-  executionTraces,
   leads,
 } from "@/db/schema";
 import { getAnalyticsData } from "@/lib/analytics/queries";
@@ -41,39 +32,35 @@ import { getDailyBrief } from "@/lib/dashboard/daily-brief";
 import { getDashboardOverview } from "@/lib/dashboard/overview";
 import { formatDay } from "@/lib/dashboard/series";
 import {
-  formatActivityToolLabel,
   formatDraftStatus,
   formatFactCategoryLabel,
   formatFactKeyLabel,
   formatInfoCheckStatus,
 } from "@/lib/ui-labels";
 import {
+  getChannelLabel,
   getCompanySizeLabel,
   getIndustryLabel,
 } from "@/lib/validations/onboarding";
-
-function formatShortTimeWib(date: Date): string {
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Jakarta",
-  }).format(date);
-}
 
 function DashboardSkeleton() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-7 md:py-8">
       <Skeleton className="h-20 w-full rounded-2xl" />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Skeleton className="h-36 rounded-2xl" />
-        <Skeleton className="h-36 rounded-2xl" />
-        <Skeleton className="h-36 rounded-2xl" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Skeleton className="h-72 rounded-2xl lg:col-span-7" />
         <Skeleton className="h-72 rounded-2xl lg:col-span-5" />
+      </div>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <Skeleton className="h-56 rounded-2xl" />
+        <Skeleton className="h-56 rounded-2xl" />
+        <Skeleton className="h-56 rounded-2xl md:col-span-2 lg:col-span-1" />
       </div>
     </div>
   );
@@ -126,9 +113,7 @@ async function DashboardContent() {
     facts,
     drafts,
     leadRows,
-    conversationRows,
     pendingApprovals,
-    traces,
     brief,
     analytics,
     overview,
@@ -139,7 +124,6 @@ async function DashboardContent() {
         category: brandFacts.category,
         key: brandFacts.key,
         value: brandFacts.value,
-        version: brandFacts.version,
       })
       .from(brandFacts)
       .where(eq(brandFacts.brandId, activeBrand.id))
@@ -165,27 +149,12 @@ async function DashboardContent() {
       .where(eq(leads.brandId, activeBrand.id))
       .orderBy(desc(leads.score)),
     db
-      .select({ id: conversations.id })
-      .from(conversations)
-      .where(eq(conversations.brandId, activeBrand.id)),
-    db
       .select({
         id: approvalRequests.id,
-        actionType: approvalRequests.actionType,
         status: approvalRequests.status,
       })
       .from(approvalRequests)
       .where(eq(approvalRequests.brandId, activeBrand.id)),
-    db
-      .select({
-        id: executionTraces.id,
-        toolName: executionTraces.toolName,
-        createdAt: executionTraces.createdAt,
-      })
-      .from(executionTraces)
-      .where(eq(executionTraces.brandId, activeBrand.id))
-      .orderBy(desc(executionTraces.createdAt))
-      .limit(5),
     getDailyBrief({
       brandId: activeBrand.id,
       isGuest: session.isGuest,
@@ -199,38 +168,37 @@ async function DashboardContent() {
     (item) => item.status === "pending",
   ).length;
   const heldDraftCount = drafts.filter((d) => d.status === "on_hold").length;
-  const warmLeadCount = leadRows.filter((l) => l.score >= 75).length;
 
-  const priorityActions = [
+  const summaryMetrics = [
     {
-      title: "Persetujuan & Cek Info",
-      description:
-        waitingApprovalCount > 0 || heldDraftCount > 0
-          ? `${waitingApprovalCount} menunggu izin, ${heldDraftCount} draf ditahan`
-          : "Semua info konten dan persetujuan sudah beres",
-      metric: `${waitingApprovalCount} antrean`,
-      href: heldDraftCount > 0 ? "/studio/claims" : "/approvals",
-      icon: TaskDone01Icon,
+      label: "Perlu Persetujuan",
+      value: waitingApprovalCount,
+      href: "/approvals",
+      alert: waitingApprovalCount > 0 ? "Menunggu izin" : null,
     },
     {
-      title: "Kampanye & Studio Konten",
-      description: `${overview.activeCampaigns} promosi aktif dan ${drafts.length} draf konten siap kelola`,
-      metric: `${drafts.length} draf`,
-      href: "/campaigns/brief",
-      icon: Megaphone01Icon,
+      label: "Draf Konten",
+      value: drafts.length,
+      href: heldDraftCount > 0 ? "/studio/claims" : "/studio",
+      alert: heldDraftCount > 0 ? `${heldDraftCount} ditahan` : null,
     },
     {
-      title: "Kotak Masuk & Prospek",
-      description: `${conversationRows.length} percakapan aktif dan ${warmLeadCount} calon klien hangat siap dihubungi`,
-      metric: `${leadRows.length} prospek`,
+      label: "Pesan Belum Dibalas",
+      value: brief.unanswered,
       href: "/inbox",
-      icon: InboxIcon,
+      alert: null,
+    },
+    {
+      label: "Calon Klien",
+      value: leadRows.length,
+      href: "/leads",
+      alert: null,
     },
   ] as const;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8 px-4 py-6 md:px-7 md:py-8">
-      {/* Brand command header */}
+    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 md:px-7 md:py-8">
+      {/* Zona 1: Header bisnis */}
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-1.5">
           <p className="text-muted-foreground text-xs font-medium">
@@ -244,20 +212,24 @@ async function DashboardContent() {
             </time>
           </p>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-2xl font-semibold tracking-tight">
+            <h2 className="break-words text-2xl font-semibold tracking-tight">
               {activeBrand.name}
             </h2>
             <Badge
-              variant={activeBrand.automationPaused ? "destructive" : "secondary"}
+              variant={
+                activeBrand.automationPaused ? "destructive" : "secondary"
+              }
             >
               {activeBrand.automationPaused
-                ? "Otomatisasi Ditahan"
-                : "Otomatisasi Aktif"}
+                ? "Otomatis Dijeda"
+                : "Otomatis Jalan"}
             </Badge>
           </div>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground break-words text-sm">
             {[
-              activeBrand.industry ? getIndustryLabel(activeBrand.industry) : null,
+              activeBrand.industry
+                ? getIndustryLabel(activeBrand.industry)
+                : null,
               activeBrand.companySize
                 ? `Tim ${getCompanySizeLabel(activeBrand.companySize)}`
                 : null,
@@ -268,14 +240,14 @@ async function DashboardContent() {
           </p>
         </div>
 
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
           <Button
             className="min-h-11 rounded-full px-5 sm:min-h-9"
             nativeButton={false}
             render={<Link href="/campaigns/brief" />}
             size="sm"
           >
-            Buat Kampanye
+            Buat Promosi
           </Button>
           <Button
             className="min-h-11 rounded-full px-4 sm:min-h-9"
@@ -284,61 +256,46 @@ async function DashboardContent() {
             size="sm"
             variant="secondary"
           >
-            Kelola Data Bisnis
+            Atur Data Bisnis
           </Button>
         </div>
       </section>
 
-      {/* Watermelon-style 3 priority action cards */}
+      {/* Zona 1b: 4 ringkasan angka cepat */}
       <section
-        aria-label="Alur utama ruang kerja"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        aria-label="Ringkasan angka utama"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
       >
-        {priorityActions.map((action) => (
+        {summaryMetrics.map((metric) => (
           <Link
-            className="bg-background/70 border-border hover:bg-secondary focus-visible:ring-ring group flex flex-col justify-between gap-6 rounded-2xl border p-5 transition-colors outline-none focus-visible:ring-2"
-            href={action.href}
-            key={action.title}
+            className="bg-background/70 border-border hover:bg-secondary focus-visible:ring-ring flex min-h-24 min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-2xl border p-4 transition-colors outline-none focus-visible:ring-2 sm:p-5"
+            href={metric.href}
+            key={metric.label}
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="bg-secondary group-hover:bg-card border-border flex size-11 items-center justify-center rounded-xl border transition-colors">
-                <HugeiconsIcon
-                  aria-hidden="true"
-                  className="text-foreground size-5"
-                  icon={action.icon}
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="bg-secondary group-hover:bg-card rounded-lg px-2.5 py-1 font-mono text-xs font-semibold transition-colors">
-                  {action.metric}
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span className="text-muted-foreground min-w-0 text-xs font-medium">
+                {metric.label}
+              </span>
+              {metric.alert ? (
+                <span className="bg-secondary text-foreground shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium">
+                  {metric.alert}
                 </span>
-                <HugeiconsIcon
-                  aria-hidden="true"
-                  className="text-muted-foreground size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                  icon={ArrowUpRight01Icon}
-                />
-              </div>
+              ) : null}
             </div>
-
-            <div className="space-y-1">
-              <p className="text-foreground font-semibold tracking-tight">
-                {action.title}
-              </p>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                {action.description}
-              </p>
-            </div>
+            <p className="font-mono text-2xl font-semibold tracking-tight sm:text-3xl">
+              {metric.value}
+            </p>
           </Link>
         ))}
       </section>
 
-      {/* Asymmetric operational split */}
+      {/* Zona 2: Grid operasional asimetris 7 : 5 */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="flex flex-col gap-6 lg:col-span-7">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-7">
           <DailyBriefCard brief={brief} isGuest={session.isGuest} />
           <FunnelCard summary={analytics.summary} />
         </div>
-        <div className="flex flex-col gap-6 lg:col-span-5">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">
           <ActivityCard overview={overview} />
           <PipelineCard
             draftStatuses={drafts.map((draft) => draft.status)}
@@ -347,160 +304,129 @@ async function DashboardContent() {
         </div>
       </section>
 
-      {/* Bottom split: Brand Hub facts & recent workspace activity */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="bg-background/60 border-border flex flex-col gap-5 rounded-2xl border p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <h2 className="text-base font-semibold tracking-tight">
-                Data Resmi Bisnis ({facts.length})
-              </h2>
-              <p className="text-muted-foreground text-sm">
-                Acuan harga, layanan, dan jadwal untuk konten serta balasan.
-              </p>
-            </div>
-            <Button
-              className="min-h-11 rounded-full sm:min-h-9"
-              nativeButton={false}
-              render={<Link href="/brand-hub/facts" />}
-              size="sm"
-              variant="secondary"
+      {/* Zona 3: Pratinjau kerja cepat (3 kolom seimbang) */}
+      <section
+        aria-label="Pratinjau kerja cepat"
+        className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+      >
+        <div className="bg-background/60 border-border flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold tracking-tight">
+              Draf konten terbaru
+            </h2>
+            <Link
+              className="text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-4 sm:min-h-0"
+              href="/studio"
             >
-              Ubah Data
-            </Button>
+              Buka Studio
+            </Link>
+          </div>
+
+          {drafts.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              Belum ada draf konten untuk bisnis ini.
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {drafts.slice(0, 3).map((draft) => (
+                <li
+                  className="bg-secondary flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-xl p-3"
+                  key={draft.id}
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="outline">
+                      {getChannelLabel(draft.channel)}
+                    </Badge>
+                    <Badge variant="secondary">
+                      {formatInfoCheckStatus(draft.claimStatus)}
+                    </Badge>
+                    <span className="text-muted-foreground ml-auto text-[11px] font-medium">
+                      {formatDraftStatus(draft.status)}
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground line-clamp-2 break-words text-xs leading-relaxed">
+                    {draft.caption}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="bg-background/60 border-border flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold tracking-tight">
+              Calon klien paling cocok
+            </h2>
+            <Link
+              className="text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-4 sm:min-h-0"
+              href="/leads"
+            >
+              Cari Prospek
+            </Link>
+          </div>
+
+          {leadRows.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              Belum ada daftar calon klien untuk bisnis ini.
+            </p>
+          ) : (
+            <ul className="divide-border divide-y">
+              {leadRows.slice(0, 4).map((lead) => (
+                <li
+                  className="flex min-w-0 items-center justify-between gap-3 py-2.5 text-sm first:pt-0 last:pb-0"
+                  key={lead.id}
+                >
+                  <span className="min-w-0 truncate font-medium">
+                    {lead.companyName}
+                  </span>
+                  <span className="bg-secondary shrink-0 rounded-md px-2 py-0.5 text-xs font-medium">
+                    {lead.score}% cocok
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="bg-background/60 border-border flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border p-5 sm:p-6 md:col-span-2 lg:col-span-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold tracking-tight">
+              Data resmi bisnis
+            </h2>
+            <Link
+              className="text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-4 sm:min-h-0"
+              href="/brand-hub/facts"
+            >
+              {facts.length > 0
+                ? `Lihat semua (${facts.length})`
+                : "Tambah Data"}
+            </Link>
           </div>
 
           {facts.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              Belum ada data tercatat. Tambahkan layanan, harga, dan info umum
-              di Pusat Data.
+              Belum ada data tercatat. Tambahkan layanan, harga, dan jadwal di
+              Pusat Data.
             </p>
           ) : (
             <dl className="divide-border divide-y">
-              {facts.map((fact) => (
+              {facts.slice(0, 4).map((fact) => (
                 <div
-                  className="space-y-1 py-3 first:pt-0 last:pb-0"
+                  className="min-w-0 space-y-0.5 py-2.5 first:pt-0 last:pb-0"
                   key={fact.id}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground text-xs font-medium">
-                      {formatFactCategoryLabel(fact.category)} ·{" "}
-                      {formatFactKeyLabel(fact.key)}
-                    </dt>
-                    <span className="bg-secondary rounded-md px-1.5 py-0.5 text-[11px] font-medium">
-                      Versi {fact.version}
-                    </span>
-                  </div>
-                  <dd className="text-sm leading-snug">{fact.value}</dd>
+                  <dt className="text-muted-foreground break-words text-xs font-medium">
+                    {formatFactCategoryLabel(fact.category)} ·{" "}
+                    {formatFactKeyLabel(fact.key)}
+                  </dt>
+                  <dd className="line-clamp-2 break-words text-sm leading-snug">
+                    {fact.value}
+                  </dd>
                 </div>
               ))}
             </dl>
           )}
-        </div>
-
-        <div className="bg-background/60 border-border flex flex-col gap-6 rounded-2xl border p-5 sm:p-6">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold tracking-tight">
-                Draf konten terkini
-              </h2>
-              <Link
-                className="text-muted-foreground hover:text-foreground text-xs font-medium underline underline-offset-4"
-                href="/studio"
-              >
-                Buka Studio
-              </Link>
-            </div>
-            {drafts.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                Belum ada draf konten untuk brand ini.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {drafts.slice(0, 3).map((draft) => (
-                  <li
-                    className="bg-secondary flex flex-col gap-1.5 rounded-xl p-3"
-                    key={draft.id}
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline">{draft.channel}</Badge>
-                      <Badge variant="secondary">
-                        {formatInfoCheckStatus(draft.claimStatus)}
-                      </Badge>
-                      <span className="text-muted-foreground ml-auto text-[11px] font-medium">
-                        {formatDraftStatus(draft.status)}
-                      </span>
-                    </div>
-                    <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
-                      {draft.caption}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="border-border space-y-3 border-t pt-5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold tracking-tight">
-                Calon klien prioritas
-              </h2>
-              <Link
-                className="text-muted-foreground hover:text-foreground text-xs font-medium underline underline-offset-4"
-                href="/leads"
-              >
-                Cari Prospek
-              </Link>
-            </div>
-            {leadRows.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                Belum ada calon klien untuk bisnis ini.
-              </p>
-            ) : (
-              <ul className="divide-border divide-y">
-                {leadRows.slice(0, 4).map((lead) => (
-                  <li
-                    className="flex items-center justify-between gap-2 py-2 text-sm first:pt-0 last:pb-0"
-                    key={lead.id}
-                  >
-                    <span className="truncate font-medium">
-                      {lead.companyName}
-                    </span>
-                    <span className="bg-secondary rounded-md px-2 py-0.5 text-xs font-medium">
-                      Cocok {lead.score}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="border-border space-y-2.5 border-t pt-5">
-            <h2 className="text-base font-semibold tracking-tight">
-              Riwayat kerja terbaru
-            </h2>
-            {traces.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                Belum ada aktivitas terbaru untuk bisnis ini.
-              </p>
-            ) : (
-              <ul className="divide-border divide-y">
-                {traces.map((trace) => (
-                  <li
-                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0"
-                    key={trace.id}
-                  >
-                    <span className="font-medium">
-                      {formatActivityToolLabel(trace.toolName)}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {formatShortTimeWib(trace.createdAt)} WIB
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
         </div>
       </section>
     </div>

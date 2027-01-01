@@ -24,6 +24,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import type { AccessibleBrand } from "@/lib/auth/types";
@@ -227,8 +234,10 @@ export function BrandHubProfileView({
   const primaryColorHex = brand.colors.primary ?? "#171717";
   const accentColorHex = brand.colors.accent ?? "#b91c1c";
 
-  const selectClassName =
-    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-10 md:text-sm";
+  const industryItems = COMPANY_INDUSTRIES.map((item) => ({
+    value: item.value,
+    label: item.label,
+  }));
 
   return (
     <div className="space-y-6">
@@ -309,18 +318,35 @@ export function BrandHubProfileView({
 
                 <div className="space-y-2">
                   <Label htmlFor="bh-industry">Industri</Label>
-                  <select
-                    aria-invalid={Boolean(errors.industry)}
-                    className={selectClassName}
-                    id="bh-industry"
-                    {...register("industry")}
-                  >
-                    {COMPANY_INDUSTRIES.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
+                  <Controller
+                    control={control}
+                    name="industry"
+                    render={({ field }) => (
+                      <Select
+                        items={industryItems}
+                        onValueChange={(value) => {
+                          if (value !== null) {
+                            field.onChange(value);
+                          }
+                        }}
+                        value={field.value}
+                      >
+                        <SelectTrigger
+                          aria-invalid={Boolean(errors.industry)}
+                          id="bh-industry"
+                        >
+                          <SelectValue placeholder="Pilih industri" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {COMPANY_INDUSTRIES.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
                 </div>
               </div>
 

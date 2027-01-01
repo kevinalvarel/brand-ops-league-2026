@@ -12,7 +12,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 
 import { AgentThinkingSwitch } from "@/components/features/agent-thinking-switch";
 import { FollowUpPanel } from "@/components/features/follow-up-panel";
@@ -23,6 +23,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -333,8 +340,16 @@ export function InboxWorkspace({
     ? computeWhatsappWindow(activeThread.lastInboundAt)
     : { active: false, remainingHours: 0 };
 
-  const selectClassName =
-    "border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex h-11 w-full rounded-lg border px-3 text-base transition-colors outline-none focus-visible:ring-3 md:h-9 md:text-sm";
+  const simChannelItems = [
+    { value: "whatsapp", label: "WhatsApp Business" },
+    { value: "email", label: "Email Bisnis" },
+  ];
+  const simTierItems = [
+    { value: "auto", label: "Otomatis dari isi pesan" },
+    { value: "aman", label: "Paksa tingkat Aman" },
+    { value: "sensitif", label: "Paksa tingkat Sensitif" },
+    { value: "berisiko", label: "Paksa tingkat Berisiko" },
+  ];
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 sm:p-6">
@@ -412,28 +427,62 @@ export function InboxWorkspace({
 
                   <div className="space-y-1.5">
                     <Label htmlFor="sim-channel">Kanal</Label>
-                    <select
-                      className={selectClassName}
-                      id="sim-channel"
-                      {...simulatorForm.register("channel")}
-                    >
-                      <option value="whatsapp">WhatsApp Business</option>
-                      <option value="email">Email Bisnis</option>
-                    </select>
+                    <Controller
+                      control={simulatorForm.control}
+                      name="channel"
+                      render={({ field }) => (
+                        <Select
+                          items={simChannelItems}
+                          onValueChange={(value) => {
+                            if (value !== null) {
+                              field.onChange(value);
+                            }
+                          }}
+                          value={field.value}
+                        >
+                          <SelectTrigger id="sim-channel" size="sm">
+                            <SelectValue placeholder="Pilih kanal" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {simChannelItems.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
                   </div>
 
                   <div className="space-y-1.5">
                     <Label htmlFor="sim-tier">Mode klasifikasi</Label>
-                    <select
-                      className={selectClassName}
-                      id="sim-tier"
-                      {...simulatorForm.register("presetTier")}
-                    >
-                      <option value="auto">Otomatis dari isi pesan</option>
-                      <option value="aman">Paksa tingkat Aman</option>
-                      <option value="sensitif">Paksa tingkat Sensitif</option>
-                      <option value="berisiko">Paksa tingkat Berisiko</option>
-                    </select>
+                    <Controller
+                      control={simulatorForm.control}
+                      name="presetTier"
+                      render={({ field }) => (
+                        <Select
+                          items={simTierItems}
+                          onValueChange={(value) => {
+                            if (value !== null) {
+                              field.onChange(value);
+                            }
+                          }}
+                          value={field.value}
+                        >
+                          <SelectTrigger id="sim-tier" size="sm">
+                            <SelectValue placeholder="Pilih mode" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {simTierItems.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
                   </div>
                 </div>
 
