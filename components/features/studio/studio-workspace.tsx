@@ -693,16 +693,16 @@ export function StudioWorkspace({
     : [];
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-7">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h2 className="text-xl font-semibold tracking-tight">
-            Content Studio ({brandName})
+            Draf Konten
           </h2>
           <p className="text-muted-foreground text-sm">
             {drafts.length} draf konten tersimpan · {onHoldCount} ditahan
-            (on_hold) · {flaggedClaimCount} perlu Cek Klaim terhadap{" "}
-            {factsCount} fakta Brand Hub.
+            · {flaggedClaimCount} perlu Cek Klaim terhadap {factsCount} fakta
+            Data Bisnis.
           </p>
         </div>
 
@@ -893,7 +893,7 @@ export function StudioWorkspace({
               </CardHeader>
             </Card>
           ) : (
-            <div className="grid gap-5 lg:grid-cols-[310px_1fr]">
+            <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
               <Card className="flex flex-col py-0 lg:h-[640px]">
                 <div className="px-4 pt-4 pb-3">
                   <h3 className="text-sm font-semibold">Daftar Draf</h3>

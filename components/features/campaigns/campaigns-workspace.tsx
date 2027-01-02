@@ -294,10 +294,10 @@ export function CampaignsWorkspace({
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-7">
       <div className="space-y-1">
         <h2 className="text-xl font-semibold tracking-tight">
-          Kampanye ({brandName})
+          Rencana Promosi
         </h2>
         <p className="text-muted-foreground text-sm">
           Susun tujuan kampanye dan pecah menjadi sub-tugas konten serta prospek
@@ -345,7 +345,7 @@ export function CampaignsWorkspace({
         </TabsList>
 
         <TabsContent className="mt-4" value="brief">
-          <Card className="max-w-3xl">
+          <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle>Buat Rencana Kampanye Baru</CardTitle>
@@ -368,72 +368,76 @@ export function CampaignsWorkspace({
                   noValidate
                   onSubmit={briefForm.handleSubmit(handleCreateCampaign)}
                 >
-                <div className="space-y-1.5">
-                  <Label htmlFor="camp-prompt">Instruksi atau tujuan kampanye</Label>
-                  <Textarea
-                    aria-invalid={Boolean(briefForm.formState.errors.prompt)}
-                    className="min-h-28"
-                    id="camp-prompt"
-                    placeholder="Contoh: Cari distributor FMCG skala menengah di Pulau Jawa dan siapkan kampanye efisiensi pengiriman kargo 2 minggu."
-                    {...briefForm.register("prompt")}
-                  />
-                  {briefForm.formState.errors.prompt ? (
-                    <p className="text-destructive text-xs">
-                      {briefForm.formState.errors.prompt.message}
-                    </p>
-                  ) : null}
-                </div>
+                <div className="grid gap-6 lg:grid-cols-12">
+                  <div className="space-y-5 lg:col-span-7">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="camp-prompt">Instruksi atau tujuan kampanye</Label>
+                      <Textarea
+                        aria-invalid={Boolean(briefForm.formState.errors.prompt)}
+                        className="min-h-36"
+                        id="camp-prompt"
+                        placeholder="Contoh: Cari distributor FMCG skala menengah di Pulau Jawa dan siapkan kampanye efisiensi pengiriman kargo 2 minggu."
+                        {...briefForm.register("prompt")}
+                      />
+                      {briefForm.formState.errors.prompt ? (
+                        <p className="text-destructive text-xs">
+                          {briefForm.formState.errors.prompt.message}
+                        </p>
+                      ) : null}
+                    </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="camp-industry">Target industri / segmen</Label>
-                    <Input
-                      aria-invalid={Boolean(
-                        briefForm.formState.errors.targetIndustry
-                      )}
-                      className="h-11 md:h-9"
-                      id="camp-industry"
-                      placeholder="Contoh: Distributor FMCG B2B"
-                      {...briefForm.register("targetIndustry")}
-                    />
-                    {briefForm.formState.errors.targetIndustry ? (
-                      <p className="text-destructive text-xs">
-                        {briefForm.formState.errors.targetIndustry.message}
-                      </p>
-                    ) : null}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="camp-industry">Target industri / segmen</Label>
+                        <Input
+                          aria-invalid={Boolean(
+                            briefForm.formState.errors.targetIndustry
+                          )}
+                          className="h-11 md:h-9"
+                          id="camp-industry"
+                          placeholder="Contoh: Distributor FMCG B2B"
+                          {...briefForm.register("targetIndustry")}
+                        />
+                        {briefForm.formState.errors.targetIndustry ? (
+                          <p className="text-destructive text-xs">
+                            {briefForm.formState.errors.targetIndustry.message}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="camp-duration">Durasi kampanye</Label>
+                        <Controller
+                          control={briefForm.control}
+                          name="durationDays"
+                          render={({ field }) => (
+                            <Select
+                              items={durationItems}
+                              onValueChange={(value) => {
+                                if (value !== null) {
+                                  field.onChange(value);
+                                }
+                              }}
+                              value={field.value}
+                            >
+                              <SelectTrigger id="camp-duration" size="sm">
+                                <SelectValue placeholder="Pilih durasi" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {durationItems.map((item) => (
+                                  <SelectItem key={item.value} value={item.value}>
+                                    {item.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="camp-duration">Durasi kampanye</Label>
-                    <Controller
-                      control={briefForm.control}
-                      name="durationDays"
-                      render={({ field }) => (
-                        <Select
-                          items={durationItems}
-                          onValueChange={(value) => {
-                            if (value !== null) {
-                              field.onChange(value);
-                            }
-                          }}
-                          value={field.value}
-                        >
-                          <SelectTrigger id="camp-duration" size="sm">
-                            <SelectValue placeholder="Pilih durasi" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {durationItems.map((item) => (
-                              <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                  </div>
-                </div>
-
+                  <div className="lg:col-span-5">
                 <Controller
                   control={briefForm.control}
                   name="channels"
@@ -526,6 +530,8 @@ export function CampaignsWorkspace({
                     </fieldset>
                   )}
                 />
+                  </div>
+                </div>
 
                   <div className="flex justify-end pt-2">
                     <Button
@@ -565,7 +571,7 @@ export function CampaignsWorkspace({
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
+            <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
               <Card className="flex flex-col py-0 lg:h-[600px]">
                 <div className="px-4 pt-4 pb-3">
                   <h3 className="text-sm font-semibold">Daftar Kampanye</h3>

@@ -8,7 +8,7 @@ import { getInboxThreadsForBrand } from "@/lib/inbox/queries";
 
 function InboxSkeleton() {
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 sm:p-6 lg:grid-cols-[340px_1fr]">
+    <div className="mx-auto grid w-full max-w-[1680px] gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[360px_1fr] lg:px-7">
       <Skeleton className="h-[540px] w-full rounded-xl" />
       <Skeleton className="h-[540px] w-full rounded-xl" />
     </div>

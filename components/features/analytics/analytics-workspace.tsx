@@ -10,8 +10,18 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Controller, useForm } from "react-hook-form";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 import { ContentIdeasPanel } from "@/components/features/analytics/content-ideas-panel";
 import { AgentThinkingSwitch } from "@/components/ui/agent-thinking-switch";
@@ -69,6 +79,16 @@ const ANALYZE_STEPS: ThinkingStep[] = [
   },
 ];
 
+const emptySubscribe = () => () => {};
+
+function useIsClient() {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 export function AnalyticsWorkspace({
   hasSession,
   brandName,
@@ -83,6 +103,7 @@ export function AnalyticsWorkspace({
   initialTab?: AnalyticsTabKey;
 }) {
   const router = useRouter();
+  const isClient = useIsClient();
   const [activeTab, setActiveTab] = useState<AnalyticsTabKey>(initialTab);
   const [data, setData] = useState<AnalyticsData | null>(initialData);
   const [showDealForm, setShowDealForm] = useState(false);
@@ -257,16 +278,41 @@ export function AnalyticsWorkspace({
     label: lead.companyName,
   }));
 
+  const funnelChartData = [
+    { name: "Klik tautan", value: data.summary.totalClicks, color: "#2563eb" },
+    {
+      name: "Calon klien masuk",
+      value: data.summary.attributedLeadsTotal,
+      color: "#7c3aed",
+    },
+    {
+      name: "Penawaran berjalan",
+      value:
+        data.summary.dealsOpen +
+        data.summary.dealsWon +
+        data.summary.dealsLost,
+      color: "#d97706",
+    },
+    {
+      name: "Penjualan berhasil",
+      value: data.summary.dealsWon,
+      color: "#15803d",
+    },
+  ];
+  const hasFunnelData = funnelChartData.some((item) => item.value > 0);
+
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-7">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-tight">
-            Analytics & Atribusi ({brandName})
-          </h2>
-          {isSampleData ? (
-            <Badge variant="outline">Berisi data contoh (sintetis)</Badge>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold tracking-tight">
+              Laporan &amp; Atribusi
+            </h2>
+            {isSampleData ? (
+              <Badge variant="outline">Data contoh (sintetis)</Badge>
+            ) : null}
+          </div>
           <p className="text-muted-foreground text-sm">
             Jejak konten organik lewat tautan berkode{" "}
             <code className="font-mono">/r/[code]</code> sampai status transaksi.
@@ -364,6 +410,70 @@ export function AnalyticsWorkspace({
         </TabsList>
 
         <TabsContent className="mt-4 space-y-5" value="attribution">
+          {hasFunnelData ? (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">
+                  Corong Promosi ke Penjualan
+                </CardTitle>
+                <CardDescription>
+                  Perbandingan jumlah klik tautan berkode, calon klien tertaut,
+                  penawaran berjalan, dan penjualan berhasil.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isClient ? (
+                  <div className="h-[220px] w-full min-w-0">
+                    <ResponsiveContainer height="100%" width="100%">
+                      <BarChart
+                        data={funnelChartData}
+                        layout="vertical"
+                        margin={{ top: 4, right: 24, left: 16, bottom: 4 }}
+                      >
+                        <CartesianGrid
+                          horizontal={false}
+                          stroke="var(--border)"
+                          strokeDasharray="3 3"
+                        />
+                        <XAxis
+                          allowDecimals={false}
+                          axisLine={false}
+                          tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                          tickLine={false}
+                          type="number"
+                        />
+                        <YAxis
+                          axisLine={false}
+                          dataKey="name"
+                          tick={{ fill: "var(--foreground)", fontSize: 12 }}
+                          tickLine={false}
+                          type="category"
+                          width={136}
+                        />
+                        <Tooltip
+                          cursor={{ fill: "var(--secondary)", opacity: 0.55 }}
+                          formatter={(value) => [String(value ?? 0), "Jumlah"]}
+                        />
+                        <Bar
+                          dataKey="value"
+                          isAnimationActive={false}
+                          maxBarSize={28}
+                          radius={[0, 6, 6, 0]}
+                        >
+                          {funnelChartData.map((entry) => (
+                            <Cell fill={entry.color} key={entry.name} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <div className="bg-secondary/40 h-[220px] w-full animate-pulse rounded-xl" />
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+
           {showDealForm ? (
             <Card>
               <CardHeader>
@@ -528,7 +638,7 @@ export function AnalyticsWorkspace({
                         <TableCell className="font-mono text-xs font-medium">
                           /r/{attr.code}
                         </TableCell>
-                        <TableCell className="max-w-[260px] whitespace-normal">
+                        <TableCell className="min-w-[200px] whitespace-normal">
                           <div className="text-xs font-medium">
                             {attr.channel
                               ? getChannelDisplayLabel(attr.channel)
@@ -612,7 +722,7 @@ export function AnalyticsWorkspace({
                   <TableBody>
                     {data.deals.map((deal) => (
                       <TableRow key={deal.id}>
-                        <TableCell className="max-w-[240px] font-medium whitespace-normal">
+                        <TableCell className="min-w-[200px] font-medium whitespace-normal">
                           {deal.title}
                         </TableCell>
                         <TableCell className="whitespace-normal">

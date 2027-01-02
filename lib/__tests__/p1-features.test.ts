@@ -6,7 +6,13 @@ import { checkDraft } from "@/lib/agents/draft-reviewer";
 import { learnFromCorrections } from "@/lib/agents/rule-learner";
 import type { AccessibleBrand } from "@/lib/auth/types";
 import { buildWhatsappProfile } from "@/lib/brand-hub/consistency";
-import { fillDays, formatDay, lastDays } from "@/lib/dashboard/series";
+import {
+  buildActivityBuckets,
+  buildDashboardCsv,
+  fillDays,
+  formatDay,
+  lastDays,
+} from "@/lib/dashboard/series";
 import { parseCompanyCandidates } from "@/lib/leads/discovery";
 import { buildStoryboard, parseInteraction } from "@/lib/media/video";
 import {
@@ -269,6 +275,47 @@ describe("dashboard day series", () => {
     expect(formatDay("2026-12-31", { day: "numeric", month: "short" })).toBe(
       "31 Des",
     );
+  });
+
+  it("groups 28 days into 4 weekly buckets and 7 days into daily buckets", () => {
+    const days = lastDays("2027-01-02", 28);
+    const series = {
+      days,
+      inbound: Array.from({ length: 28 }, (_, i) => (i === 27 ? 3 : 0)),
+      newLeads: Array.from({ length: 28 }, (_, i) => (i === 0 ? 2 : 0)),
+      published: Array.from({ length: 28 }, (_, i) => (i === 14 ? 1 : 0)),
+    };
+    const weekly = buildActivityBuckets(series, "28d");
+    expect(weekly).toHaveLength(4);
+    expect(weekly.map((b) => b.label)).toEqual([
+      "Minggu 1",
+      "Minggu 2",
+      "Minggu 3",
+      "Minggu 4",
+    ]);
+    expect(weekly[0].newLeads).toBe(2);
+    expect(weekly[2].published).toBe(1);
+    expect(weekly[3].inbound).toBe(3);
+
+    const daily = buildActivityBuckets(series, "7d");
+    expect(daily).toHaveLength(7);
+    expect(daily[6].inbound).toBe(3);
+  });
+
+  it("neutralizes spreadsheet formulas when exporting dashboard CSV", () => {
+    const csv = buildDashboardCsv({
+      brandName: "=SUM(A1)",
+      rangeLabel: "1 Jan - 2 Jan 2027",
+      days: ["2027-01-02"],
+      inbound: [3],
+      newLeads: [2],
+      published: [1],
+      approvalsCreated: [1],
+      draftsCreated: [2],
+      funnel: [{ label: "Klik tautan", value: 12 }],
+    });
+    expect(csv).toContain(`"'=SUM(A1)"`);
+    expect(csv).toContain(`"Klik tautan","12"`);
   });
 });
 

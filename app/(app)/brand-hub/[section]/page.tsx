@@ -26,7 +26,7 @@ import { listCorrections, listRules } from "@/lib/rules/corrections";
 
 function BrandHubSkeleton() {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-6 px-4 py-5 sm:px-6 lg:px-7">
       <Skeleton className="h-24 w-full rounded-xl" />
       <Skeleton className="h-80 w-full rounded-xl" />
     </div>
@@ -128,7 +128,7 @@ async function BrandHubSectionContent({
       : [[], []];
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-6 px-4 py-5 sm:px-6 lg:px-7">
       <BrandHubNav
         activeSection={section}
         brand={activeBrand}

@@ -221,10 +221,10 @@ export function ApprovalsWorkspace({
     activeItem.isOptOut;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-7">
       <div className="space-y-1">
         <h2 className="text-xl font-semibold tracking-tight">
-          Panel Persetujuan ({brandName})
+          Persetujuan
         </h2>
         <p className="text-muted-foreground text-sm">
           Antrean guardrail server-side untuk publikasi konten, klaim
@@ -325,7 +325,7 @@ export function ApprovalsWorkspace({
           </CardHeader>
         </Card>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
+        <div className="grid gap-5 lg:grid-cols-[380px_1fr]">
           <Card className="flex flex-col py-0 lg:h-[600px]">
             <div className="px-4 pt-4 pb-3">
               <h3 className="text-sm font-semibold">Daftar Antrean</h3>

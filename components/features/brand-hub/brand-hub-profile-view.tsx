@@ -6,7 +6,6 @@ import {
   PencilEdit01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -848,50 +847,6 @@ export function BrandHubProfileView({
                     </div>
                   </div>
                 </div>
-
-                <Separator />
-
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    className="min-h-11 flex-1 sm:min-h-9"
-                    nativeButton={false}
-                    render={<Link href="/brand-hub/facts" />}
-                    size="sm"
-                    variant="outline"
-                  >
-                    Kelola FAQ & Fakta
-                  </Button>
-                  <Button
-                    className="min-h-11 flex-1 sm:min-h-9"
-                    nativeButton={false}
-                    render={<Link href="/brand-hub/consistency" />}
-                    size="sm"
-                    variant="outline"
-                  >
-                    Cek Konsistensi
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Keamanan & Penghapusan Data</CardTitle>
-                <CardDescription>
-                  Koneksi token OAuth dan penghapusan data brand (UU PDP)
-                  dikelola terpusat di halaman Pengaturan.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button
-                  className="min-h-11 w-full sm:min-h-9 sm:w-auto"
-                  nativeButton={false}
-                  render={<Link href="/settings" />}
-                  size="sm"
-                  variant="outline"
-                >
-                  Buka Pengaturan
-                </Button>
               </CardContent>
             </Card>
           </div>

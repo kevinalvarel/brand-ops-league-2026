@@ -6,7 +6,6 @@ import {
   Alert02Icon,
   CheckmarkCircle02Icon,
   Delete02Icon,
-  Download01Icon,
   Upload01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -21,8 +20,6 @@ import {
 import { EndorseClaimsField } from "@/components/ui/endorse-claims-field";
 import { useForm } from "react-hook-form";
 
-import { AgentThinkingSwitch } from "@/components/ui/agent-thinking-switch";
-import { CompanySearchPanel } from "@/components/features/leads/company-search-panel";
 import { GuestEntryButton } from "@/components/ui/guest-entry-button";
 import { type ThinkingStep } from "@/components/ui/thinking-step";
 import {
@@ -491,15 +488,15 @@ export function LeadsWorkspace({
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-7">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h2 className="text-xl font-semibold tracking-tight">
-            Lead Finder ({brandName})
+            Calon Klien
           </h2>
           <p className="text-muted-foreground text-sm">
             {leads.length} prospek tersimpan. Skor dihitung terhadap profil
-            klien ideal dan {factsCount} fakta Brand Hub.
+            klien ideal dan {factsCount} fakta Data Bisnis.
           </p>
         </div>
 
@@ -828,7 +825,7 @@ export function LeadsWorkspace({
                                 key={lead.id}
                                 onClick={() => selectLead(lead)}
                               >
-                                <TableCell className="max-w-[200px] font-medium whitespace-normal">
+                                <TableCell className="min-w-[180px] font-medium whitespace-normal">
                                   <button
                                     className="focus-visible:ring-ring text-left font-medium outline-none focus-visible:ring-2"
                                     onClick={(event) => {
@@ -856,7 +853,7 @@ export function LeadsWorkspace({
                                     {scoreBadge.label}
                                   </Badge>
                                 </TableCell>
-                                <TableCell className="max-w-[200px] whitespace-normal">
+                                <TableCell className="min-w-[200px] whitespace-normal">
                                   <div className="truncate font-mono text-xs">
                                     {lead.contactEmail ?? "-"}
                                   </div>

@@ -24,7 +24,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -122,57 +121,46 @@ export function SettingsWorkspace({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
-      <div className="space-y-1">
-        <h2 className="text-xl font-semibold tracking-tight">Pengaturan</h2>
-        <p className="text-muted-foreground text-sm">
-          Pusat pengelolaan koneksi token OAuth dan penghapusan data brand atau
-          akun sesuai UU PDP.
-        </p>
+    <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-7">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-tight">Pengaturan</h2>
+          <p className="text-muted-foreground text-sm">
+            {isGuest
+              ? "Mode tamu terisolasi. Kelola koneksi kanal, aturan balas otomatis, dan penghapusan data sesuai UU PDP."
+              : `Masuk sebagai ${userEmail ?? "pengguna"}. Kelola koneksi kanal, aturan balas otomatis, dan penghapusan data sesuai UU PDP.`}
+          </p>
+        </div>
+
+        <Button
+          className="min-h-11 shrink-0 sm:min-h-9"
+          nativeButton={false}
+          render={<Link href="/onboarding?edit=1" />}
+          size="sm"
+          variant="outline"
+        >
+          Ubah Profil Bisnis
+        </Button>
       </div>
 
-      {/* Ringkasan Sesi & Brand Aktif */}
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle>{activeBrand.name}</CardTitle>
-              <Badge variant={isGuest ? "outline" : "secondary"}>
-                {isGuest ? "Mode Tamu (Data Sintetis)" : "Akun Terdaftar"}
-              </Badge>
-            </div>
-            <CardDescription>
-              {isGuest
-                ? "Sesi demo terisolasi. Semua perubahan hanya berlaku pada sesi ini."
-                : `Masuk sebagai ${userEmail ?? "pengguna"}.`}
-            </CardDescription>
-          </div>
-          <Button
-            className="min-h-11 shrink-0 sm:min-h-9"
-            nativeButton={false}
-            render={<Link href="/onboarding?edit=1" />}
-            size="sm"
-            variant="outline"
-          >
-            Ubah Profil Perusahaan
-          </Button>
-        </CardHeader>
-      </Card>
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-5">
+          {/* Centralized OAuth Connect & Revoke Vault */}
+          <OAuthVaultCard brandId={activeBrand.id} oauthNotice={oauthNotice} />
 
-      {/* Centralized OAuth Connect & Revoke Vault */}
-      <OAuthVaultCard brandId={activeBrand.id} oauthNotice={oauthNotice} />
+          <AddBrandCard brandCount={brandCount} />
+        </div>
 
-      <AutoReplyCard
-        approvedAt={activeBrand.autoReplyApprovedAt}
-        brandId={activeBrand.id}
-        key={activeBrand.id}
-      />
-      <MessagingChannelsCard key={`channels-${activeBrand.id}`} />
+        <div className="flex min-w-0 flex-col gap-5">
+          <AutoReplyCard
+            approvedAt={activeBrand.autoReplyApprovedAt}
+            brandId={activeBrand.id}
+            key={activeBrand.id}
+          />
+          <MessagingChannelsCard key={`channels-${activeBrand.id}`} />
 
-      <AddBrandCard brandCount={brandCount} />
-
-      {/* Centralized Data Deletion (UU PDP) */}
-      <Card className="border-destructive/30">
+          {/* Centralized Data Deletion (UU PDP) */}
+          <Card className="border-destructive/30">
         <CardHeader>
           <CardTitle>Menghapus Data</CardTitle>
           <CardDescription>
@@ -263,6 +251,8 @@ export function SettingsWorkspace({
           </AlertDialog>
         </CardContent>
       </Card>
+        </div>
+      </div>
     </div>
   );
 }

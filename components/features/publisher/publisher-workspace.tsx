@@ -49,7 +49,7 @@ import {
 } from "@/lib/validations/content";
 import { getPublishJobStatusLabel } from "@/lib/validations/publisher-analytics";
 
-export type PublisherTabKey = "preview" | "schedule" | "channels";
+export type PublisherTabKey = "preview" | "schedule";
 
 const LIVE_LABELS: Record<LiveChannel, string> = { linkedin: "LinkedIn", x: "X" };
 
@@ -251,16 +251,28 @@ export function PublisherWorkspace({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
-      <div className="space-y-1">
-        <h2 className="text-xl font-semibold tracking-tight">
-          Publisher ({brandName})
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          Hanya draf yang sudah disetujui yang bisa terbit. LinkedIn dan X
-          memposting sungguhan bila akunnya tersambung lewat OAuth di
-          Pengaturan. Kanal lain disimulasikan.
-        </p>
+    <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-7">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-tight">
+            Jadwal Terbit
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Hanya draf yang sudah disetujui yang bisa terbit. LinkedIn dan X
+            memposting sungguhan bila akunnya tersambung lewat OAuth di
+            Pengaturan. Kanal lain disimulasikan.
+          </p>
+        </div>
+
+        <Button
+          className="min-h-11 shrink-0 sm:min-h-9"
+          nativeButton={false}
+          render={<Link href="/settings" />}
+          size="sm"
+          variant="outline"
+        >
+          Kelola Kanal OAuth
+        </Button>
       </div>
 
       <div aria-live="polite" className="space-y-2">
@@ -301,7 +313,6 @@ export function PublisherWorkspace({
           <TabsTrigger value="schedule">
             Jadwal & Status ({jobs.length})
           </TabsTrigger>
-          <TabsTrigger value="channels">Kanal Terhubung</TabsTrigger>
         </TabsList>
 
         <TabsContent className="mt-4" value="preview">
@@ -532,7 +543,7 @@ export function PublisherWorkspace({
                   <TableBody>
                     {jobs.map((job) => (
                       <TableRow key={job.id}>
-                        <TableCell className="max-w-[260px] whitespace-normal">
+                        <TableCell className="min-w-[200px] whitespace-normal">
                           <div className="font-medium">
                             {getChannelDisplayLabel(job.channel)}
                           </div>
@@ -601,29 +612,6 @@ export function PublisherWorkspace({
               </div>
             </Card>
           )}
-        </TabsContent>
-
-        <TabsContent className="mt-4 space-y-4" value="channels">
-          <Card>
-            <CardHeader>
-              <CardTitle>Koneksi Kanal Dikelola di Pengaturan</CardTitle>
-              <CardDescription>
-                Untuk menjaga keamanan akses, tindakan menyambungkan maupun
-                mencabut token OAuth dipusatkan pada halaman Pengaturan.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button
-                className="min-h-11 sm:min-h-9"
-                nativeButton={false}
-                render={<Link href="/settings" />}
-                size="sm"
-                variant="outline"
-              >
-                Buka Pengaturan Token OAuth
-              </Button>
-            </CardContent>
-          </Card>
         </TabsContent>
       </Tabs>
     </div>

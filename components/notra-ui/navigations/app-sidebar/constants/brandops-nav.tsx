@@ -31,9 +31,9 @@ export const BRANDOPS_NAV_SECTIONS: readonly BrandOpsNavSection[] = [
         icon: <HugeiconsIcon aria-hidden="true" icon={DashboardSquare01Icon} />,
       },
       {
-        title: "Data Bisnis",
-        href: "/brand-hub",
-        icon: <HugeiconsIcon aria-hidden="true" icon={Store01Icon} />,
+        title: "Laporan",
+        href: "/analytics",
+        icon: <HugeiconsIcon aria-hidden="true" icon={Analytics01Icon} />,
       },
     ],
   },
@@ -81,12 +81,12 @@ export const BRANDOPS_NAV_SECTIONS: readonly BrandOpsNavSection[] = [
   },
   {
     id: "sistem",
-    label: "Evaluasi",
+    label: "Manajemen",
     items: [
       {
-        title: "Laporan",
-        href: "/analytics",
-        icon: <HugeiconsIcon aria-hidden="true" icon={Analytics01Icon} />,
+        title: "Data Bisnis",
+        href: "/brand-hub",
+        icon: <HugeiconsIcon aria-hidden="true" icon={Store01Icon} />,
       },
       {
         title: "Pengaturan",

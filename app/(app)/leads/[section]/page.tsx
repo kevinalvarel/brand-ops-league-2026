@@ -17,7 +17,7 @@ const SECTION_TAB_MAP: Record<string, LeadsTabKey> = {
 
 function LeadsSectionSkeleton() {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-7">
       <Skeleton className="h-14 w-full rounded-xl" />
       <Skeleton className="h-[460px] w-full rounded-xl" />
     </div>

@@ -196,12 +196,14 @@ export function BrandHubConsistencyView({
         </Card>
       </div>
 
-      {brand.primaryChannels.length === 0 ||
-      brand.primaryChannels.includes("whatsapp") ? (
-        <WhatsappProfileCard key={`wa-${brand.id}`} />
-      ) : null}
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        {brand.primaryChannels.length === 0 ||
+        brand.primaryChannels.includes("whatsapp") ? (
+          <WhatsappProfileCard key={`wa-${brand.id}`} />
+        ) : null}
 
-      <ChannelProfilesCard brand={brand} key={brand.id} />
+        <ChannelProfilesCard brand={brand} key={brand.id} />
+      </div>
     </div>
   );
 }

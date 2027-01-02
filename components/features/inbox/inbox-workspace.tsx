@@ -12,9 +12,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 
-import { AgentThinkingSwitch } from "@/components/ui/agent-thinking-switch";
 import { FollowUpPanel } from "@/components/features/inbox/follow-up-panel";
 import { GuestEntryButton } from "@/components/ui/guest-entry-button";
 import { type ThinkingStep } from "@/components/ui/thinking-step";
@@ -23,13 +22,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -37,7 +29,6 @@ import { Textarea } from "@/components/ui/textarea";
 import type { InboxThreadItem } from "@/lib/inbox/queries";
 import {
   getChannelFullLabel,
-  getChannelShortLabel,
   getRiskBadgeStyle,
 } from "./layout/inbox-helpers";
 import { InboxSimulatorCard } from "./layout/inbox-simulator-card";
@@ -305,7 +296,7 @@ export function InboxWorkspace({
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-4 px-4 py-5 sm:px-6 lg:px-7">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Tabs
           onValueChange={(val) => {
@@ -417,7 +408,7 @@ export function InboxWorkspace({
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[330px_1fr] xl:grid-cols-[360px_1fr]">
+        <div className="grid gap-4 lg:grid-cols-[360px_1fr] xl:grid-cols-[400px_1fr]">
           {/* Left Panel: Percakapan Masuk */}
           <InboxThreadList
             activeThreadId={activeThread?.id ?? null}
