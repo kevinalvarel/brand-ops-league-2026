@@ -110,14 +110,49 @@ export function formatActivityToolLabel(toolName: string): string {
   return toReadableTitle(toolName);
 }
 
-export function formatDateId(iso: string): string {
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+export function toSelectItems<T extends SelectOption>(
+  items: ReadonlyArray<T>,
+): SelectOption[] {
+  return items.map((item) => ({ value: item.value, label: item.label }));
+}
+
+export function formatDateId(
+  iso: string | Date,
+  options: Intl.DateTimeFormatOptions = {
+    dateStyle: "medium",
+    timeStyle: "short",
+  },
+): string {
   try {
-    return new Intl.DateTimeFormat("id-ID", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(iso));
+    const date = typeof iso === "string" ? new Date(iso) : iso;
+    if (Number.isNaN(date.getTime())) {
+      return typeof iso === "string" ? iso : "";
+    }
+    return new Intl.DateTimeFormat("id-ID", options).format(date);
   } catch {
-    return iso;
+    return typeof iso === "string" ? iso : "";
+  }
+}
+
+export function formatTimeWib(iso: string, fallback = ""): string {
+  try {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) {
+      return fallback;
+    }
+    const formatted = new Intl.DateTimeFormat("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    }).format(date);
+    return `${formatted.replace(":", ".")} WIB`;
+  } catch {
+    return fallback;
   }
 }
 

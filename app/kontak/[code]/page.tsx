@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { InquiryForm } from "@/components/features/inquiry-form";
+import { InquiryForm } from "@/components/features/kontak/inquiry-form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDb } from "@/db";
 import { attributionLinks, brands, contentDrafts } from "@/db/schema";

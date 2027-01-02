@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { AnalyticsWorkspace } from "@/components/features/analytics-workspace";
+import { AnalyticsWorkspace } from "@/components/features/analytics/analytics-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAnalyticsData } from "@/lib/analytics/queries";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";

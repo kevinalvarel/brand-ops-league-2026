@@ -2,7 +2,7 @@ import { and, count, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { AppShell } from "@/components/features/app-shell";
+import { AppShell } from "@/components/layout/app-shell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDb } from "@/db";
 import { approvalRequests, contentDrafts, conversations } from "@/db/schema";

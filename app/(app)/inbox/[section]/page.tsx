@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import {
   type InboxFilterTab,
   InboxWorkspace,
-} from "@/components/features/inbox-workspace";
+} from "@/components/features/inbox/inbox-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
 import { sendDueFollowUpsAfterResponse } from "@/lib/follow-ups/follow-up-service";

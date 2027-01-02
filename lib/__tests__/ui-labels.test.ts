@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatActivityToolLabel,
+  formatDateId,
   formatDraftStatus,
   formatFactCategoryLabel,
   formatFactKeyLabel,
   formatInfoCheckStatus,
+  formatTimeWib,
+  toSelectItems,
 } from "../ui-labels";
 
 describe("plain-language dashboard UI labels", () => {
@@ -48,5 +51,21 @@ describe("plain-language dashboard UI labels", () => {
       "Memutus koneksi kanal",
     );
   });
-});
 
+  it("formats dates, WIB times, and Select items cleanly", () => {
+    const formatted = formatDateId("2027-01-01T10:00:00.000Z");
+    expect(formatted).toContain("2027");
+    expect(formatDateId("bukan-tanggal")).toBe("bukan-tanggal");
+    expect(formatTimeWib("2027-01-01T10:30:00.000Z")).toBe("17.30 WIB");
+    expect(formatTimeWib("invalid", "Baru saja")).toBe("Baru saja");
+    expect(
+      toSelectItems([
+        { value: "a", label: "Opsi A", extra: 1 },
+        { value: "b", label: "Opsi B", extra: 2 },
+      ]),
+    ).toEqual([
+      { value: "a", label: "Opsi A" },
+      { value: "b", label: "Opsi B" },
+    ]);
+  });
+});

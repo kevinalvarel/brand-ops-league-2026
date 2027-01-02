@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import {
   type LeadsTabKey,
   LeadsWorkspace,
-} from "@/components/features/leads-workspace";
+} from "@/components/features/leads/leads-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
 import { getLeadsForBrand } from "@/lib/leads/queries";

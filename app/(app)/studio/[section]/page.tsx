@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import {
   type StudioTabKey,
   StudioWorkspace,
-} from "@/components/features/studio-workspace";
+} from "@/components/features/studio/studio-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
 import { getContentStudioData } from "@/lib/content/queries";

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import {
   type AnalyticsTabKey,
   AnalyticsWorkspace,
-} from "@/components/features/analytics-workspace";
+} from "@/components/features/analytics/analytics-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAnalyticsData } from "@/lib/analytics/queries";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";

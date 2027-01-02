@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { ApprovalsWorkspace } from "@/components/features/approvals-workspace";
+import { ApprovalsWorkspace } from "@/components/features/approvals/approvals-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getApprovalsForBrand } from "@/lib/approvals/queries";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";

@@ -10,7 +10,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { GuestEntryButton } from "@/components/features/guest-entry-button";
+import { GuestEntryButton } from "@/components/ui/guest-entry-button";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {

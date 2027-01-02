@@ -1,8 +1,8 @@
-export { AppShell } from "@/components/features/app-shell";
-export { ThemeProvider, useWorkspaceTheme } from "@/components/features/theme-provider";
+export { AppShell } from "@/components/layout/app-shell";
+export { ThemeProvider, useWorkspaceTheme } from "@/components/layout/theme-provider";
 export {
   type ShellCounts,
   WorkspaceSidebar,
-} from "@/components/features/workspace-sidebar";
-export { WorkspaceTopbar } from "@/components/features/workspace-topbar";
+} from "@/components/layout/workspace-sidebar";
+export { WorkspaceTopbar } from "@/components/layout/workspace-topbar";
 

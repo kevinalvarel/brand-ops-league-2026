@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { PublisherWorkspace } from "@/components/features/publisher-workspace";
+import { PublisherWorkspace } from "@/components/features/publisher/publisher-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
 import { getPublisherData } from "@/lib/publisher/queries";

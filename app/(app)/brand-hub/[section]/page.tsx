@@ -3,12 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { BrandHubConsistencyView } from "@/components/features/brand-hub-consistency-view";
-import { BrandHubFactsView } from "@/components/features/brand-hub-facts-view";
-import { BrandHubNav } from "@/components/features/brand-hub-nav";
-import { BrandHubProfileView } from "@/components/features/brand-hub-profile-view";
-import { BrandRulesView } from "@/components/features/brand-rules-view";
-import { GuestEntryButton } from "@/components/features/guest-entry-button";
+import { BrandHubConsistencyView } from "@/components/features/brand-hub/brand-hub-consistency-view";
+import { BrandHubFactsView } from "@/components/features/brand-hub/brand-hub-facts-view";
+import { BrandHubNav } from "@/components/features/brand-hub/brand-hub-nav";
+import { BrandHubProfileView } from "@/components/features/brand-hub/brand-hub-profile-view";
+import { BrandRulesView } from "@/components/features/brand-hub/brand-rules-view";
+import { GuestEntryButton } from "@/components/ui/guest-entry-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,

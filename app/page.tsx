@@ -10,7 +10,7 @@ import { HeroScrollStory } from "@/components/features/landing/hero-scroll-story
 import { LandingNav } from "@/components/features/landing/landing-nav";
 import { LandingSmoothScroll } from "@/components/features/landing/landing-smooth-scroll";
 import { WorkflowModulesSection } from "@/components/features/landing/workflow-modules-section";
-import { ThemeProvider } from "@/components/features/theme-provider";
+import { ThemeProvider } from "@/components/layout/theme-provider";
 
 export default function HomePage() {
   return (

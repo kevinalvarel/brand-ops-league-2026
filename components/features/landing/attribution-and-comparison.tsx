@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-import { BrandOpsLogo } from "@/components/features/brandops-logo";
-import { GuestEntryButton } from "@/components/features/guest-entry-button";
+import { BrandOpsLogo } from "@/components/ui/brandops-logo";
+import { GuestEntryButton } from "@/components/ui/guest-entry-button";
 import { Button } from "@/components/ui/button";
 import { AttributionRelaySection } from "./attribution-relay-section";
 import {

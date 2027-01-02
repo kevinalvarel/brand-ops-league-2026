@@ -5,7 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { BrandOpsLogo } from "@/components/features/brandops-logo";
+import { BrandOpsLogo } from "@/components/ui/brandops-logo";
 import { getOptionalSession, needsOnboarding } from "@/lib/auth/session";
 
 async function AuthSessionGuard() {

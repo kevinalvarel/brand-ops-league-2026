@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { SettingsWorkspace } from "@/components/features/settings-workspace";
+import { SettingsWorkspace } from "@/components/features/settings/settings-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
 

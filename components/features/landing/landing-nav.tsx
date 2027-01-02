@@ -10,8 +10,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { BrandOpsLogo } from "@/components/features/brandops-logo";
-import { useWorkspaceTheme } from "@/components/features/theme-provider";
+import { BrandOpsLogo } from "@/components/ui/brandops-logo";
+import { useWorkspaceTheme } from "@/components/layout/theme-provider";
 import { cn } from "@/lib/utils";
 import { LANDING_NAV_ITEMS } from "./landing-data";
 import { useLandingScroll } from "./landing-smooth-scroll";

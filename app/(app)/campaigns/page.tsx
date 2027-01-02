@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { CampaignsWorkspace } from "@/components/features/campaigns-workspace";
+import { CampaignsWorkspace } from "@/components/features/campaigns/campaigns-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
 import { getCampaignsData } from "@/lib/campaigns/queries";

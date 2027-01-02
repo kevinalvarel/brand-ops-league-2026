@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import {
   type PublisherTabKey,
   PublisherWorkspace,
-} from "@/components/features/publisher-workspace";
+} from "@/components/features/publisher/publisher-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getActiveBrand, getOptionalSession } from "@/lib/auth/session";
 import { getPublisherData } from "@/lib/publisher/queries";

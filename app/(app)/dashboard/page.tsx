@@ -2,13 +2,13 @@ import { asc, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { DailyBriefCard } from "@/components/features/daily-brief-card";
+import { DailyBriefCard } from "@/components/features/dashboard/daily-brief-card";
 import {
   ActivityCard,
   FunnelCard,
   PipelineCard,
-} from "@/components/features/dashboard-overview";
-import { GuestEntryButton } from "@/components/features/guest-entry-button";
+} from "@/components/features/dashboard/dashboard-overview";
+import { GuestEntryButton } from "@/components/ui/guest-entry-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {

@@ -3,8 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { GuestEntryButton } from "@/components/features/guest-entry-button";
-import { OnboardingWizard } from "@/components/features/onboarding-wizard";
+import { GuestEntryButton } from "@/components/ui/guest-entry-button";
+import { OnboardingWizard } from "@/components/features/onboarding/onboarding-wizard";
 import { Button } from "@/components/ui/button";
 import {
   Card,

@@ -10,8 +10,8 @@ import {
   AuthErrorBanner,
   AuthModeSwitch,
   PasswordInput,
-} from "@/components/features/auth-form-parts";
-import { GuestEntryButton } from "@/components/features/guest-entry-button";
+} from "@/components/features/auth/auth-form-parts";
+import { GuestEntryButton } from "@/components/ui/guest-entry-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
